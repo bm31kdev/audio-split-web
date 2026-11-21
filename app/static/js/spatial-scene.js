@@ -1,7 +1,7 @@
-import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.13';
-import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.13';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13';
-import { bindModalAccessibility } from './modal-manager.js?v=1.7.13';
+import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.13.3';
+import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.13.3';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13.3';
+import { bindModalAccessibility } from './modal-manager.js?v=1.7.13.3';
 
 const AXES = {
   front: { x: 0, y: 0, z: -1.20 }, back: { x: 0, y: 0, z: 1.20 },

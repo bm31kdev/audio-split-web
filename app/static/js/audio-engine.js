@@ -1,26 +1,26 @@
-import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.13';
-import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.13';
-import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.13';
-import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.13';
-import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.13';
-import { createDelay, updateDelay } from './effects/delay.js?v=1.7.13';
-import { createFilters, updateFilters } from './effects/filters.js?v=1.7.13';
-import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.13';
-import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.13';
-import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.13';
-import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.13';
-import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.13';
-import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.13';
-import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.13';
-import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.13';
-import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.13';
-import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.13';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.13';
-import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.13';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13';
-import { lucideIcon } from './lucide.js?v=1.7.13';
-import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.13';
-import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.13';
+import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.13.3';
+import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.13.3';
+import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.13.3';
+import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.13.3';
+import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.13.3';
+import { createDelay, updateDelay } from './effects/delay.js?v=1.7.13.3';
+import { createFilters, updateFilters } from './effects/filters.js?v=1.7.13.3';
+import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.13.3';
+import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.13.3';
+import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.13.3';
+import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.13.3';
+import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.13.3';
+import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.13.3';
+import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.13.3';
+import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.13.3';
+import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.13.3';
+import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.13.3';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.13.3';
+import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.13.3';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13.3';
+import { lucideIcon } from './lucide.js?v=1.7.13.3';
+import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.13.3';
+import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.13.3';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -92,6 +92,7 @@ function renderTaskIsland() {
   const english = getLanguage() === 'en';
   const primaryMessage = primary?.message || '';
   if (message.textContent !== primaryMessage) message.textContent = primaryMessage;
+  bindIslandAction($('#statusActionButton'), primary);
   island.setAttribute('aria-label', primary?.message || (english ? 'AudioSplit Studio is ready' : 'AudioSplit Studio est prêt'));
   island.classList.toggle('is-idle', !primary);
   island.classList.toggle('is-active', Boolean(primary));
@@ -163,7 +164,12 @@ function renderTaskIsland() {
         text.className = 'dynamic-island-task-text';
         const state = document.createElement('span');
         state.className = 'dynamic-island-task-state';
-        row.append(light, text, state);
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'dynamic-island-action';
+        action.setAttribute('aria-haspopup', 'dialog');
+        action.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+        row.append(light, text, state, action);
       }
       const rowClass = `dynamic-island-task is-${task.state}`;
       if (row.className !== rowClass) row.className = rowClass;
@@ -172,6 +178,7 @@ function renderTaskIsland() {
       const rowState = row.querySelector('.dynamic-island-task-state');
       const stateLabel = islandStateLabel(task.state);
       if (rowState.textContent !== stateLabel) rowState.textContent = stateLabel;
+      bindIslandAction(row.querySelector('.dynamic-island-action'), task);
       const currentRow = list.children[index];
       if (currentRow !== row) list.insertBefore(row, currentRow || null);
       existingRows.delete(task.id);
@@ -179,14 +186,28 @@ function renderTaskIsland() {
     existingRows.forEach(row => row.remove());
   }
 }
-function updateTaskNotice(id, message, { state = 'progress', duration = 0, progress = null } = {}) {
+function bindIslandAction(button, task) {
+  if (!button) return;
+  button.hidden = !task?.onOpen;
+  if (!task?.onOpen) { button.onclick = null; return; }
+  button.setAttribute('aria-label', `${task.actionLabel} · ${task.message}`);
+  button.title = task.actionLabel;
+  button.onclick = () => {
+    islandExpanded = false;
+    renderTaskIsland();
+    task.onOpen(button.id === 'statusActionButton' ? button : $('#statusMoreButton'));
+  };
+}
+
+export function updateTaskNotice(id, message, { state = 'progress', duration = 0, progress = null, onOpen, actionLabel } = {}) {
   const timer = islandTaskTimers.get(id);
   if (timer) clearTimeout(timer);
   islandTaskTimers.delete(id);
   if (!message) islandTasks.delete(id);
   else {
-    const priority = ({ progress: 100, saving: 90, error: 80, playing: 75, paused: 75, dirty: 70, complete: 60, waiting: 20 })[state] || 50;
-    islandTasks.set(id, { id, message, state, priority, progress });
+    const priority = onOpen && state === 'complete' ? 85
+      : ({ progress: 100, saving: 90, error: 80, playing: 75, paused: 75, dirty: 70, complete: 60, waiting: 20 })[state] || 50;
+    islandTasks.set(id, { id, message, state, priority, progress, onOpen, actionLabel });
     if (duration > 0) islandTaskTimers.set(id, setTimeout(() => {
       islandTasks.delete(id);
       islandTaskTimers.delete(id);

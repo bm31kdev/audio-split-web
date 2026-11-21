@@ -1,7 +1,7 @@
-import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.13';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.13';
-import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.13';
-import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.13';
+import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.13.3';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.13.3';
+import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.13.3';
+import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.13.3';
 
 // Modal markup is stored as HTML components. This module loads those components
 // once and owns their open/close animation and keyboard-friendly focus behavior.
@@ -52,13 +52,13 @@ export function createAnimatedModal(modal, closeSelector, returnFocus, beforeClo
     if (modal.getAttribute('aria-hidden') === 'true' || !beforeClose()) return;
     modal.classList.remove('is-open');
     closeTimer = setTimeout(() => {
+      if (modal.contains(document.activeElement) || document.activeElement === document.body) focusReturnTarget?.focus();
       modal.setAttribute('aria-hidden', 'true');
-      focusReturnTarget?.focus();
     }, 240);
   };
 
-  const show = () => {
-    focusReturnTarget = returnFocus || document.activeElement;
+  const show = ({ focusFrom } = {}) => {
+    focusReturnTarget = focusFrom || returnFocus || document.activeElement;
     clearTimeout(closeTimer);
     modal.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => modal.classList.add('is-open'));

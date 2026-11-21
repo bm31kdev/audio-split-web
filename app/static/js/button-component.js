@@ -26,7 +26,7 @@ export function applyButtonStyles(root = document) {
   if (root instanceof HTMLButtonElement) buttons.push(root);
   buttons.push(...root.querySelectorAll?.('button') || []);
   buttons.forEach((button) => {
-    if (button.matches('.styled-dropdown-trigger, .styled-dropdown-option')) return;
+    if (button.matches('.styled-dropdown-trigger, .styled-dropdown-option, .dynamic-island-action')) return;
     if (!button.dataset.buttonSize) button.dataset.buttonSize = guessSize(button);
     const requested = button.dataset.buttonVariant || guessVariant(button);
     const variant = VARIANTS.has(requested) ? requested : guessVariant(button);
@@ -52,7 +52,7 @@ export function createButton({ label, variant = 'secondary', icon = '', title = 
 
 /** Load the shared template once, then keep all current and future buttons styled. */
 export async function mountButtonComponent(root) {
-  const response = await fetch(new URL('../components/button.html?v=1.7.13', import.meta.url));
+  const response = await fetch(new URL('../components/button.html?v=1.7.13.3', import.meta.url));
   if (!response.ok) throw new Error('Unable to load the shared button component.');
   root.innerHTML = await response.text();
   applyButtonStyles(document);

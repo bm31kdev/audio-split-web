@@ -26,12 +26,14 @@
         <audio id="refineAudio" controls preload="none" data-i18n-aria-label="refine.compare" aria-label="Comparer les versions"></audio>
         <p data-i18n="refine.comparisonHint">Écoutez les pistes au tempo d’origine, sans les effets du mix.</p>
         <p id="refineCopyHint" data-i18n="refine.copyHint" hidden>La retouche pourra être enregistrée comme une nouvelle version dans Projets.</p>
+        <p id="refineOriginalMixHint" data-i18n="refine.originalMixHint" hidden>Rouvrez le mix d’origine pour appliquer ce résultat.</p>
       </div>
     </div>
     <footer class="app-modal-actions">
       <button type="button" data-button-variant="modal" data-modal-close data-i18n="close">Fermer</button>
       <button type="button" id="refineCancel" data-button-variant="danger" data-i18n="refine.cancel" hidden>Annuler la retouche</button>
       <button type="button" id="refineRun" data-button-variant="primary" data-i18n="refine.run">Lancer la retouche</button>
+      <button type="button" id="refineDiscard" data-button-variant="modal" data-i18n="refine.discard" hidden>Écarter le résultat</button>
       <button type="button" id="refineApply" data-button-variant="primary" data-i18n="transform.apply" hidden>Appliquer au mix</button>
     </footer>
   </section>

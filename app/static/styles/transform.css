@@ -34,7 +34,7 @@
 .transform-hint { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .transform-actions { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; padding-top: 2px; }
 .transform-actions button { min-height: 40px; padding: 0 14px; font-size: 11px; }
-.refine-modal { z-index: 34; }
+.refine-modal { z-index: 70; }
 .refine-modal .audio-button[hidden] { display: none; }
 .refine-editor { display: grid; grid-auto-rows: max-content; gap: 14px; min-height: 0; padding: 17px 26px; overflow: auto; overscroll-behavior: contain; }
 .refine-progress, .refine-comparison { display: grid; gap: 10px; min-width: 0; padding: 13px 15px; border: 1px solid #394331; border-radius: 12px; background: #161a18; }

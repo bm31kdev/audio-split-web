@@ -1,7 +1,7 @@
-import { apiJson, stemInfo } from './audio-engine.js?v=1.7.13';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13';
-import { createAnimatedModal } from './modal-manager.js?v=1.7.13';
-import { userFacingError } from './ui-errors.js?v=1.7.13';
+import { apiJson, stemInfo, updateTaskNotice } from './audio-engine.js?v=1.7.13.3';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13.3';
+import { createAnimatedModal } from './modal-manager.js?v=1.7.13.3';
+import { userFacingError } from './ui-errors.js?v=1.7.13.3';
 
 export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   const modal = document.querySelector('#refineModal');
@@ -9,15 +9,39 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   const run = find('#refineRun'), cancel = find('#refineCancel'), apply = find('#refineApply');
   const status = find('#refineStatus'), progress = find('#refineProgress'), comparison = find('#refineComparison');
   const trackSelect = find('#refineTrack'), audio = find('#refineAudio'), copyHint = find('#refineCopyHint');
+  const discard = find('#refineDiscard'), originalMixHint = find('#refineOriginalMixHint');
   const versionButtons = [...modal.querySelectorAll('[data-refine-version]')];
-  let source, candidate, requestId, pollTimer, queuedTime = 0;
-  let version = 'refined', cancelling = false, applying = false;
+  let source, candidate, requestId, pollTimer, islandNotice, queuedTime = 0;
+  let version = 'refined', opened = false, submitted = false, cancelling = false, applying = false;
+
+  function shareSource(a, b) {
+    return Boolean(a && b && a.projectId === b.projectId && a.jobId === b.jobId);
+  }
+
+  function refreshIsland() {
+    if (!islandNotice) { updateTaskNotice('refinement', ''); return; }
+    const { key, values, state, duration, interactive } = islandNotice;
+    updateTaskNotice('refinement', t(key, values), {
+      state, duration, onOpen: interactive ? openTask : undefined,
+      actionLabel: t(state === 'complete' ? 'refine.compare' : 'refine.openTask'),
+    });
+  }
+
+  function taskNotice(key, values, { state = 'progress', duration = 0, interactive = true } = {}) {
+    islandNotice = key ? { key, values, state, duration, interactive } : undefined;
+    refreshIsland();
+  }
 
   function message(key, values, error = false) {
     status.textContent = t(key, values);
     status.dataset.error = String(error);
     // Progress text also includes live values and should not be retranslated as a template.
     if (!values) status.dataset.i18n = key; else delete status.dataset.i18n;
+  }
+
+  function reportProgress(key, values) {
+    message(key, values);
+    taskNotice(key, values);
   }
 
   function problem(error, fallback) {
@@ -40,11 +64,15 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
 
   function setControls() {
     const busy = Boolean(requestId);
+    const sourceAvailable = Boolean(candidate && shareSource(source, getSource()));
     run.hidden = busy || Boolean(candidate);
     cancel.hidden = !busy;
     cancel.disabled = cancelling;
     apply.hidden = !candidate;
-    apply.disabled = applying;
+    apply.disabled = applying || !sourceAvailable;
+    discard.hidden = !candidate;
+    discard.disabled = applying;
+    originalMixHint.hidden = !candidate || sourceAvailable;
     comparison.hidden = !candidate;
     trackSelect.disabled = applying;
     versionButtons.forEach(button => { button.disabled = applying; });
@@ -55,7 +83,8 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
     const id = requestId;
     cancelling = true;
     setControls();
-    message('refine.cancelling');
+    reportProgress('refine.cancelling');
+    if (!submitted) return;
     try {
       await apiJson('/api/separations/' + id + '/cancel?lang=' + getLanguage(), { method: 'POST' });
     } catch (error) {
@@ -63,16 +92,33 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
       cancelling = false;
       setControls();
       problem(error, 'refine.error');
+      taskNotice('refine.cancelError', null, { state: 'error' });
     }
   }
 
   const animated = createAnimatedModal(modal, '.changelog-close', trigger, () => {
     if (applying) return false;
-    if (requestId) { void cancelRequest(); return false; }
+    opened = false;
     stopAudio();
-    candidate = undefined;
     return true;
   });
+
+  function openTask(focusFrom) {
+    if (opened) return;
+    opened = true;
+    setControls();
+    if (candidate) updateAudio();
+    animated.show({ focusFrom });
+  }
+
+  function resetSource(current) {
+    source = current;
+    version = 'refined';
+    trackSelect.replaceChildren();
+    copyHint.hidden = !source.projectId;
+    setControls();
+    message('refine.idle');
+  }
 
   function updateAudio(nextVersion = version) {
     if (!candidate) return;
@@ -103,70 +149,101 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
       const state = await response.json();
       if (requestId !== id || cancelling) return;
       if (state.status === 'queued') {
-        message('refine.queued');
+        reportProgress('refine.queued');
         return;
       }
       if (!['running', 'downloading_model', 'model_loading'].includes(state.status)) return;
       progress.hidden = false;
       if (state.status === 'model_loading') {
         progress.removeAttribute('value');
-        message('refine.modelLoading');
+        reportProgress('refine.modelLoading');
       } else {
         progress.value = state.progress;
-        message(state.status === 'running' ? 'refine.running' : 'refine.downloading', { percent: state.progress });
+        reportProgress(state.status === 'running' ? 'refine.running' : 'refine.downloading', { percent: state.progress });
       }
     } catch { /* A failed status request must not interrupt the local model. */ }
   }
 
   trigger.addEventListener('click', () => {
-    source = getSource();
-    if (!source) return;
-    candidate = undefined;
-    version = 'refined';
-    trackSelect.replaceChildren();
-    copyHint.hidden = !source.projectId;
-    setControls();
-    message('refine.idle');
-    animated.show();
+    if (requestId || candidate) { openTask(); return; }
+    const current = getSource();
+    if (!current) return;
+    if (!shareSource(source, current)) {
+      taskNotice('');
+      resetSource(current);
+    }
+    openTask();
   });
 
   run.addEventListener('click', async () => {
     if (requestId || !source) return;
+    const current = getSource();
+    if (!current) { message('refine.sourceChanged', null, true); return; }
+    if (!shareSource(source, current)) resetSource(current);
     const id = requestId = crypto.randomUUID().replaceAll('-', '');
     cancelling = false;
     setControls();
-    cancel.focus();
-    message('refine.preparing');
+    reportProgress('refine.preparing');
     progress.hidden = false;
     progress.removeAttribute('value');
-    pollTimer = setInterval(() => void pollProgress(id), 750);
+    animated.close();
     try {
+      // Static files can update while the existing Python process still serves the old routes.
+      const schema = await apiJson('/openapi.json', { cache: 'no-store', signal: AbortSignal.timeout(3500) });
+      if (cancelling) return;
+      if (!schema.paths?.['/api/separations/refine']?.post) {
+        message('refine.serverOutdated', null, true);
+        taskNotice('refine.restartRequired', null, { state: 'error' });
+        return;
+      }
       const { projectId, jobId } = source;
+      submitted = true;
+      pollTimer = setInterval(() => void pollProgress(id), 750);
       const result = await apiJson('/api/separations/refine', {
         method: 'POST', body: JSON.stringify({ projectId, jobId, requestId: id, language: getLanguage() }),
       });
-      if (cancelling) { message('refine.cancelled'); return; }
+      if (cancelling) return;
       if (!result.jobId || !Object.keys(source.audio).every(name => result.stems?.[name])) {
         message('refine.error', null, true);
+        taskNotice('refine.error', null, { state: 'error' });
         return;
       }
       candidate = result;
       labelOptions();
-      updateAudio();
+      if (opened) updateAudio();
       message('refine.ready');
+      taskNotice('refine.taskReady', null, { state: 'complete' });
     } catch (error) {
-      if (cancelling) message('refine.cancelled');
-      else problem(error, 'refine.error');
+      if (!cancelling) {
+        problem(error, 'refine.error');
+        taskNotice('refine.error', null, { state: 'error' });
+      }
     } finally {
       clearProgress();
       requestId = undefined;
+      submitted = false;
+      if (cancelling) {
+        message('refine.cancelled');
+        taskNotice('refine.cancelled', null, { state: 'complete', duration: 4200, interactive: false });
+      }
       cancelling = false;
       setControls();
-      (candidate ? apply : run).focus();
+      if (opened && (document.activeElement === cancel || document.activeElement === document.body)) {
+        (candidate && !apply.disabled ? apply : candidate ? discard : run).focus();
+      }
     }
   });
 
   cancel.addEventListener('click', () => void cancelRequest());
+  discard.addEventListener('click', () => {
+    stopAudio();
+    candidate = undefined;
+    taskNotice('');
+    const current = getSource();
+    if (!current) { source = undefined; animated.close(); return; }
+    resetSource(current);
+    run.focus();
+  });
   trackSelect.addEventListener('change', () => updateAudio());
   versionButtons.forEach(button => button.addEventListener('click', () => updateAudio(button.dataset.refineVersion)));
   audio.addEventListener('loadedmetadata', () => {
@@ -186,6 +263,9 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
     message('refine.applying');
     try {
       await onApply(candidate, source);
+      candidate = undefined;
+      source = undefined;
+      taskNotice('');
       applying = false;
       animated.close();
     } catch (error) {
@@ -201,5 +281,8 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
     event.preventDefault();
     animated.close();
   });
-  onLanguageChange(() => { if (candidate) labelOptions(); });
+  onLanguageChange(() => {
+    if (candidate) labelOptions();
+    if (islandNotice && !islandNotice.duration) refreshIsland();
+  });
 }

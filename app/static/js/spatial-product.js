@@ -1,5 +1,13 @@
-import { productGeometry } from './spatial-product-model.js?v=1.7.10';
-import { t } from './i18n.js?v=1.7.10';
+import { productGeometry } from './spatial-product-model.js?v=1.7.11';
+import { t } from './i18n.js?v=1.7.11';
+
+const titles = { 'airpods-pro': 'AirPods Pro', 'airpods': 'AirPods', 'airpods-max': 'AirPods Max' };
+const credits = {
+  'airpods-pro': ['JY_JY_', 'airpods-pro-case'],
+  'airpods': ['jeilocreativedesignworld', 'airpods-classic-case'],
+  'airpods-max': ['lyf890428', 'airpods-max-model'],
+};
+const familyFor = model => /\bmax\b/i.test(model) ? 'airpods-max' : /\bpro\b/i.test(model) ? 'airpods-pro' : 'airpods';
 
 const vertexShader = `
   attribute vec3 aPosition;
@@ -97,6 +105,8 @@ export function bindSpatialProduct(panel) {
   const button = panel.querySelector('[data-product-turn]');
   const caseButton = panel.querySelector('[data-product-case]');
   const credit = panel.querySelector('[data-product-credit]');
+  const creditAuthor = credit.querySelector('span');
+  const creditLink = credit.querySelector('a');
   const caption = panel.querySelector('[data-product-name]');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let model, renderer, caseViewer, caseRequest, view, visible = false, frame, previousTime;
@@ -126,7 +136,11 @@ export function bindSpatialProduct(panel) {
     caseOpen = value;
     caseViewer?.setOpen(value);
     caseButton.setAttribute('aria-pressed', String(value));
-    setLabel(caseButton, value ? 'spatial.productCaseClose' : 'spatial.productCaseOpen');
+    const smartCase = familyFor(model) === 'airpods-max';
+    const action = smartCase
+      ? value ? 'spatial.smartCaseStore' : 'spatial.smartCaseRelease'
+      : value ? 'spatial.productCaseClose' : 'spatial.productCaseOpen';
+    setLabel(caseButton, action);
     requestDraw();
   }
   function setView(next) {
@@ -141,14 +155,14 @@ export function bindSpatialProduct(panel) {
     canvas.tabIndex = view === 'model' ? 0 : -1;
     caseCanvas.hidden = caseButton.hidden = credit.hidden = !hasCase;
     caseCanvas.tabIndex = hasCase ? 0 : -1;
-    caption.textContent = hasCase ? 'AirPods Pro' : model || '';
+    caption.textContent = hasCase ? titles[familyFor(model)] : model || '';
     setLabel(button, view ? 'spatial.productStill' : 'spatial.productTurn');
     if (!hasCase) setCaseOpen(false);
     requestDraw();
   }
 
-  async function loadCase() {
-    caseRequest ||= import('./spatial-product-case.js?v=1.7.10')
+  async function loadViewer() {
+    caseRequest ||= import('./spatial-product-case.js?v=1.7.11')
       .then(({ createAirPodsCaseViewer }) => createAirPodsCaseViewer(caseCanvas, requestDraw))
       .catch(error => { caseRequest = undefined; throw error; });
     return caseRequest;
@@ -157,23 +171,26 @@ export function bindSpatialProduct(panel) {
     if (view) { setView(null); return; }
     if (!model) return;
     const id = ++requestId;
+    const family = familyFor(model);
     button.disabled = true;
+    setLabel(button, 'spatial.productLoading');
     try {
-      if (/\bpro\b/i.test(model)) {
-        setLabel(button, 'spatial.productLoading');
-        caseViewer = await loadCase();
-        if (requestId !== id || !visible) return;
-        setView('case');
-      } else {
+      caseViewer = await loadViewer();
+      const rig = await caseViewer.prepare(family);
+      if (requestId !== id || !visible) return;
+      caseViewer.show(rig);
+      setCaseOpen(false);
+      setView('case');
+    } catch (error) {
+      if (requestId !== id || !visible) return;
+      console.warn('Could not load the licensed AirPods model.', error);
+      try {
         renderer ||= createProductRenderer(canvas);
         if (!renderer) throw new Error('WebGL is unavailable.');
         renderer.setModel(model);
         setView('model');
-      }
-    } catch (error) {
-      if (requestId === id) {
+      } catch {
         setLabel(button, 'spatial.productUnavailable');
-        console.warn('AirPods product viewer unavailable.', error);
       }
     } finally {
       if (id === requestId) button.disabled = false;
@@ -228,7 +245,8 @@ export function bindSpatialProduct(panel) {
     setModel(next) {
       panel.hidden = !next;
       if (next === model) return;
-      const hadCase = view === 'case' && /\bpro\b/i.test(next || '');
+      const family = familyFor(next);
+      const hadCase = view === 'case' && Boolean(next) && family === familyFor(model);
       model = next;
       if (!hadCase) {
         requestId += 1;
@@ -236,8 +254,10 @@ export function bindSpatialProduct(panel) {
         setView(null);
       }
       if (!model) return;
-      const family = /\bmax\b/i.test(model) ? 'airpods-max' : /\bpro\b/i.test(model) ? 'airpods-pro' : 'airpods';
-      caption.textContent = hadCase ? 'AirPods Pro' : model;
+      const [author, folder] = credits[family];
+      creditAuthor.textContent = author;
+      creditLink.href = `/static/images/spatial/${folder}/credits.txt`;
+      caption.textContent = hadCase ? titles[family] : model;
       image.alt = model;
       image.src = `/static/images/spatial/${family}.webp`;
       yaw = -0.32;

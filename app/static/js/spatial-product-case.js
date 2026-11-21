@@ -4,8 +4,13 @@ import {
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
+import { assembleAirPodsMax, assembleClassicAirPods } from './spatial-product-accessories.js?v=1.7.11';
 
-const modelUrl = '/static/images/spatial/airpods-pro-case/scene.gltf';
+const models = {
+  'airpods-pro': ['airpods-pro-case', assembleAirPodsCase],
+  'airpods': ['airpods-classic-case', assembleClassicAirPods],
+  'airpods-max': ['airpods-max-model', assembleAirPodsMax],
+};
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const ease = value => value * value * (3 - 2 * value);
 
@@ -48,9 +53,7 @@ export function assembleAirPodsCase(source) {
   return { assembly, pose };
 }
 
-export async function createAirPodsCaseViewer(canvas, requestDraw) {
-  const { scene: model } = await new GLTFLoader().loadAsync(modelUrl);
-  const { assembly, pose } = assembleAirPodsCase(model);
+export function createAirPodsCaseViewer(canvas, requestDraw) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -63,7 +66,7 @@ export async function createAirPodsCaseViewer(canvas, requestDraw) {
   reflections.dispose();
   const key = new DirectionalLight(0xffffff, 1.35);
   key.position.set(-3, 4, 4);
-  scene.add(assembly, key);
+  scene.add(key);
   const camera = new PerspectiveCamera(34, 1, 0.05, 30);
   camera.position.set(1.8, 1.24, 4.0);
   const controls = new OrbitControls(camera, canvas);
@@ -77,8 +80,28 @@ export async function createAirPodsCaseViewer(canvas, requestDraw) {
   controls.update();
   controls.addEventListener('change', requestDraw);
 
-  let open = false, progress = 0, viewportWidth = 0, viewportHeight = 0;
+  const loader = new GLTFLoader();
+  const cache = new Map();
+  let rig, open = false, progress = 0, viewportWidth = 0, viewportHeight = 0;
   return {
+    async prepare(family) {
+      if (!cache.has(family)) {
+        const [folder, assemble] = models[family];
+        const request = loader.loadAsync(`/static/images/spatial/${folder}/scene.gltf`)
+          .then(({ scene: model }) => assemble(model))
+          .catch(error => { cache.delete(family); throw error; });
+        cache.set(family, request);
+      }
+      return cache.get(family);
+    },
+    show(nextRig) {
+      if (rig) scene.remove(rig.assembly);
+      rig = nextRig;
+      open = false;
+      progress = 0;
+      rig.pose(0);
+      scene.add(rig.assembly);
+    },
     setOpen(value) { open = value; },
     orbit(x, y) {
       const direction = new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
@@ -101,7 +124,12 @@ export async function createAirPodsCaseViewer(canvas, requestDraw) {
       const target = open ? 1 : 0;
       const step = elapsed / 1.35;
       progress = animate ? progress + Math.sign(target - progress) * Math.min(step, Math.abs(target - progress)) : target;
-      pose(progress);
+      rig?.pose(progress);
+      const zoom = rig?.zoom?.(progress) ?? 1;
+      if (zoom !== camera.zoom) {
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+      }
       controls.autoRotate = controls.enableDamping = animate;
       controls.update(elapsed);
       renderer.render(scene, camera);

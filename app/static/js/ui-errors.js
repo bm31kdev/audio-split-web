@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=1.7.10';
+import { t } from './i18n.js?v=1.7.11';
 
 // Keep UI errors concise while preserving actionable server validation messages.
 export function userFacingError(error, fallbackKey) {

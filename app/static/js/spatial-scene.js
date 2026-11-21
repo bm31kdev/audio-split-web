@@ -1,10 +1,10 @@
-import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.10';
-import { DEFAULT_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, listenerMesh, projectSpatial, spatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.10';
-import { detectSpatialOutput } from './spatial-output.js?v=1.7.10';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.10';
-import { bindModalAccessibility } from './modal-manager.js?v=1.7.10';
-import { closeStyledDropdowns } from './styled-dropdowns.js?v=1.7.10';
-import { bindSpatialProduct } from './spatial-product.js?v=1.7.10';
+import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.11';
+import { DEFAULT_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, listenerMesh, projectSpatial, spatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.11';
+import { detectSpatialOutput } from './spatial-output.js?v=1.7.11';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.11';
+import { bindModalAccessibility } from './modal-manager.js?v=1.7.11';
+import { closeStyledDropdowns } from './styled-dropdowns.js?v=1.7.11';
+import { bindSpatialProduct } from './spatial-product.js?v=1.7.11';
 
 const AXES = {
   front: { x: 0, y: 0, z: -1.24 }, back: { x: 0, y: 0, z: 1.24 },

@@ -5,7 +5,7 @@
 const messages = {
 
   fr: {
-    'spatial.productCaseCanvas': 'Boîtier AirPods Pro en 3D. Utilisez les flèches ou faites glisser pour tourner.', 'spatial.productCaseOpen': 'Ouvrir le boîtier', 'spatial.productCaseClose': 'Fermer le boîtier', 'spatial.productLoading': 'Chargement du modèle…',
+    'spatial.productCaseCanvas': 'AirPods en 3D. Utilisez les flèches ou faites glisser pour tourner.', 'spatial.productCaseOpen': 'Ouvrir le boîtier', 'spatial.productCaseClose': 'Fermer le boîtier', 'spatial.smartCaseRelease': 'Sortir du Smart Case', 'spatial.smartCaseStore': 'Ranger dans le Smart Case', 'spatial.productLoading': 'Chargement du modèle…',
     'spatial.productTurn': 'Faire pivoter', 'spatial.productStill': 'Voir le rendu', 'spatial.productControls': 'Modèle 3D. Utilisez les flèches ou faites glisser pour tourner.', 'spatial.productUnavailable': 'Vue 3D indisponible', 'spatial.serverOutdated': 'Le serveur AudioSplit est trop ancien pour ces réglages 8D. Redémarrez le serveur puis réessayez d’enregistrer.',
     'spatial.output': 'Sortie audio', 'spatial.displayModel': 'Modèle affiché', 'spatial.auto': 'Auto', 'spatial.standardHeadphones': 'Casque', 'spatial.outputUnknown': 'Aucun modèle AirPods identifié', 'spatial.cameraHint': 'Glissez le fond pour tourner la vue.', 'spatial.resetView': 'Recentrer la vue', 'spatial.distance': 'Distance', 'spatial.near': 'Proche', 'spatial.far': 'Loin', 'spatial.preview': 'Préécouter', 'spatial.compare': 'Sans 8D', 'spatial.speed': 'Vitesse du trajet', 'spatial.slow': 'Lent', 'spatial.fast': 'Rapide', 'spatial.intensity': 'Intensité 8D', 'spatial.soft': 'Doux', 'spatial.strong': 'Prononcé', 'spatial.stopPreview': 'Arrêter la préécoute', 'spatial.previewFailed': 'La préécoute n’a pas pu démarrer.',
 
@@ -75,7 +75,7 @@ const messages = {
   },
 
   en: {
-    'spatial.productCaseCanvas': 'AirPods Pro case in 3D. Use arrow keys or drag to rotate.', 'spatial.productCaseOpen': 'Open the case', 'spatial.productCaseClose': 'Close the case', 'spatial.productLoading': 'Loading model…',
+    'spatial.productCaseCanvas': 'AirPods in 3D. Use arrow keys or drag to rotate.', 'spatial.productCaseOpen': 'Open the case', 'spatial.productCaseClose': 'Close the case', 'spatial.smartCaseRelease': 'Take out of Smart Case', 'spatial.smartCaseStore': 'Return to Smart Case', 'spatial.productLoading': 'Loading model…',
     'spatial.productTurn': 'Rotate in 3D', 'spatial.productStill': 'View render', 'spatial.productControls': '3D model. Use arrow keys or drag to rotate.', 'spatial.productUnavailable': '3D view unavailable', 'spatial.serverOutdated': 'The AudioSplit server is too old for these 8D settings. Restart the server and try saving again.',
     'spatial.output': 'Audio output', 'spatial.displayModel': 'Displayed model', 'spatial.auto': 'Auto', 'spatial.standardHeadphones': 'Headphones', 'spatial.outputUnknown': 'No AirPods model identified', 'spatial.cameraHint': 'Drag the background to rotate the view.', 'spatial.resetView': 'Reset view', 'spatial.distance': 'Distance', 'spatial.near': 'Near', 'spatial.far': 'Far', 'spatial.preview': 'Preview', 'spatial.compare': 'Without 8D', 'spatial.speed': 'Path speed', 'spatial.slow': 'Slow', 'spatial.fast': 'Fast', 'spatial.intensity': '8D intensity', 'spatial.soft': 'Soft', 'spatial.strong': 'Strong', 'spatial.stopPreview': 'Stop preview', 'spatial.previewFailed': 'Could not start preview.',
 

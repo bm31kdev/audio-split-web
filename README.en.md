@@ -27,6 +27,8 @@ Run the same command next time. It checks the existing setup and skips reinstall
 
 Use the curves to automate volume, pan, and effects over time: add or drag points with the mouse. Each track’s **Fx** button opens the effects available for that track, such as EQ, compression, reverb, delay, or bass processing. These settings are included in playback, projects, and exports.
 
+Version 1.7 adds **timeline markers** at the current playhead position so you can return to important moments. They appear on every track, follow zoom and tempo changes, and can be renamed or removed from the list above the waveforms. Saved projects keep their markers.
+
 AudioSplit also analyzes a song’s tempo and key. In Studio, preview and apply tempo or key changes to the mix. Vocals and separately split drums are preserved during transposition.
 
 Use the globe button in the top-right corner to switch the app between English and French.

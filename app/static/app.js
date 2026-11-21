@@ -1,19 +1,20 @@
-import { $, tracks, automationByTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, activateTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, generateAutomationCurvePoints } from './js/audio-engine.js?v=1.5.0.80';
-import { createAutomationEffectModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.5.0.80';
-import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.5.0.80';
-import { libraryLabels } from './js/library-text.js?v=1.5.0.80';
-import { mountButtonComponent } from './js/button-component.js?v=1.5.0.80';
-import { snapshotTrackControls, savePayload, renderTracks } from './js/track-state.js?v=1.5.0.80';
-import { userFacingError } from './js/ui-errors.js?v=1.5.0.80';
-import { lucideIcon } from './js/lucide.js?v=1.5.0.80';
-import { scheduleOfflineDeEsser } from './js/effects/de-esser.js?v=1.5.0.80';
-import { scheduleOfflineNoiseGate } from './js/effects/noise-gate.js?v=1.5.0.80';
-import { scheduleOfflineVoiceDucking } from './js/effects/voice-ducking.js?v=1.5.0.80';
-import { analyzeAudioFile, formatDbfs, formatDuration } from './js/music-analysis.js?v=1.5.0.80';
-import { enhanceStyledDropdowns } from './js/styled-dropdowns.js?v=1.5.0.80';
-import { getShortcutAction } from './js/keyboard-shortcuts.js?v=1.5.0.80';
-import { generateEightDPanPoints } from './js/pan-curves.js?v=1.5.0.80';
-import { createUndoHistory } from './js/undo-history.js?v=1.5.0.80';
+import { $, tracks, automationByTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, activateTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, generateAutomationCurvePoints } from './js/audio-engine.js?v=1.7.1';
+import { createAutomationEffectModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.7.1';
+import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.7.1';
+import { libraryLabels } from './js/library-text.js?v=1.7.1';
+import { mountButtonComponent } from './js/button-component.js?v=1.7.1';
+import { snapshotTrackControls, savePayload, renderTracks } from './js/track-state.js?v=1.7.1';
+import { userFacingError } from './js/ui-errors.js?v=1.7.1';
+import { lucideIcon } from './js/lucide.js?v=1.7.1';
+import { scheduleOfflineDeEsser } from './js/effects/de-esser.js?v=1.7.1';
+import { scheduleOfflineNoiseGate } from './js/effects/noise-gate.js?v=1.7.1';
+import { scheduleOfflineVoiceDucking } from './js/effects/voice-ducking.js?v=1.7.1';
+import { analyzeAudioFile, formatDbfs, formatDuration } from './js/music-analysis.js?v=1.7.1';
+import { enhanceStyledDropdowns } from './js/styled-dropdowns.js?v=1.7.1';
+import { getShortcutAction } from './js/keyboard-shortcuts.js?v=1.7.1';
+import { generateEightDPanPoints } from './js/pan-curves.js?v=1.7.1';
+import { createUndoHistory } from './js/undo-history.js?v=1.7.1';
+import { createTimelineMarkers } from './js/timeline-markers.js?v=1.7.1';
 enhanceStyledDropdowns(document);
 await mountButtonComponent($('#buttonComponentRoot'));
 let fxModal, languageModal, settingsModal, releaseDetailsModal, interactionModal, keyModal, transformModal, automationEffectModal, musicAnalysisModal, shortcutsModal;
@@ -32,8 +33,23 @@ let activeSeparationRequestId = null, separationCancelRequested = false;
 let analysisRequestId = 0, currentMusicAnalysis = null, currentAnalysisStatusKey = 'analysis.waiting', currentAnalysisFile = null, analysisPromise = Promise.resolve(null);
 let currentMixTransform = { tempoRatio: 1, pitchSemitones: 0, sourceBpm: null, targetBpm: null };
 let renderedTransform = { ...currentMixTransform }, transformBusy = false;
+const timelineMarkers = createTimelineMarkers({
+  list: $('#timelineMarkerList'),
+  tracksRoot: $('#tracks'),
+  durationForTrack: name => tracks[name]?.duration || 0,
+  getPlayhead: () => playheadOffset,
+  seek: time => seekMix(time, false),
+  formatTime,
+  onChange: () => markProjectDirty(),
+  labelForIndex: index => t('markers.defaultName', { number: index }),
+  emptyLabel: () => t('markers.empty'),
+  titleForAction: (action, marker) => t(`markers.${action}`, { name: marker.label }),
+});
+$('#addTimelineMarkerButton').addEventListener('click', () => {
+  if (!timelineMarkers.addAtPlayhead()) status(t('markers.duplicate'), true);
+});
 function captureUndoState() {
-  return { payload: savePayload(), currentMixTransform: { ...currentMixTransform }, renderedTransform: { ...renderedTransform } };
+  return { payload: savePayload(), markers: timelineMarkers.get(), currentMixTransform: { ...currentMixTransform }, renderedTransform: { ...renderedTransform } };
 }
 async function restoreUndoState(snapshot) {
   const targetTransform = snapshot.renderedTransform || snapshot.currentMixTransform;
@@ -52,6 +68,7 @@ async function restoreUndoState(snapshot) {
       lanes: Object.fromEntries(Object.entries(state.lanes || {}).map(([lane, points]) => [lane, points.map(point => ({ ...point }))])),
     };
   });
+  timelineMarkers.set(snapshot.markers || []);
   const names = Object.keys(tracks);
   const viewState = Object.fromEntries(names.map(name => {
     const track = document.querySelector(`[data-track="${name}"]`);
@@ -321,6 +338,8 @@ async function openSavedProject(projectId) {
     $('#fileName').textContent = currentSourceName;
     $('#projectNameInput').value = project.name;
     renderTracks(project.stems, project.settings || {});
+    timelineMarkers.render();
+    $('#addTimelineMarkerButton').disabled = false;
     $('#mixer').classList.remove('hidden'); $('#exportButton').disabled = false;
     setTransportState();
     syncTransformUi();
@@ -336,6 +355,7 @@ async function openSavedProject(projectId) {
         status(getLanguage() === 'en' ? `Saved tempo/pitch settings could not be restored: ${detail}. The original project audio is loaded.` : `Les réglages de tempo/tonalité n’ont pas pu être restaurés : ${detail}. L’audio original du projet est chargé.`, true);
       }
     }
+    timelineMarkers.set(project.markers || []);
     autosaveNotice('ready');
     requestAnimationFrame(() => { project.stems.forEach(name => drawWaveform(name, tracks[name])); project.stems.forEach(refreshAutomation); });
     showAppPage('studio'); status(getLanguage() === 'en' ? 'Project loaded from local storage.' : 'Projet chargé depuis le stockage local.');
@@ -357,6 +377,7 @@ async function saveCurrentProject({ automatic = false } = {}) {
   const savedRevision = projectRevision;
   const payload = savePayload();
   payload.transform = { ...currentMixTransform };
+  payload.markers = timelineMarkers.get();
   autosaveNotice('saving');
   try {
     let result;
@@ -387,6 +408,8 @@ function clearMixerForReplacement() {
   // never resident in memory at the same time.
   stop();
   undoHistory.reset();
+  timelineMarkers.set([]);
+  $('#addTimelineMarkerButton').disabled = true;
   Object.keys(tracks).forEach(name => delete tracks[name]);
   Object.keys(effectsByTrack).forEach(name => delete effectsByTrack[name]);
   Object.keys(automationByTrack).forEach(name => delete automationByTrack[name]);
@@ -404,7 +427,7 @@ function clearMixerForReplacement() {
   $('#exportButton').disabled = true;
 }
 function encodeWavInWorker(buffer, confirmPeak) {
-  const worker = new Worker(new URL('./js/wav-encoder-worker.js?v=1.5.0.80', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./js/wav-encoder-worker.js?v=1.7.1', import.meta.url), { type: 'module' });
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => new Float32Array(buffer.getChannelData(channel)));
   return new Promise((resolve, reject) => {
     worker.onmessage = async ({ data }) => {
@@ -688,6 +711,7 @@ async function renderTransform(transform, { startPreview = false } = {}) {
     const controls = snapshotTrackControls(Object.keys(tracks));
     const currentOffset = playing && !paused && audioCtx ? Math.max(0, audioCtx.currentTime - playStartedAt) : playheadOffset;
     const alignedOffset = currentOffset * (Number(renderedTransform.tempoRatio) || 1) / (Number(transform.tempoRatio) || 1);
+    timelineMarkers.scale((Number(renderedTransform.tempoRatio) || 1) / (Number(transform.tempoRatio) || 1));
     stop();
     Object.keys(rendered).forEach(name => {
       const oldDuration = tracks[name]?.duration || rendered[name].duration;
@@ -700,6 +724,7 @@ async function renderTransform(transform, { startPreview = false } = {}) {
     Object.entries(rendered).forEach(([name, buffer]) => { tracks[name] = buffer; });
     renderedTransform = { ...transform };
     renderTracks(names, controls);
+    timelineMarkers.render();
     seekMix(alignedOffset, false);
     setTransportState();
     requestAnimationFrame(() => {
@@ -917,6 +942,8 @@ async function separateAudio() {
       ensureAutomation(name, buffer.duration);
     });
     renderTracks(names);
+    timelineMarkers.render();
+    $('#addTimelineMarkerButton').disabled = false;
     undoHistory.reset();
     setTransportState();
     $('#mixer').classList.remove('hidden');
@@ -1292,6 +1319,7 @@ onLanguageChange(() => {
     const savedControls = snapshotTrackControls(names);
     fxModal?.close();
     renderTracks(names, savedControls);
+    timelineMarkers.render();
     requestAnimationFrame(() => {
       names.forEach((name) => { if (tracks[name]) drawWaveform(name, tracks[name]); });
       names.forEach(refreshAutomation);

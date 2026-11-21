@@ -223,6 +223,33 @@ def validate_mix_transform(payload: dict | None) -> dict:
     return values
 
 
+def validate_project_markers(markers: object) -> list[dict]:
+    """Validate the lightweight timeline marker metadata stored with a project."""
+    if not isinstance(markers, list) or len(markers) > 500:
+        raise HTTPException(400, "Project contains an invalid marker list.")
+    cleaned = []
+    previous_time = -1.0
+    for marker in markers:
+        if not isinstance(marker, dict) or set(marker) != {"id", "time", "label"}:
+            raise HTTPException(400, "Project contains an invalid timeline marker.")
+        marker_id, label, raw_time = marker["id"], marker["label"], marker["time"]
+        if not isinstance(marker_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", marker_id):
+            raise HTTPException(400, "Project contains an invalid timeline marker id.")
+        if not isinstance(label, str) or not label.strip() or len(label.strip()) > 60:
+            raise HTTPException(400, "Project contains an invalid timeline marker label.")
+        if isinstance(raw_time, bool):
+            raise HTTPException(400, "Project contains an invalid timeline marker time.")
+        try:
+            time_value = float(raw_time)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Project contains an invalid timeline marker time.") from None
+        if not math.isfinite(time_value) or time_value < 0 or time_value > 1800 or time_value < previous_time:
+            raise HTTPException(400, "Project contains an out-of-range timeline marker time.")
+        cleaned.append({"id": marker_id, "time": time_value, "label": label.strip()})
+        previous_time = time_value
+    return cleaned
+
+
 def safe_id(value: str) -> bool:
     return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{32}", value))
 
@@ -263,6 +290,7 @@ def validate_project_manifest(payload: dict, project_dir: Path, folder_id: str) 
     try:
         validate_project_state({key: payload.get(key, {}) for key in ("settings", "effects", "automation")})
         validate_mix_transform(payload.get("transform", {}))
+        validate_project_markers(payload.get("markers", []))
     except HTTPException as exc:
         raise HTTPException(500, "Local project mixer settings are invalid.") from exc
 

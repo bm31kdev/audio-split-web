@@ -27,7 +27,7 @@ from .runtime import measure_tree_bytes, remove_temp_file, serialized_cache_oper
 
 from .project_store import (
     clear_directory_children, folder_path, localized, project_path, read_json,
-    safe_id, validate_folder_manifest, validate_project_manifest, validate_project_state, validate_mix_transform,
+    safe_id, validate_folder_manifest, validate_project_manifest, validate_project_state, validate_mix_transform, validate_project_markers,
     strip_transient_automation_fields, write_json_atomic,
 )
 from .separation_engines import SUPPORTED_ENGINES, normalize_engine
@@ -220,7 +220,7 @@ async def save_project(folder_id: str, payload: dict):
                 shutil.copy2(stems / files[name], staging / "stems" / files[name])
         await run_in_threadpool(copy_project_audio)
         now = datetime.now(timezone.utc).isoformat()
-        metadata = {"schemaVersion": 1, "id": project_id, "folderId": folder_id, "name": title, "sourceName": source_name, "mode": mode, "engine": engine, "stems": available, "settings": payload.get("settings", {}), "automation": payload.get("automation", {}), "effects": payload.get("effects", {}), "transform": transform, "createdAt": now, "updatedAt": now}
+        metadata = {"schemaVersion": 1, "id": project_id, "folderId": folder_id, "name": title, "sourceName": source_name, "mode": mode, "engine": engine, "stems": available, "settings": payload.get("settings", {}), "automation": payload.get("automation", {}), "effects": payload.get("effects", {}), "transform": transform, "markers": validate_project_markers(payload.get("markers", [])), "createdAt": now, "updatedAt": now}
         validate_project_manifest(metadata, Path(project_id), folder_id)
         write_json_atomic(staging / "project.json", metadata)
         os.replace(staging, destination)
@@ -445,6 +445,7 @@ def update_project(project_id: str, payload: dict):
         "effects": payload.get("effects", metadata.get("effects", {})),
         "automation": payload.get("automation", metadata.get("automation", {})),
         "transform": validate_mix_transform(payload.get("transform", metadata.get("transform", {}))),
+        "markers": validate_project_markers(payload.get("markers", metadata.get("markers", []))),
     }
     validate_project_state({key: state[key] for key in ("settings", "effects", "automation")})
     metadata["name"] = name

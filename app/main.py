@@ -182,10 +182,12 @@ from .separation_routes import router as separation_router
 from . import project_routes
 from .project_routes import router as project_router
 from .transform_routes import router as transform_router
+from .audio_output import router as audio_output_router
 
 app.include_router(separation_router)
 app.include_router(project_router)
 app.include_router(transform_router)
+app.include_router(audio_output_router)
 
 
 @app.on_event("startup")

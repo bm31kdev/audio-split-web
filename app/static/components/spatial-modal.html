@@ -7,47 +7,79 @@
         <h2 id="spatialTitle" data-i18n="spatial.modalTitle">Votre espace 8D</h2>
         <p data-i18n="spatial.modalDescription">Placez jusqu’à trois positions. Le son se déplacera entre elles autour de l’auditeur.</p>
       </div>
-      <button type="button" data-button-variant="modal" class="changelog-close spatial-close" data-modal-close data-i18n-title="close" aria-label="Fermer" data-i18n-aria-label="close">
+      <button type="button" class="changelog-close spatial-close" data-button-variant="modal" data-modal-close data-i18n-title="close" data-i18n-aria-label="close" aria-label="Fermer">
         <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
       </button>
     </header>
     <div class="spatial-editor">
-      <div class="spatial-scene-wrap">
-        <svg id="spatialScene" class="spatial-scene" viewBox="0 0 640 360" role="group" aria-labelledby="spatialSceneTitle spatialSceneDescription">
-          <title id="spatialSceneTitle" data-i18n="spatial.sceneTitle">Scène audio tridimensionnelle</title>
-          <desc id="spatialSceneDescription" data-i18n="spatial.sceneDescription">L’auditeur se trouve au centre. Déplacez les points autour de lui pour définir le trajet du son.</desc>
-          <defs>
-            <radialGradient id="spatialSceneGlow"><stop offset="0" stop-color="#d7ff54" stop-opacity=".12"/><stop offset="1" stop-color="#d7ff54" stop-opacity="0"/></radialGradient>
-            <linearGradient id="spatialPathGradient" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#d7ff54"/><stop offset="1" stop-color="#a4dc27"/></linearGradient>
-          </defs>
-          <ellipse cx="320" cy="186" rx="248" ry="142" fill="url(#spatialSceneGlow)"/>
-          <g class="spatial-grid" aria-hidden="true">
-            <ellipse cx="320" cy="185" rx="210" ry="118"/>
-            <ellipse cx="320" cy="185" rx="142" ry="80"/>
-            <ellipse cx="320" cy="185" rx="72" ry="41"/>
-            <path d="M110 185h420M145 126l350 118M145 244l350-118M320 65v240"/>
-            <path class="spatial-front-axis" d="M320 185V64"/>
-          </g>
-          <text class="spatial-depth-label spatial-front-label" x="320" y="48" data-i18n="spatial.front">AVANT</text>
-          <text class="spatial-depth-label spatial-back-label" x="320" y="333" data-i18n="spatial.back">ARRIÈRE</text>
-          <path id="spatialPath" class="spatial-path" d=""/>
-          <g id="spatialPointLayer"></g>
-          <g class="spatial-listener" transform="translate(320 185)" aria-hidden="true">
-            <circle class="spatial-listener-halo" r="24"/>
-            <circle class="spatial-listener-body" r="15"/>
-            <path d="M-6-4a6 6 0 0 1 12 0v5a6 6 0 0 1-12 0zM-10 1v1a10 10 0 0 0 20 0V1"/>
-          </g>
-          <text class="spatial-listener-label" x="320" y="224" text-anchor="middle" data-i18n="spatial.listener">AUDITEUR</text>
-        </svg>
-        <div class="spatial-scene-legend"><span class="spatial-legend-listener"><i></i><span data-i18n="spatial.listenerLegend">Vous</span></span><span class="spatial-legend-source"><i></i><span data-i18n="spatial.sourceLegend">Sources audio · faites-les glisser</span></span></div>
+      <div class="spatial-output">
+        <div>
+          <span class="spatial-output-label" data-i18n="spatial.output">Sortie audio</span>
+          <strong id="spatialOutputName" role="status"></strong>
+        </div>
+        <label class="spatial-model-select">
+          <span data-i18n="spatial.displayModel">Modèle affiché</span>
+          <select id="spatialModel" data-native-select="true">
+            <option value="" data-i18n="spatial.auto">Auto</option>
+            <option value="headphones" data-i18n="spatial.standardHeadphones">Casque</option>
+            <option value="AirPods">AirPods</option>
+            <option value="AirPods Pro">AirPods Pro</option>
+            <option value="AirPods Max">AirPods Max</option>
+          </select>
+        </label>
       </div>
-      <aside class="spatial-controls">
-        <div class="spatial-waypoint-heading"><div><span class="eyebrow" data-i18n="spatial.sourcePositions">POSITIONS DU SON</span><p data-i18n="spatial.sourceHint">Le son circule entre les points dans l’ordre.</p></div><button type="button" id="spatialAddPoint" data-button-variant="secondary" class="spatial-add-point" aria-label="Ajouter une position" data-i18n-title="spatial.addPoint"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="spatial-scene-wrap">
+        <svg id="spatialScene" class="spatial-scene" viewBox="0 0 600 290" role="group" aria-labelledby="spatialSceneTitle" aria-describedby="spatialSceneDescription">
+          <title id="spatialSceneTitle" data-i18n="spatial.sceneTitle">Scène audio tridimensionnelle</title>
+          <desc id="spatialSceneDescription" data-i18n="spatial.sceneDescription">Déplacez les points autour de l’auditeur pour définir le trajet du son.</desc>
+          <defs>
+            <radialGradient id="spatialFloorGlow"><stop offset="0" stop-color="#d7ff54" stop-opacity=".15"/><stop offset="1" stop-color="#d7ff54" stop-opacity=".02"/></radialGradient>
+          </defs>
+          <g id="spatialGrid" aria-hidden="true"></g>
+          <g id="spatialAxes" aria-hidden="true">
+            <text class="spatial-depth-label" data-axis="front" data-i18n="spatial.front">AVANT</text>
+            <text class="spatial-depth-label" data-axis="back" data-i18n="spatial.back">ARRIÈRE</text>
+            <text class="spatial-depth-label" data-axis="left" data-i18n="spatial.left">Gauche</text>
+            <text class="spatial-depth-label" data-axis="right" data-i18n="spatial.right">Droite</text>
+          </g>
+          <path id="spatialPath" class="spatial-path" aria-hidden="true"/>
+          <g id="spatialListener" aria-hidden="true"></g>
+          <g id="spatialPointLayer"></g>
+          <circle id="spatialPlayDot" class="spatial-play-dot" r="5" aria-hidden="true"/>
+        </svg>
+        <div class="spatial-scene-tools">
+          <span data-i18n="spatial.cameraHint">Glissez le fond pour tourner la vue.</span>
+          <button type="button" id="spatialResetView" data-button-variant="modal" data-i18n="spatial.resetView">Recentrer la vue</button>
+        </div>
+      </div>
+      <div class="spatial-controls">
+        <div class="spatial-waypoint-heading">
+          <span class="eyebrow" data-i18n="spatial.sourcePositions">POSITIONS DU SON</span>
+          <button type="button" id="spatialAddPoint" class="spatial-add-point" data-button-variant="secondary">
+            <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span data-i18n="spatial.addPoint">Ajouter une position</span>
+          </button>
+        </div>
         <div id="spatialWaypointList" class="spatial-waypoint-list"></div>
-        <label class="spatial-height-control" for="spatialHeight"><span><span data-i18n="spatial.height">Hauteur</span><output id="spatialHeightValue">0</output></span><input id="spatialHeight" type="range" min="-100" max="100" value="0"><span class="spatial-height-ends"><span data-i18n="spatial.below">Sous vous</span><span data-i18n="spatial.above">Au-dessus</span></span></label>
-        <p class="spatial-headphone-note"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M5 14h2v6H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Zm14 0h-2v6h2a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2Z"/></svg><span data-i18n="spatial.headphones">Casque conseillé pour ressentir l’avant et l’arrière.</span></p>
-      </aside>
+        <div class="spatial-sliders">
+          <label class="spatial-height-control" for="spatialHeight">
+            <span><span data-i18n="spatial.height">Hauteur</span><output id="spatialHeightValue">0°</output></span>
+            <input id="spatialHeight" type="range" min="-90" max="90" value="0">
+            <span class="spatial-height-ends"><span data-i18n="spatial.below">Sous vous</span><span data-i18n="spatial.above">Au-dessus</span></span>
+          </label>
+          <label class="spatial-height-control" for="spatialDistance">
+            <span><span data-i18n="spatial.distance">Distance</span><output id="spatialDistanceValue"></output></span>
+            <input id="spatialDistance" type="range" min="0.7" max="10" step="0.1" value="3">
+            <span class="spatial-height-ends"><span data-i18n="spatial.near">Proche</span><span data-i18n="spatial.far">Loin</span></span>
+          </label>
+        </div>
+        <p class="spatial-headphone-note" data-i18n="spatial.headphones">Le relief se perçoit mieux au casque, avec la sortie stéréo activée.</p>
+      </div>
     </div>
-    <footer class="spatial-actions"><button type="button" data-button-variant="modal" class="spatial-close" data-modal-close data-i18n="interaction.cancel">Annuler</button><button type="button" data-button-variant="primary" id="spatialApplyButton" data-i18n="spatial.apply">Appliquer et écouter</button></footer>
+    <footer class="app-modal-actions spatial-actions">
+      <button type="button" data-button-variant="modal" data-modal-close data-i18n="interaction.cancel">Annuler</button>
+      <button type="button" id="spatialPreviewButton" data-button-variant="secondary" aria-pressed="false" data-i18n="spatial.preview">Préécouter</button>
+      <button type="button" id="spatialApplyButton" data-button-variant="primary" data-i18n="spatial.apply">Appliquer et écouter</button>
+    </footer>
   </section>
 </div>

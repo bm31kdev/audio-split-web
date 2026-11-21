@@ -1,26 +1,26 @@
-import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.6';
-import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.6';
-import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.6';
-import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.6';
-import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.6';
-import { createDelay, updateDelay } from './effects/delay.js?v=1.7.6';
-import { createFilters, updateFilters } from './effects/filters.js?v=1.7.6';
-import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.6';
-import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.6';
-import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.6';
-import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.6';
-import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.6';
-import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.6';
-import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.6';
-import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.6';
-import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.6';
-import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.6';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.6';
-import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.6';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.6';
-import { lucideIcon } from './lucide.js?v=1.7.6';
-import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.6';
-import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.6';
+import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.7';
+import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.7';
+import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.7';
+import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.7';
+import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.7';
+import { createDelay, updateDelay } from './effects/delay.js?v=1.7.7';
+import { createFilters, updateFilters } from './effects/filters.js?v=1.7.7';
+import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.7';
+import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.7';
+import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.7';
+import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.7';
+import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.7';
+import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.7';
+import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.7';
+import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.7';
+import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.7';
+import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.7';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.7';
+import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.7';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.7';
+import { lucideIcon } from './lucide.js?v=1.7.7';
+import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.7';
+import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.7';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -317,7 +317,11 @@ export function updateLiveMix() {
     const cfg = settings(name), now = audioCtx.currentTime;
     nodes.gain.gain.setTargetAtTime(cfg.muted ? 0 : cfg.volume, now, 0.012);
     schedulePan(nodes.panner, name, cfg, now, Math.max(0, now - playStartedAt));
-    scheduleBinauralOrbit(nodes.spatializer, automationByTrack[name]?.spatial3d, now, Math.max(0, now - playStartedAt), Math.max(0, tracks[name].duration - Math.max(0, now - playStartedAt)), time => combinedPan(getAutomationPan(name, time), cfg));
+    const spatial = automationByTrack[name]?.spatial3d;
+    if (spatial?.enabled && !spatial.waypoints?.length) {
+      const offset = Math.max(0, now - playStartedAt);
+      scheduleBinauralOrbit(nodes.spatializer, spatial, now, offset, tracks[name].duration - offset, time => combinedPan(getAutomationPan(name, time), cfg));
+    }
     updateTrackEffects(nodes, cfg.effects, audioCtx, voiceLevel);
   }
 }
@@ -401,7 +405,6 @@ export function disposeTrackNodes(nodes) {
 export function createTrackNodes(context, source, name, cfg, destination) {
   const gain = context.createGain();
   const panner = context.createStereoPanner();
-  const spatializer = automationByTrack[name]?.spatial3d?.enabled ? createBinauralPanner(context) : null;
   gain.gain.value = cfg.muted ? 0 : cfg.volume;
   source.connect(gain);
 
@@ -426,8 +429,9 @@ export function createTrackNodes(context, source, name, cfg, destination) {
   const saturation = trackHasEffect('saturation', name) ? createBassSaturation(context, mainOutput, panner, cfg.effects.saturation) : null;
   const reverb = trackHasEffect('reverb', name) ? createReverb(context, mainOutput, panner, cfg.effects.reverb) : null;
   const delay = trackHasEffect('delay', name) ? createDelay(context, mainOutput, panner, cfg.effects.delay) : null;
-  if (spatializer) panner.connect(spatializer);
-  const spatialOutput = spatializer || panner;
+  const spatial = automationByTrack[name]?.spatial3d;
+  const spatializer = spatial?.enabled ? createBinauralPanner(context, panner, spatial) : null;
+  const spatialOutput = spatializer?.output || panner;
   const ducking = name !== 'vocals' ? createVoiceDucker(context, spatialOutput) : null;
   const meterAnalyser = context.createAnalyser();
   meterAnalyser.fftSize = 2048;
@@ -459,7 +463,8 @@ export function updateTrackEffects(nodes, values, context, voiceLevel = 0) {
 export function schedulePan(panner, name, cfg, startAt, offset = 0, remainingDuration = timelineDuration() - offset) {
   if (typeof panner.pan.cancelAndHoldAtTime === 'function') panner.pan.cancelAndHoldAtTime(startAt);
   else panner.pan.cancelScheduledValues(startAt);
-  if (automationByTrack[name]?.spatial3d?.enabled) {
+  const spatial = automationByTrack[name]?.spatial3d;
+  if (spatial?.enabled && !spatial.waypoints?.length) {
     panner.pan.setValueAtTime(0, startAt);
     return;
   }
@@ -989,6 +994,7 @@ export function effectTailSeconds() {
   let tail = 0;
   for (const name of Object.keys(tracks)) {
     const values = effectsByTrack[name] || effectDefaults;
+    if (automationByTrack[name]?.spatial3d?.waypoints?.length) tail = Math.max(tail, 0.1);
     if (values.reverb > 0 && trackHasEffect('reverb', name)) tail = Math.max(tail, 1.7);
     if (values.delay > 0 && trackHasEffect('delay', name)) tail = Math.max(tail, 4.5);
   }

@@ -1,4 +1,4 @@
-import { lucideIcon } from './lucide.js?v=1.7.6';
+import { lucideIcon } from './lucide.js?v=1.7.7';
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',

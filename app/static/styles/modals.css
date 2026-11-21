@@ -494,3 +494,72 @@ section.app-modal-dialog[role="dialog"] *::-webkit-scrollbar {
   }
 }
 @media (max-width: 520px) { .pan-curve-grid { grid-template-columns: 1fr; } }
+
+/* The 8D editor presents a compact 3D sound stage beside its source controls. */
+.spatial-modal { z-index: 34; }
+.spatial-dialog { width: min(650px, calc(100vw - 40px)); max-width: min(650px, calc(100vw - 40px)); }
+.spatial-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 24px 15px; }
+.spatial-scene-wrap { min-width: 0; padding: 12px; border: 1px solid #343a3f; border-radius: 18px; background: radial-gradient(ellipse at 50% 46%, #1c2418 0, #13161a 67%); }
+.spatial-scene { display: block; width: 100%; height: auto; max-height: 330px; overflow: visible; touch-action: none; }
+.spatial-grid ellipse { fill: none; stroke: #8a967a2c; stroke-width: 1; }
+.spatial-grid path { fill: none; stroke: #89938024; stroke-width: 1; }
+.spatial-grid .spatial-front-axis { stroke: #d7ff5440; stroke-dasharray: 4 7; }
+.spatial-depth-label { fill: #889084; font: 700 10px system-ui, sans-serif; letter-spacing: 2px; text-anchor: middle; }
+.spatial-back-label { fill: #717985; }
+.spatial-path { fill: #d7ff5408; stroke: url(#spatialPathGradient); stroke-width: 2; stroke-dasharray: 6 7; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.spatial-source-point { cursor: grab; outline: none; touch-action: none; }
+.spatial-source-point:active { cursor: grabbing; }
+.spatial-source-halo { fill: #d7ff541c; stroke: #d7ff5438; stroke-width: 1; transition: r .16s ease, fill .16s ease, stroke .16s ease; }
+.spatial-source-core { fill: #a9d83c; stroke: #edff9d; stroke-width: 1.5; filter: drop-shadow(0 3px 9px #b5ec4c88); transition: fill .16s ease; }
+.spatial-source-point text { fill: #17200d; font: 800 11px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
+.spatial-source-point.is-selected .spatial-source-halo, .spatial-source-point:focus-visible .spatial-source-halo { r: 23px; fill: #d7ff5438; stroke: #e4ff7b; stroke-width: 2; }
+.spatial-source-point.is-selected .spatial-source-core { fill: #e4ff73; }
+.spatial-listener-halo { fill: #88a5ff0c; stroke: #88a5ff61; stroke-width: 1; }
+.spatial-listener-body { fill: #171b25; stroke: #b3c4ff; stroke-width: 1.5; }
+.spatial-listener path { fill: none; stroke: #c6d1fa; stroke-width: 2; stroke-linecap: round; }
+.spatial-listener-label { fill: #c6d1fa; font: 700 9px system-ui, sans-serif; letter-spacing: 1.5px; }
+.spatial-scene-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; padding: 6px 4px 1px; color: #9ea6b1; font-size: 11px; }
+.spatial-scene-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.spatial-scene-legend i { width: 8px; height: 8px; border-radius: 50%; background: #a9d83c; box-shadow: 0 0 12px #b5ec4c66; }
+.spatial-scene-legend .spatial-legend-listener i { background: #aebfff; box-shadow: 0 0 12px #aebfff55; }
+.spatial-controls { display: flex; flex-direction: column; min-width: 0; gap: 14px; padding: 4px 2px; }
+.spatial-waypoint-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.spatial-waypoint-heading .eyebrow { margin-bottom: 5px; color: var(--lime); font-size: 10px; letter-spacing: .15em; }
+.spatial-waypoint-heading p { color: #969eaa; font-size: 12px; line-height: 1.4; }
+.spatial-add-point { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; padding: 0; border-radius: 11px; }
+.spatial-add-point svg, .spatial-waypoint-remove svg, .spatial-headphone-note svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.spatial-waypoint-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.spatial-waypoint-card { display: flex; align-items: stretch; gap: 5px; min-width: 0; padding: 5px; border: 1px solid #31363c; border-radius: 13px; background: #ffffff04; transition: border-color .16s ease, background .16s ease; }
+.spatial-waypoint-card.is-selected { border-color: #a4c94178; background: #d7ff5409; }
+.spatial-waypoint-select { display: grid; grid-template-columns: 32px 1fr; align-items: center; flex: 1; min-width: 0; gap: 0 9px; padding: 5px 7px; color: #e8eaf0; text-align: left; background: none; border: 0; cursor: pointer; }
+.spatial-waypoint-index { display: grid; grid-row: span 2; width: 30px; height: 30px; place-items: center; border: 1px solid #657d3270; border-radius: 9px; color: var(--lime); font-size: 11px; font-weight: 800; }
+.spatial-waypoint-select > span:nth-child(2) { font-size: 13px; font-weight: 700; }
+.spatial-waypoint-select small { margin-top: 3px; color: #929ba7; font-size: 10px; }
+.spatial-waypoint-remove { display: grid; flex: 0 0 34px; width: 34px; place-items: center; padding: 0; color: #aab0bb; background: transparent; border: 0; border-radius: 9px; cursor: pointer; }
+.spatial-waypoint-remove:hover { color: #ff8787; background: #ff555510; }
+.spatial-height-control { display: grid; gap: 8px; padding: 12px 13px; border: 1px solid #30353a; border-radius: 13px; background: #ffffff04; }
+.spatial-height-control > span:first-child { display: flex; justify-content: space-between; color: #d9dce2; font-size: 12px; font-weight: 650; }
+.spatial-height-control output { color: var(--lime); font-variant-numeric: tabular-nums; }
+.spatial-height-control input { width: 100%; accent-color: var(--lime); }
+.spatial-height-ends { display: flex; justify-content: space-between; color: #818a97; font-size: 10px; }
+.spatial-headphone-note { display: flex; align-items: flex-start; gap: 9px; margin-top: auto; padding: 10px 11px; border-radius: 12px; color: #a8b0bc; background: #899fff0c; font-size: 11px; line-height: 1.45; }
+.spatial-headphone-note svg { flex: 0 0 17px; color: #b8c6ff; }
+.spatial-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 24px 22px; }
+.spatial-actions button { min-height: 40px; }
+@media (max-width: 720px) {
+  .spatial-dialog { width: min(650px, calc(100vw - 24px)); max-width: min(650px, calc(100vw - 24px)); }
+  .spatial-editor { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 13px 16px 14px; }
+  .spatial-scene-wrap { padding: 7px; }
+  .spatial-scene { max-height: 270px; }
+  .spatial-controls { gap: 9px; }
+  .spatial-waypoint-card { gap: 0; padding: 3px; }
+  .spatial-waypoint-select { grid-template-columns: 26px 1fr; gap: 0 5px; padding: 4px; }
+  .spatial-waypoint-index { width: 24px; height: 24px; }
+  .spatial-waypoint-select > span:nth-child(2) { font-size: 11px; }
+  .spatial-waypoint-select small { grid-column: 1 / -1; margin-left: 3px; font-size: 9px; }
+  .spatial-waypoint-remove { flex-basis: 25px; width: 25px; }
+  .spatial-waypoint-remove svg { width: 14px; }
+  .spatial-height-control { gap: 5px; padding: 8px 11px; }
+  .spatial-headphone-note { display: none; }
+  .spatial-actions { padding: 0 16px 16px; }
+}

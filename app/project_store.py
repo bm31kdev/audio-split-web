@@ -130,7 +130,7 @@ def validate_project_state(payload: dict) -> None:
             raise HTTPException(400, "Project contains unknown pan automation settings.")
         spatial = state.get("spatial3d")
         if spatial is not None:
-            if not isinstance(spatial, dict) or set(spatial) != {"enabled", "phase"} or spatial.get("enabled") is not True:
+            if not isinstance(spatial, dict) or set(spatial) not in ({"enabled", "phase"}, {"enabled", "phase", "waypoints"}) or spatial.get("enabled") is not True:
                 raise HTTPException(400, "Project contains invalid spatial audio settings.")
             phase = spatial.get("phase")
             if isinstance(phase, bool):
@@ -141,6 +141,23 @@ def validate_project_state(payload: dict) -> None:
                 raise HTTPException(400, "Project contains invalid spatial audio settings.") from None
             if not math.isfinite(phase) or not 0 <= phase <= 1:
                 raise HTTPException(400, "Project contains invalid spatial audio settings.")
+            waypoints = spatial.get("waypoints")
+            if waypoints is not None:
+                if not isinstance(waypoints, list) or not 1 <= len(waypoints) <= 3:
+                    raise HTTPException(400, "Project contains invalid spatial audio waypoints.")
+                for waypoint in waypoints:
+                    if not isinstance(waypoint, dict) or set(waypoint) != {"x", "y", "z"}:
+                        raise HTTPException(400, "Project contains invalid spatial audio waypoints.")
+                    for axis in ("x", "y", "z"):
+                        coordinate = waypoint.get(axis)
+                        if isinstance(coordinate, bool):
+                            raise HTTPException(400, "Project contains invalid spatial audio waypoints.")
+                        try:
+                            coordinate = float(coordinate)
+                        except (TypeError, ValueError):
+                            raise HTTPException(400, "Project contains invalid spatial audio waypoints.") from None
+                        if not math.isfinite(coordinate) or not -1 <= coordinate <= 1:
+                            raise HTTPException(400, "Project contains invalid spatial audio waypoints.")
         active_lane = state.get("activeLane", "pan")
         if not isinstance(active_lane, str) or active_lane not in {"pan", "volume", *effect_keys}:
             raise HTTPException(400, "Project contains an invalid active automation lane.")

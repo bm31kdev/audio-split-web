@@ -1,6 +1,6 @@
-import { $, tracks, automationByTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, ensureAutomation, refreshAutomation, rebuildPlaybackGraph, playing } from './audio-engine.js?v=1.7.5';
-import { t } from './i18n.js?v=1.7.5';
-import { lucideIcon } from './lucide.js?v=1.7.5';
+import { $, tracks, automationByTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, ensureAutomation, refreshAutomation, rebuildPlaybackGraph, playing } from './audio-engine.js?v=1.7.6';
+import { t } from './i18n.js?v=1.7.6';
+import { lucideIcon } from './lucide.js?v=1.7.6';
 
 export function snapshotTrackControls(names) {
   return Object.fromEntries(names.map((name) => {
@@ -33,7 +33,15 @@ export function savePayload() {
       lanes,
       activeLane: typeof state.activeLane === 'string' ? state.activeLane : 'pan',
       activeEffects: Array.isArray(state.activeEffects) ? [...new Set(state.activeEffects.filter(value => typeof value === 'string'))] : [],
-      ...(state.spatial3d?.enabled ? { spatial3d: { enabled: true, phase: Math.max(0, Math.min(1, Number(state.spatial3d.phase) || 0)) } } : {}),
+      ...(state.spatial3d?.enabled ? { spatial3d: {
+        enabled: true,
+        phase: Math.max(0, Math.min(1, Number(state.spatial3d.phase) || 0)),
+        ...(Array.isArray(state.spatial3d.waypoints) ? { waypoints: state.spatial3d.waypoints.slice(0, 3).map(point => ({
+          x: Math.max(-1, Math.min(1, Number(point.x) || 0)),
+          y: Math.max(-1, Math.min(1, Number(point.y) || 0)),
+          z: Math.max(-1, Math.min(1, Number(point.z) || 0)),
+        })) } : {}),
+      } } : {}),
     }];
   }));
   return {

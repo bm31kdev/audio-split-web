@@ -1,6 +1,7 @@
-import { $, tracks, automationByTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, ensureAutomation, refreshAutomation, rebuildPlaybackGraph, playing } from './audio-engine.js?v=1.7.7';
-import { t } from './i18n.js?v=1.7.7';
-import { lucideIcon } from './lucide.js?v=1.7.7';
+import { $, tracks, automationByTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, ensureAutomation, refreshAutomation, rebuildPlaybackGraph, playing } from './audio-engine.js?v=1.7.8';
+import { t } from './i18n.js?v=1.7.8';
+import { lucideIcon } from './lucide.js?v=1.7.8';
+import { spatialIntensity, spatialSpeed } from './spatial-audio.js?v=1.7.8';
 
 export function snapshotTrackControls(names) {
   return Object.fromEntries(names.map((name) => {
@@ -36,6 +37,8 @@ export function savePayload() {
       ...(state.spatial3d?.enabled ? { spatial3d: {
         enabled: true,
         phase: Math.max(0, Math.min(1, Number(state.spatial3d.phase) || 0)),
+        ...(Number.isFinite(state.spatial3d.speed) ? { speed: spatialSpeed(state.spatial3d.speed) } : {}),
+        ...(Number.isFinite(state.spatial3d.intensity) ? { intensity: spatialIntensity(state.spatial3d.intensity) } : {}),
         ...(Array.isArray(state.spatial3d.waypoints) ? { waypoints: state.spatial3d.waypoints.slice(0, 3).map(point => ({
           x: Math.max(-1, Math.min(1, Number(point.x) || 0)),
           y: Math.max(-1, Math.min(1, Number(point.y) || 0)),

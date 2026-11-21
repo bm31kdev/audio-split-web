@@ -130,7 +130,8 @@ def validate_project_state(payload: dict) -> None:
             raise HTTPException(400, "Project contains unknown pan automation settings.")
         spatial = state.get("spatial3d")
         if spatial is not None:
-            if not isinstance(spatial, dict) or set(spatial) not in ({"enabled", "phase"}, {"enabled", "phase", "waypoints"}) or spatial.get("enabled") is not True:
+            if (not isinstance(spatial, dict) or spatial.get("enabled") is not True
+                    or set(spatial) - {"enabled", "phase", "waypoints", "speed", "intensity"}):
                 raise HTTPException(400, "Project contains invalid spatial audio settings.")
             phase = spatial.get("phase")
             if isinstance(phase, bool):
@@ -141,6 +142,12 @@ def validate_project_state(payload: dict) -> None:
                 raise HTTPException(400, "Project contains invalid spatial audio settings.") from None
             if not math.isfinite(phase) or not 0 <= phase <= 1:
                 raise HTTPException(400, "Project contains invalid spatial audio settings.")
+            for option, low, high in (("speed", 0.5, 4), ("intensity", 0.6, 1.8)):
+                if option not in spatial:
+                    continue
+                value = spatial[option]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+                    raise HTTPException(400, "Project contains invalid spatial audio settings.")
             waypoints = spatial.get("waypoints")
             if waypoints is not None:
                 if not isinstance(waypoints, list) or not 1 <= len(waypoints) <= 3:

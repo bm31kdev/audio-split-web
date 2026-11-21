@@ -26,7 +26,10 @@
 
 .spatial-output strong { color: #e2e9f2; font-size: 13px; }
 .spatial-model-select { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #aab3bf; }
-.spatial-model-select select { color-scheme: dark; color: #e6ebf2; background: #1b2028; border: 1px solid #475048; border-radius: 7px; padding: 5px 8px; }
+.spatial-model-select .styled-select { width: clamp(110px, 24vw, 145px); }
+.spatial-compare { margin-right: auto; }
+button.spatial-compare.audio-button.hidden { display: none; }
+button.spatial-compare.audio-button[aria-pressed="true"] { color: var(--lime); border-color: #789547; background: #222b1b; }
 
 .spatial-scene-wrap {
   min-width: 0;

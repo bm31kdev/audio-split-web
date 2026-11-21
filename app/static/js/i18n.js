@@ -5,7 +5,7 @@
 const messages = {
 
   fr: {
-    'spatial.output': 'Sortie audio', 'spatial.displayModel': 'Modèle affiché', 'spatial.auto': 'Auto', 'spatial.standardHeadphones': 'Casque', 'spatial.outputUnknown': 'Aucun modèle AirPods identifié', 'spatial.cameraHint': 'Glissez le fond pour tourner la vue.', 'spatial.resetView': 'Recentrer la vue', 'spatial.distance': 'Distance', 'spatial.near': 'Proche', 'spatial.far': 'Loin', 'spatial.preview': 'Préécouter', 'spatial.stopPreview': 'Arrêter la préécoute', 'spatial.previewFailed': 'La préécoute n’a pas pu démarrer.',
+    'spatial.output': 'Sortie audio', 'spatial.displayModel': 'Modèle affiché', 'spatial.auto': 'Auto', 'spatial.standardHeadphones': 'Casque', 'spatial.outputUnknown': 'Aucun modèle AirPods identifié', 'spatial.cameraHint': 'Glissez le fond pour tourner la vue.', 'spatial.resetView': 'Recentrer la vue', 'spatial.distance': 'Distance', 'spatial.near': 'Proche', 'spatial.far': 'Loin', 'spatial.preview': 'Préécouter', 'spatial.compare': 'Sans 8D', 'spatial.speed': 'Vitesse du trajet', 'spatial.slow': 'Lent', 'spatial.fast': 'Rapide', 'spatial.intensity': 'Intensité 8D', 'spatial.soft': 'Doux', 'spatial.strong': 'Prononcé', 'spatial.stopPreview': 'Arrêter la préécoute', 'spatial.previewFailed': 'La préécoute n’a pas pu démarrer.',
 
     'app.tagline': 'Séparez. Mixez. Exportez.', 'app.local': '● Traitement local', 'nav.home': 'Accueil', 'nav.studio': 'Studio', 'projects.eyebrow': 'ESPACE DE TRAVAIL',
 
@@ -73,7 +73,7 @@ const messages = {
   },
 
   en: {
-    'spatial.output': 'Audio output', 'spatial.displayModel': 'Displayed model', 'spatial.auto': 'Auto', 'spatial.standardHeadphones': 'Headphones', 'spatial.outputUnknown': 'No AirPods model identified', 'spatial.cameraHint': 'Drag the background to rotate the view.', 'spatial.resetView': 'Reset view', 'spatial.distance': 'Distance', 'spatial.near': 'Near', 'spatial.far': 'Far', 'spatial.preview': 'Preview', 'spatial.stopPreview': 'Stop preview', 'spatial.previewFailed': 'Could not start preview.',
+    'spatial.output': 'Audio output', 'spatial.displayModel': 'Displayed model', 'spatial.auto': 'Auto', 'spatial.standardHeadphones': 'Headphones', 'spatial.outputUnknown': 'No AirPods model identified', 'spatial.cameraHint': 'Drag the background to rotate the view.', 'spatial.resetView': 'Reset view', 'spatial.distance': 'Distance', 'spatial.near': 'Near', 'spatial.far': 'Far', 'spatial.preview': 'Preview', 'spatial.compare': 'Without 8D', 'spatial.speed': 'Path speed', 'spatial.slow': 'Slow', 'spatial.fast': 'Fast', 'spatial.intensity': '8D intensity', 'spatial.soft': 'Soft', 'spatial.strong': 'Strong', 'spatial.stopPreview': 'Stop preview', 'spatial.previewFailed': 'Could not start preview.',
 
     'app.tagline': 'Separate. Mix. Export.', 'app.local': '● Local processing', 'nav.home': 'Home', 'nav.studio': 'Studio', 'projects.eyebrow': 'WORKSPACE',
 

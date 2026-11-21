@@ -17,16 +17,16 @@
           <span class="spatial-output-label" data-i18n="spatial.output">Sortie audio</span>
           <strong id="spatialOutputName" role="status"></strong>
         </div>
-        <label class="spatial-model-select">
+        <div class="spatial-model-select">
           <span data-i18n="spatial.displayModel">Modèle affiché</span>
-          <select id="spatialModel" data-native-select="true">
+          <select id="spatialModel" aria-label="Modèle affiché" data-i18n-aria-label="spatial.displayModel">
             <option value="" data-i18n="spatial.auto">Auto</option>
             <option value="headphones" data-i18n="spatial.standardHeadphones">Casque</option>
             <option value="AirPods">AirPods</option>
             <option value="AirPods Pro">AirPods Pro</option>
             <option value="AirPods Max">AirPods Max</option>
           </select>
-        </label>
+        </div>
       </div>
       <div class="spatial-scene-wrap">
         <svg id="spatialScene" class="spatial-scene" viewBox="0 0 600 290" role="group" aria-labelledby="spatialSceneTitle" aria-describedby="spatialSceneDescription">
@@ -72,11 +72,22 @@
             <input id="spatialDistance" type="range" min="0.7" max="10" step="0.1" value="3">
             <span class="spatial-height-ends"><span data-i18n="spatial.near">Proche</span><span data-i18n="spatial.far">Loin</span></span>
           </label>
+          <label class="spatial-height-control" for="spatialSpeed">
+            <span><span data-i18n="spatial.speed">Vitesse du trajet</span><output id="spatialSpeedValue" for="spatialSpeed">1×</output></span>
+            <input id="spatialSpeed" type="range" min="0.5" max="4" step="0.25" value="1">
+            <span class="spatial-height-ends"><span data-i18n="spatial.slow">Lent</span><span data-i18n="spatial.fast">Rapide</span></span>
+          </label>
+          <label class="spatial-height-control" for="spatialIntensity">
+            <span><span data-i18n="spatial.intensity">Intensité 8D</span><output id="spatialIntensityValue" for="spatialIntensity">130 %</output></span>
+            <input id="spatialIntensity" type="range" min="60" max="180" step="5" value="130">
+            <span class="spatial-height-ends"><span data-i18n="spatial.soft">Doux</span><span data-i18n="spatial.strong">Prononcé</span></span>
+          </label>
         </div>
         <p class="spatial-headphone-note" data-i18n="spatial.headphones">Le relief se perçoit mieux au casque, avec la sortie stéréo activée.</p>
       </div>
     </div>
     <footer class="app-modal-actions spatial-actions">
+      <button type="button" id="spatialCompareButton" class="spatial-compare hidden" data-button-variant="modal" aria-pressed="false" data-i18n="spatial.compare">Sans 8D</button>
       <button type="button" data-button-variant="modal" data-modal-close data-i18n="interaction.cancel">Annuler</button>
       <button type="button" id="spatialPreviewButton" data-button-variant="secondary" aria-pressed="false" data-i18n="spatial.preview">Préécouter</button>
       <button type="button" id="spatialApplyButton" data-button-variant="primary" data-i18n="spatial.apply">Appliquer et écouter</button>

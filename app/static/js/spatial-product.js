@@ -1,5 +1,5 @@
-import { productGeometry } from './spatial-product-model.js?v=1.7.9';
-import { t } from './i18n.js?v=1.7.9';
+import { productGeometry } from './spatial-product-model.js?v=1.7.10';
+import { t } from './i18n.js?v=1.7.10';
 
 const vertexShader = `
   attribute vec3 aPosition;
@@ -92,60 +92,103 @@ function createProductRenderer(canvas) {
 
 export function bindSpatialProduct(panel) {
   const image = panel.querySelector('img');
-  const canvas = panel.querySelector('canvas');
-  const button = panel.querySelector('button');
+  const canvas = panel.querySelector('[data-product-canvas]');
+  const caseCanvas = panel.querySelector('[data-case-canvas]');
+  const button = panel.querySelector('[data-product-turn]');
+  const caseButton = panel.querySelector('[data-product-case]');
+  const credit = panel.querySelector('[data-product-credit]');
   const caption = panel.querySelector('[data-product-name]');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let model, renderer, active = false, visible = false, frame, previousTime;
-  let yaw = -0.32, pitch = -0.13, pointer;
+  let model, renderer, caseViewer, caseRequest, view, visible = false, frame, previousTime;
+  let yaw = -0.32, pitch = -0.13, pointer, requestId = 0, caseOpen = false;
 
   function draw(time) {
     frame = undefined;
-    if (!active || !visible || !renderer) return;
-    if (!pointer && !motion.matches && previousTime !== undefined) {
-      yaw += Math.min(50, time - previousTime) * 0.00061;
-    }
+    if (!view || !visible) return;
+    const elapsed = previousTime === undefined ? 0 : Math.min(50, time - previousTime);
     previousTime = time;
-    renderer.draw(yaw, pitch);
+    if (view === 'case') {
+      caseViewer.draw(elapsed / 1000, !motion.matches);
+    } else {
+      if (!pointer && !motion.matches) yaw += elapsed * 0.00061;
+      renderer.draw(yaw, pitch);
+    }
     if (!motion.matches) requestDraw();
   }
   function requestDraw() {
-    if (frame === undefined && active && visible) frame = requestAnimationFrame(draw);
+    if (frame === undefined && view && visible) frame = requestAnimationFrame(draw);
   }
-  function setActive(value) {
-    active = value;
+  function setLabel(control, label) {
+    control.dataset.i18n = label;
+    control.textContent = t(label);
+  }
+  function setCaseOpen(value) {
+    caseOpen = value;
+    caseViewer?.setOpen(value);
+    caseButton.setAttribute('aria-pressed', String(value));
+    setLabel(caseButton, value ? 'spatial.productCaseClose' : 'spatial.productCaseOpen');
+    requestDraw();
+  }
+  function setView(next) {
+    view = next;
     previousTime = undefined;
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
-    panel.classList.toggle('is-turning', active);
-    canvas.tabIndex = active ? 0 : -1;
-    const label = active ? 'spatial.productStill' : 'spatial.productTurn';
-    button.dataset.i18n = label;
-    button.textContent = t(label);
+    const hasCase = view === 'case';
+    panel.classList.toggle('is-turning', Boolean(view));
+    panel.classList.toggle('is-case-viewer', hasCase);
+    canvas.hidden = hasCase;
+    canvas.tabIndex = view === 'model' ? 0 : -1;
+    caseCanvas.hidden = caseButton.hidden = credit.hidden = !hasCase;
+    caseCanvas.tabIndex = hasCase ? 0 : -1;
+    caption.textContent = hasCase ? 'AirPods Pro' : model || '';
+    setLabel(button, view ? 'spatial.productStill' : 'spatial.productTurn');
+    if (!hasCase) setCaseOpen(false);
     requestDraw();
   }
 
-  button.addEventListener('click', () => {
-    if (active) { setActive(false); return; }
+  async function loadCase() {
+    caseRequest ||= import('./spatial-product-case.js?v=1.7.10')
+      .then(({ createAirPodsCaseViewer }) => createAirPodsCaseViewer(caseCanvas, requestDraw))
+      .catch(error => { caseRequest = undefined; throw error; });
+    return caseRequest;
+  }
+  button.addEventListener('click', async () => {
+    if (view) { setView(null); return; }
+    if (!model) return;
+    const id = ++requestId;
+    button.disabled = true;
     try {
-      renderer ||= createProductRenderer(canvas);
-      if (!renderer) throw new Error('WebGL is unavailable.');
-      renderer.setModel(model);
-      setActive(true);
-    } catch {
-      button.disabled = true;
-      button.dataset.i18n = 'spatial.productUnavailable';
-      button.textContent = t(button.dataset.i18n);
+      if (/\bpro\b/i.test(model)) {
+        setLabel(button, 'spatial.productLoading');
+        caseViewer = await loadCase();
+        if (requestId !== id || !visible) return;
+        setView('case');
+      } else {
+        renderer ||= createProductRenderer(canvas);
+        if (!renderer) throw new Error('WebGL is unavailable.');
+        renderer.setModel(model);
+        setView('model');
+      }
+    } catch (error) {
+      if (requestId === id) {
+        setLabel(button, 'spatial.productUnavailable');
+        console.warn('AirPods product viewer unavailable.', error);
+      }
+    } finally {
+      if (id === requestId) button.disabled = false;
     }
   });
+  caseButton.addEventListener('click', () => setCaseOpen(!caseOpen));
+
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     renderer = undefined;
-    setActive(false);
+    if (view === 'model') setView(null);
     if (visible) button.focus();
   });
   canvas.addEventListener('pointerdown', event => {
-    if (!active || event.button !== 0 || pointer) return;
+    if (view !== 'model' || event.button !== 0 || pointer) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
     canvas.focus();
@@ -169,28 +212,46 @@ export function bindSpatialProduct(panel) {
     if (event.key === 'ArrowDown') pitch = Math.min(1.3, pitch + 0.15);
     requestDraw();
   });
-  new ResizeObserver(requestDraw).observe(canvas);
+  caseCanvas.addEventListener('keydown', event => {
+    const steps = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, -0.14], ArrowDown: [0, 0.14] };
+    if (!steps[event.key] || view !== 'case') return;
+    event.preventDefault();
+    caseViewer.orbit(...steps[event.key]);
+    requestDraw();
+  });
+  const sizeObserver = new ResizeObserver(requestDraw);
+  sizeObserver.observe(canvas);
+  sizeObserver.observe(caseCanvas);
   motion.addEventListener('change', requestDraw);
 
   return {
     setModel(next) {
       panel.hidden = !next;
       if (next === model) return;
+      const hadCase = view === 'case' && /\bpro\b/i.test(next || '');
       model = next;
-      if (!model) { setActive(false); return; }
+      if (!hadCase) {
+        requestId += 1;
+        button.disabled = false;
+        setView(null);
+      }
+      if (!model) return;
       const family = /\bmax\b/i.test(model) ? 'airpods-max' : /\bpro\b/i.test(model) ? 'airpods-pro' : 'airpods';
-      caption.textContent = model;
+      caption.textContent = hadCase ? 'AirPods Pro' : model;
       image.alt = model;
       image.src = `/static/images/spatial/${family}.webp`;
       yaw = -0.32;
       pitch = -0.13;
-      if (active) renderer.setModel(model);
       requestDraw();
     },
     setVisible(value) {
       visible = value;
       if (visible) requestDraw();
-      else setActive(false);
+      else {
+        requestId += 1;
+        button.disabled = false;
+        setView(null);
+      }
     },
   };
 }

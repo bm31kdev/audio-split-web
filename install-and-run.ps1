@@ -145,7 +145,9 @@ if ($SkipServer) { Write-Host 'Validation mode: server not started.'; exit 0 }
 function Test-AudioSplitServer([int]$port) {
     try {
         $schema = Invoke-RestMethod -Uri "http://127.0.0.1:$port/openapi.json" -TimeoutSec 2
-        return $schema.info.title -eq 'AudioSplit Studio'
+        if ($schema.info.title -ne 'AudioSplit Studio') { return $false }
+        if (-not $schema.paths.'/api/audio-output' -or [version]$schema.info.version -lt [version]'1.7.9') { return 'outdated' }
+        return 'current'
     } catch { return $false }
 }
 
@@ -164,7 +166,9 @@ function Test-PortAvailable([int]$port) {
 function Find-AudioSplitEndpoint {
     foreach ($port in 8000..8010) {
         $url = "http://127.0.0.1:$port"
-        if (Test-AudioSplitServer $port) { return @{ Port = $port; Url = $url; Reuse = $true } }
+        $running = Test-AudioSplitServer $port
+        if ($running -eq 'outdated') { throw "AudioSplit Studio on port $port is outdated. Stop it with Ctrl+C in its PowerShell window, then run this launcher again." }
+        if ($running -eq 'current') { return @{ Port = $port; Url = $url; Reuse = $true } }
         if (Test-PortAvailable $port) { return @{ Port = $port; Url = $url; Reuse = $false } }
     }
     throw 'Ports 8000–8010 are in use. Close another application and run the launcher again.'

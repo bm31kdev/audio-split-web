@@ -28,29 +28,41 @@
           </select>
         </div>
       </div>
-      <div class="spatial-scene-wrap">
-        <svg id="spatialScene" class="spatial-scene" viewBox="0 0 600 290" role="group" aria-labelledby="spatialSceneTitle" aria-describedby="spatialSceneDescription">
-          <title id="spatialSceneTitle" data-i18n="spatial.sceneTitle">Scène audio tridimensionnelle</title>
-          <desc id="spatialSceneDescription" data-i18n="spatial.sceneDescription">Déplacez les points autour de l’auditeur pour définir le trajet du son.</desc>
-          <defs>
-            <radialGradient id="spatialFloorGlow"><stop offset="0" stop-color="#d7ff54" stop-opacity=".15"/><stop offset="1" stop-color="#d7ff54" stop-opacity=".02"/></radialGradient>
-          </defs>
-          <g id="spatialGrid" aria-hidden="true"></g>
-          <g id="spatialAxes" aria-hidden="true">
-            <text class="spatial-depth-label" data-axis="front" data-i18n="spatial.front">AVANT</text>
-            <text class="spatial-depth-label" data-axis="back" data-i18n="spatial.back">ARRIÈRE</text>
-            <text class="spatial-depth-label" data-axis="left" data-i18n="spatial.left">Gauche</text>
-            <text class="spatial-depth-label" data-axis="right" data-i18n="spatial.right">Droite</text>
-          </g>
-          <path id="spatialPath" class="spatial-path" aria-hidden="true"/>
-          <g id="spatialListener" aria-hidden="true"></g>
-          <g id="spatialPointLayer"></g>
-          <circle id="spatialPlayDot" class="spatial-play-dot" r="5" aria-hidden="true"/>
-        </svg>
-        <div class="spatial-scene-tools">
-          <span data-i18n="spatial.cameraHint">Glissez le fond pour tourner la vue.</span>
-          <button type="button" id="spatialResetView" data-button-variant="modal" data-i18n="spatial.resetView">Recentrer la vue</button>
+      <div class="spatial-stage">
+        <div class="spatial-scene-wrap">
+          <svg id="spatialScene" class="spatial-scene" viewBox="0 0 600 290" role="group" aria-labelledby="spatialSceneTitle" aria-describedby="spatialSceneDescription">
+            <title id="spatialSceneTitle" data-i18n="spatial.sceneTitle">Scène audio tridimensionnelle</title>
+            <desc id="spatialSceneDescription" data-i18n="spatial.sceneDescription">Déplacez les points autour de l’auditeur pour définir le trajet du son.</desc>
+            <defs>
+              <radialGradient id="spatialFloorGlow"><stop offset="0" stop-color="#d7ff54" stop-opacity=".15"/><stop offset="1" stop-color="#d7ff54" stop-opacity=".02"/></radialGradient>
+            </defs>
+            <g id="spatialGrid" aria-hidden="true"></g>
+            <g id="spatialAxes" aria-hidden="true">
+              <text class="spatial-depth-label" data-axis="front" data-i18n="spatial.front">AVANT</text>
+              <text class="spatial-depth-label" data-axis="back" data-i18n="spatial.back">ARRIÈRE</text>
+              <text class="spatial-depth-label" data-axis="left" data-i18n="spatial.left">Gauche</text>
+              <text class="spatial-depth-label" data-axis="right" data-i18n="spatial.right">Droite</text>
+            </g>
+            <path id="spatialPath" class="spatial-path" aria-hidden="true"/>
+            <g id="spatialListener" aria-hidden="true"></g>
+            <g id="spatialPointLayer"></g>
+            <circle id="spatialPlayDot" class="spatial-play-dot" r="5" aria-hidden="true"/>
+          </svg>
+          <div class="spatial-scene-tools">
+            <span data-i18n="spatial.cameraHint">Glissez le fond pour tourner la vue.</span>
+            <button type="button" id="spatialResetView" data-button-variant="modal" data-i18n="spatial.resetView">Recentrer la vue</button>
+          </div>
         </div>
+        <figure id="spatialProduct" class="spatial-product" hidden>
+          <div class="spatial-product-media">
+            <img alt="" decoding="async" draggable="false">
+            <canvas tabindex="-1" aria-label="Modèle 3D. Utilisez les flèches ou faites glisser pour tourner." data-i18n-aria-label="spatial.productControls"></canvas>
+          </div>
+          <figcaption class="spatial-product-footer">
+            <strong data-product-name></strong>
+            <button type="button" data-button-variant="modal" data-i18n="spatial.productTurn">Faire pivoter</button>
+          </figcaption>
+        </figure>
       </div>
       <div class="spatial-controls">
         <div class="spatial-waypoint-heading">

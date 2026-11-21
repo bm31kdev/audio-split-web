@@ -21,7 +21,9 @@ function Test-PortAvailable([int]$port) {
 function Test-AudioSplitServer([int]$port) {
     try {
         $schema = Invoke-RestMethod -Uri "http://127.0.0.1:$port/openapi.json" -TimeoutSec 2
-        return $schema.info.title -eq 'AudioSplit Studio'
+        if ($schema.info.title -ne 'AudioSplit Studio') { return $false }
+        if (-not $schema.paths.'/api/audio-output' -or [version]$schema.info.version -lt [version]'1.7.9') { return 'outdated' }
+        return 'current'
     } catch { return $false }
 }
 
@@ -31,7 +33,12 @@ function Get-AudioSplitLaunchUrl([string]$url) {
 
 $serverPort = $null
 foreach ($port in 8000..8010) {
-    if (Test-AudioSplitServer $port) {
+    $running = Test-AudioSplitServer $port
+    if ($running -eq 'outdated') {
+        Write-Host "Ancienne instance AudioSplit sur le port $port. Arretez-la avec Ctrl+C dans sa fenetre PowerShell, puis relancez ce script." -ForegroundColor Yellow
+        exit 1
+    }
+    if ($running -eq 'current') {
         Write-Host "AudioSplit Studio est déjà lancé sur http://127.0.0.1:$port" -ForegroundColor Yellow
         Start-Process (Get-AudioSplitLaunchUrl "http://127.0.0.1:$port")
         exit 0

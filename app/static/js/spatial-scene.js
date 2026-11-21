@@ -1,9 +1,10 @@
-import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.8';
-import { DEFAULT_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, listenerMesh, projectSpatial, spatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.8';
-import { detectSpatialOutput } from './spatial-output.js?v=1.7.8';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.8';
-import { bindModalAccessibility } from './modal-manager.js?v=1.7.8';
-import { closeStyledDropdowns } from './styled-dropdowns.js?v=1.7.8';
+import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.9';
+import { DEFAULT_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, listenerMesh, projectSpatial, spatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.9';
+import { detectSpatialOutput } from './spatial-output.js?v=1.7.9';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.9';
+import { bindModalAccessibility } from './modal-manager.js?v=1.7.9';
+import { closeStyledDropdowns } from './styled-dropdowns.js?v=1.7.9';
+import { bindSpatialProduct } from './spatial-product.js?v=1.7.9';
 
 const AXES = {
   front: { x: 0, y: 0, z: -1.24 }, back: { x: 0, y: 0, z: 1.24 },
@@ -30,6 +31,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
   const preview = find('#spatialPreviewButton'), modelSelect = find('#spatialModel');
   const compare = find('#spatialCompareButton');
   const outputName = find('#spatialOutputName');
+  const product = bindSpatialProduct(find('#spatialProduct'));
   let view = { ...DEFAULT_SPATIAL_VIEW }, mesh = listenerMesh(null);
   let points = DEFAULT_SPATIAL_WAYPOINTS.slice(0, 2), selected = 0, drag;
   let speed = spatialSpeed(), intensity = spatialIntensity();
@@ -96,7 +98,9 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
 
   function updateModel() {
     const manual = modelSelect.value;
-    mesh = listenerMesh(manual ? manual === 'headphones' ? null : manual : detectedModel);
+    const model = manual || detectedModel || 'AirPods Pro 3';
+    mesh = listenerMesh(model === 'headphones' ? null : model);
+    product.setModel(model === 'headphones' ? null : model);
     outputName.textContent = detectedModel || t('spatial.outputUnknown');
     drawSpatialListener(listener, mesh, view);
   }
@@ -186,6 +190,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
   const close = () => {
     if (!opened || applying) return;
     opened = false;
+    product.setVisible(false);
     closeStyledDropdowns();
     stopPreview();
     clearInterval(detectionTimer);
@@ -199,6 +204,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
   trigger.addEventListener('click', () => {
     clearTimeout(closeTimer);
     opened = true;
+    product.setVisible(true);
     selected = 0;
     drag = undefined;
     listenToSelectedUntil = 0;

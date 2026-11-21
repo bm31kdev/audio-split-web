@@ -19,7 +19,7 @@ from .state import (
     job_sources, job_stems, pending_stem_deliveries, separation_states,
 )
 
-app = FastAPI(title="AudioSplit Studio")
+app = FastAPI(title="AudioSplit Studio", version="1.7.9")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
 app.mount("/logo", StaticFiles(directory=ROOT / "logo"), name="logo")
 

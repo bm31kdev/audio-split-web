@@ -1,15 +1,13 @@
-import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.11';
-import { DEFAULT_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, listenerMesh, projectSpatial, spatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.11';
-import { detectSpatialOutput } from './spatial-output.js?v=1.7.11';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.11';
-import { bindModalAccessibility } from './modal-manager.js?v=1.7.11';
-import { closeStyledDropdowns } from './styled-dropdowns.js?v=1.7.11';
-import { bindSpatialProduct } from './spatial-product.js?v=1.7.11';
+import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.12';
+import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.12';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.12';
+import { bindModalAccessibility } from './modal-manager.js?v=1.7.12';
 
 const AXES = {
-  front: { x: 0, y: 0, z: -1.24 }, back: { x: 0, y: 0, z: 1.24 },
-  left: { x: -1.28, y: 0, z: 0 }, right: { x: 1.28, y: 0, z: 0 },
+  front: { x: 0, y: 0, z: -1.20 }, back: { x: 0, y: 0, z: 1.20 },
+  left: { x: -1.32, y: 0, z: 0 }, right: { x: 1.32, y: 0, z: 0 },
 };
+const DIRECTIONS = ['front', 'frontRight', 'right', 'backRight', 'back', 'backLeft', 'left', 'frontLeft'];
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const elevation = point => Math.atan2(point.y, Math.hypot(point.x, point.z));
 const angle = point => Math.hypot(point.x, point.z) < 0.00001 ? 0 : Math.atan2(point.x, -point.z);
@@ -19,23 +17,29 @@ const spherical = (radius, yaw, pitch) => ({
   z: -radius * Math.cos(pitch) * Math.cos(yaw),
 });
 
+function describeDirection(point) {
+  if (Math.hypot(point.x, point.z) < 0.08) return point.y > 0.08 ? 'above' : point.y < -0.08 ? 'below' : 'center';
+  const sector = Math.round(angle(point) * 4 / Math.PI);
+  return DIRECTIONS[(sector + DIRECTIONS.length) % DIRECTIONS.length];
+}
+
 export function createSpatialSceneModal(trigger, { getInitialScene, onApply, getAuditionTracks, onPreviewStart, onPreviewEnd }) {
   const modal = document.querySelector('#spatialModal');
   const find = selector => modal.querySelector(selector);
   const scene = find('#spatialScene'), grid = find('#spatialGrid'), listener = find('#spatialListener');
-  const path = find('#spatialPath'), layer = find('#spatialPointLayer'), playDot = find('#spatialPlayDot');
+  const frontPath = find('#spatialFrontPath'), rearPath = find('#spatialRearPath');
+  const layer = find('#spatialPointLayer'), playDot = find('#spatialPlayDot');
   const list = find('#spatialWaypointList'), add = find('#spatialAddPoint'), apply = find('#spatialApplyButton');
   const height = find('#spatialHeight'), distance = find('#spatialDistance');
   const speedInput = find('#spatialSpeed'), intensityInput = find('#spatialIntensity');
   const speedOutput = find('#spatialSpeedValue'), intensityOutput = find('#spatialIntensityValue');
-  const preview = find('#spatialPreviewButton'), modelSelect = find('#spatialModel');
+  const perspectiveButton = find('#spatialPerspective'), topButton = find('#spatialTopView'), sceneHint = find('#spatialSceneHint');
+  const preview = find('#spatialPreviewButton'), previewError = find('#spatialPreviewError');
   const compare = find('#spatialCompareButton');
-  const outputName = find('#spatialOutputName');
-  const product = bindSpatialProduct(find('#spatialProduct'));
-  let view = { ...DEFAULT_SPATIAL_VIEW }, mesh = listenerMesh(null);
+  let view = { ...DEFAULT_SPATIAL_VIEW }, topView = false;
   let points = DEFAULT_SPATIAL_WAYPOINTS.slice(0, 2), selected = 0, drag;
   let speed = spatialSpeed(), intensity = spatialIntensity();
-  let detectedModel, detection = 0, detectionTimer, closeTimer, opened = false, applying = false;
+  let closeTimer, opened = false, applying = false;
   let previewContext, audition, previewFrame, resumeMix = false, listenToSelectedUntil = 0;
   let previewPhase = 0, previewTime = 0;
 
@@ -52,20 +56,28 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     paint();
   };
   function paint() {
-    const positions = points.map(point => projectSpatial(point, view));
     const route = points.length > 1
       ? Array.from({ length: 97 }, (_, index) => spatialPointAt(points, index / 96)) : [];
-    path.setAttribute('d', spatialPath(route, view));
+    const { front, rear } = splitSpatialPath(route, view);
+    frontPath.setAttribute('d', front);
+    rearPath.setAttribute('d', rear);
     [...layer.children].forEach((node, index) => {
-      const point = points[index], position = positions[index];
+      const point = points[index], position = projectSpatial(point, view);
       const ground = projectSpatial({ ...point, y: 0 }, view);
+      const dx = ground.x - position.x, dy = ground.y - position.y;
       node.classList.toggle('is-selected', index === selected);
+      node.classList.toggle('is-below', point.y < 0);
       node.setAttribute('aria-pressed', String(index === selected));
-      node.querySelector('line').setAttribute('x2', ground.x - position.x);
-      node.querySelector('line').setAttribute('y2', ground.y - position.y);
+      const stem = node.querySelector('.spatial-stem');
+      stem.setAttribute('x2', dx);
+      stem.setAttribute('y2', dy);
+      const anchor = node.querySelector('.spatial-anchor');
+      anchor.setAttribute('cx', dx);
+      anchor.setAttribute('cy', dy);
       node.setAttribute('transform', `translate(${position.x} ${position.y})`);
       list.children[index].classList.toggle('is-selected', index === selected);
       list.children[index].querySelector('button').setAttribute('aria-pressed', String(index === selected));
+      list.children[index].querySelector('span').textContent = t(`spatial.${describeDirection(point)}`);
       list.children[index].querySelector('small').textContent = formatMeters(spatialDistance(point));
     });
     const current = points[selected];
@@ -79,7 +91,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
 
   function repaintView() {
     drawSpatialGrid(grid, view);
-    drawSpatialListener(listener, mesh, view);
+    drawSpatialListener(listener, view);
     for (const label of find('#spatialAxes').children) {
       const { x, y } = projectSpatial(AXES[label.dataset.axis], view);
       label.setAttribute('x', x);
@@ -88,31 +100,43 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     paint();
   }
 
+  function changeView(fromAbove) {
+    topView = fromAbove;
+    view = { ...(topView ? TOP_SPATIAL_VIEW : DEFAULT_SPATIAL_VIEW) };
+    perspectiveButton.setAttribute('aria-pressed', String(!topView));
+    topButton.setAttribute('aria-pressed', String(topView));
+    scene.classList.toggle('is-top-view', topView);
+    sceneHint.dataset.i18n = topView ? 'spatial.pointHint' : 'spatial.cameraHint';
+    sceneHint.textContent = t(sceneHint.dataset.i18n);
+    repaintView();
+  }
+
   function rebuildPoints() {
-    layer.innerHTML = points.map((_, index) => `<g class="spatial-source-point" data-point="${index}" tabindex="0" role="button" aria-label="${t('spatial.sourcePosition', { number: index + 1 })}"><line class="spatial-stem" x1="0" y1="0"/><circle class="spatial-source-halo" r="19"/><circle class="spatial-source-core" r="12"/><text y="4">${index + 1}</text></g>`).join('');
-    list.innerHTML = points.map((_, index) => `<div class="spatial-waypoint-card"><button class="spatial-waypoint-select" type="button" data-select-point="${index}"><b>${index + 1}</b><span>${t('spatial.position')}</span><small></small></button>${points.length > 1 ? `<button class="spatial-waypoint-remove" type="button" data-remove-point="${index}" aria-label="${t('spatial.removePosition', { number: index + 1 })}"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>` : ''}</div>`).join('');
+    layer.innerHTML = points.map((_, index) => `
+      <g class="spatial-source-point" data-point="${index}" tabindex="0" role="button"
+         aria-label="${t('spatial.sourcePosition', { number: index + 1 })}">
+        <line class="spatial-stem" x1="0" y1="0"/>
+        <circle class="spatial-anchor" r="3"/>
+        <circle class="spatial-source-halo" r="19"/>
+        <circle class="spatial-source-core" r="12"/>
+        <text y="4">${index + 1}</text>
+      </g>`).join('');
+    list.innerHTML = points.map((_, index) => `
+      <div class="spatial-waypoint-card">
+        <button class="spatial-waypoint-select" type="button" data-select-point="${index}">
+          <b>${index + 1}</b><span></span><small></small>
+        </button>
+        ${points.length > 1 ? `
+          <button class="spatial-waypoint-remove" type="button" data-remove-point="${index}"
+                  aria-label="${t('spatial.removePosition', { number: index + 1 })}">
+            <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+          </button>` : ''}
+      </div>`).join('');
     add.disabled = points.length >= 3;
     speedInput.disabled = points.length < 2;
     paint();
   }
 
-  function updateModel() {
-    const manual = modelSelect.value;
-    const model = manual || detectedModel || 'AirPods Pro 3';
-    mesh = listenerMesh(model === 'headphones' ? null : model);
-    product.setModel(model === 'headphones' ? null : model);
-    outputName.textContent = detectedModel || t('spatial.outputUnknown');
-    drawSpatialListener(listener, mesh, view);
-  }
-
-  async function refreshOutput() {
-    if (!opened) return;
-    const request = ++detection;
-    const model = await detectSpatialOutput();
-    if (!opened || request !== detection || model === detectedModel) return;
-    detectedModel = model;
-    updateModel();
-  }
   function setPreviewLabel(active) {
     const key = active ? 'spatial.stopPreview' : 'spatial.preview';
     preview.dataset.i18n = key;
@@ -152,6 +176,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
 
   preview.addEventListener('click', async () => {
     if (previewContext) { stopPreview(); return; }
+    previewError.hidden = true;
     const { entries, offset } = getAuditionTracks();
     if (!entries.some(track => track.volume > 0)) return;
     preview.disabled = true;
@@ -174,7 +199,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
       if (context === previewContext) {
         stopPreview();
         console.error('Spatial preview failed.', error);
-        outputName.textContent = t('spatial.previewFailed');
+        previewError.hidden = false;
       }
     } finally {
       if (context === previewContext) preview.disabled = false;
@@ -190,12 +215,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
   const close = () => {
     if (!opened || applying) return;
     opened = false;
-    product.setVisible(false);
-    closeStyledDropdowns();
     stopPreview();
-    clearInterval(detectionTimer);
-    navigator.mediaDevices?.removeEventListener('devicechange', refreshOutput);
-    window.removeEventListener('focus', refreshOutput);
     modal.classList.remove('is-open');
     trigger.focus();
     closeTimer = setTimeout(() => modal.setAttribute('aria-hidden', 'true'), 240);
@@ -204,9 +224,9 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
   trigger.addEventListener('click', () => {
     clearTimeout(closeTimer);
     opened = true;
-    product.setVisible(true);
     selected = 0;
     drag = undefined;
+    previewError.hidden = true;
     listenToSelectedUntil = 0;
     const saved = getInitialScene();
     points = (saved?.waypoints || DEFAULT_SPATIAL_WAYPOINTS.slice(0, 2)).slice(0, 3).map(limitSpatialPoint);
@@ -215,33 +235,25 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     refreshSettings();
     rebuildPoints();
     repaintView();
-    updateModel();
     modal.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => { if (opened) modal.classList.add('is-open'); });
     find('.spatial-close').focus();
-    navigator.mediaDevices?.addEventListener('devicechange', refreshOutput);
-    window.addEventListener('focus', refreshOutput);
-    clearInterval(detectionTimer);
-    detectionTimer = setInterval(refreshOutput, 3500);
-    void refreshOutput();
   });
   modal.querySelectorAll('[data-modal-close]').forEach(control => control.addEventListener('click', close));
   modal.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
-    if (modal.querySelector('.styled-select.is-open')) closeStyledDropdowns();
-    else close();
+    close();
   });
   bindModalAccessibility(modal);
   onLanguageChange(() => {
     if (!opened) return;
-    updateModel();
     rebuildPoints();
     refreshSettings();
   });
 
-  modelSelect.addEventListener('change', updateModel);
-  find('#spatialResetView').addEventListener('click', () => { view = { ...DEFAULT_SPATIAL_VIEW }; repaintView(); });
+  perspectiveButton.addEventListener('click', () => changeView(false));
+  topButton.addEventListener('click', () => changeView(true));
   add.addEventListener('click', () => {
     const unused = DEFAULT_SPATIAL_WAYPOINTS.find(candidate => points.every(point =>
       Math.hypot(point.x - candidate.x, point.y - candidate.y, point.z - candidate.z) > 0.12));
@@ -270,6 +282,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     if (event.button !== 0 || drag) return;
     const position = local(event);
     const point = event.target.closest('[data-point]');
+    if (!point && topView) return;
     if (point) {
       selected = Number(point.dataset.point);
       const projected = projectSpatial(points[selected], view);
@@ -289,7 +302,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
       updatedPoint();
     } else {
       view.yaw = drag.yaw + (event.clientX - drag.x) * 0.012;
-      view.pitch = clamp(drag.pitch + (event.clientY - drag.y) * 0.008, 0.22, Math.PI / 2);
+      view.pitch = clamp(drag.pitch + (event.clientY - drag.y) * 0.008, 0.35, 1.4);
       repaintView();
     }
   });

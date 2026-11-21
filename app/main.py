@@ -19,7 +19,7 @@ from .state import (
     job_sources, job_stems, pending_stem_deliveries, separation_states,
 )
 
-app = FastAPI(title="AudioSplit Studio", version="1.7.9")
+app = FastAPI(title="AudioSplit Studio", version="1.7.12")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
 app.mount("/logo", StaticFiles(directory=ROOT / "logo"), name="logo")
 
@@ -182,12 +182,10 @@ from .separation_routes import router as separation_router
 from . import project_routes
 from .project_routes import router as project_router
 from .transform_routes import router as transform_router
-from .audio_output import router as audio_output_router
 
 app.include_router(separation_router)
 app.include_router(project_router)
 app.include_router(transform_router)
-app.include_router(audio_output_router)
 
 
 @app.on_event("startup")

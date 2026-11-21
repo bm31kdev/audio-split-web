@@ -12,29 +12,16 @@
       </button>
     </header>
     <div class="spatial-editor">
-      <div class="spatial-output">
-        <div>
-          <span class="spatial-output-label" data-i18n="spatial.output">Sortie audio</span>
-          <strong id="spatialOutputName" role="status"></strong>
+      <div class="spatial-scene-wrap">
+        <div class="spatial-scene-tools" role="group" aria-label="Orientation du schéma" data-i18n-aria-label="spatial.viewControls">
+          <button type="button" id="spatialPerspective" data-button-variant="modal" aria-pressed="true" data-i18n="spatial.perspective">Perspective</button>
+          <button type="button" id="spatialTopView" data-button-variant="modal" aria-pressed="false" data-i18n="spatial.topView">Vue du dessus</button>
         </div>
-        <div class="spatial-model-select">
-          <span data-i18n="spatial.displayModel">Modèle affiché</span>
-          <select id="spatialModel" aria-label="Modèle affiché" data-i18n-aria-label="spatial.displayModel">
-            <option value="" data-i18n="spatial.auto">Auto</option>
-            <option value="headphones" data-i18n="spatial.standardHeadphones">Casque</option>
-            <option value="AirPods">AirPods</option>
-            <option value="AirPods Pro">AirPods Pro</option>
-            <option value="AirPods Max">AirPods Max</option>
-          </select>
-        </div>
-      </div>
-      <div class="spatial-stage">
-        <div class="spatial-scene-wrap">
-          <svg id="spatialScene" class="spatial-scene" viewBox="0 0 600 290" role="group" aria-labelledby="spatialSceneTitle" aria-describedby="spatialSceneDescription">
+        <svg id="spatialScene" class="spatial-scene" viewBox="0 0 432 280" role="group" aria-labelledby="spatialSceneTitle" aria-describedby="spatialSceneDescription">
             <title id="spatialSceneTitle" data-i18n="spatial.sceneTitle">Scène audio tridimensionnelle</title>
-            <desc id="spatialSceneDescription" data-i18n="spatial.sceneDescription">Déplacez les points autour de l’auditeur pour définir le trajet du son.</desc>
+            <desc id="spatialSceneDescription" data-i18n="spatial.sceneDescription">L’auditeur se trouve au centre. Déplacez les points autour de lui pour définir le trajet du son.</desc>
             <defs>
-              <radialGradient id="spatialFloorGlow"><stop offset="0" stop-color="#d7ff54" stop-opacity=".15"/><stop offset="1" stop-color="#d7ff54" stop-opacity=".02"/></radialGradient>
+              <radialGradient id="spatialFloorGlow"><stop offset="0" stop-color="#d7ff54" stop-opacity=".12"/><stop offset="1" stop-color="#d7ff54" stop-opacity=".025"/></radialGradient>
             </defs>
             <g id="spatialGrid" aria-hidden="true"></g>
             <g id="spatialAxes" aria-hidden="true">
@@ -43,31 +30,20 @@
               <text class="spatial-depth-label" data-axis="left" data-i18n="spatial.left">Gauche</text>
               <text class="spatial-depth-label" data-axis="right" data-i18n="spatial.right">Droite</text>
             </g>
-            <path id="spatialPath" class="spatial-path" aria-hidden="true"/>
-            <g id="spatialListener" aria-hidden="true"></g>
+            <path id="spatialRearPath" class="spatial-path spatial-path-rear" aria-hidden="true"/>
+            <path id="spatialFrontPath" class="spatial-path" aria-hidden="true"/>
+            <g id="spatialListener" class="spatial-listener" aria-hidden="true">
+              <path class="spatial-listener-direction" d="M15 -4 22 0 15 4Z"/>
+              <circle r="12"/>
+              <path class="spatial-listener-icon" d="M-5 3v-3a5 5 0 0 1 10 0v3M-5 1h1a1 1 0 0 1 1 1v1a1 1 0 0 1-2 0ZM5 1H4a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0Z"/>
+            </g>
             <g id="spatialPointLayer"></g>
             <circle id="spatialPlayDot" class="spatial-play-dot" r="5" aria-hidden="true"/>
-          </svg>
-          <div class="spatial-scene-tools">
-            <span data-i18n="spatial.cameraHint">Glissez le fond pour tourner la vue.</span>
-            <button type="button" id="spatialResetView" data-button-variant="modal" data-i18n="spatial.resetView">Recentrer la vue</button>
-          </div>
+        </svg>
+        <div class="spatial-scene-legend">
+          <span class="spatial-listener-key" data-i18n="spatial.listenerLegend">Vous</span>
+          <span id="spatialSceneHint" data-i18n="spatial.cameraHint">Glissez le fond pour tourner la vue.</span>
         </div>
-        <figure id="spatialProduct" class="spatial-product" hidden>
-          <div class="spatial-product-media">
-            <img alt="" decoding="async" draggable="false">
-            <canvas data-product-canvas tabindex="-1" aria-label="Modèle 3D. Utilisez les flèches ou faites glisser pour tourner." data-i18n-aria-label="spatial.productControls"></canvas>
-            <canvas data-case-canvas tabindex="-1" hidden aria-label="AirPods en 3D." data-i18n-aria-label="spatial.productCaseCanvas"></canvas>
-          </div>
-          <figcaption class="spatial-product-footer">
-            <strong data-product-name></strong>
-            <div class="spatial-product-actions">
-              <button type="button" data-product-turn data-button-variant="modal" data-i18n="spatial.productTurn">Faire pivoter</button>
-              <button type="button" data-product-case data-button-variant="secondary" data-i18n="spatial.productCaseOpen" aria-pressed="false" hidden>Ouvrir le boîtier</button>
-            </div>
-            <small data-product-credit hidden><span></span> · <a target="_blank" rel="noopener" title="Crédits du modèle 3D">CC BY 4.0</a></small>
-          </figcaption>
-        </figure>
       </div>
       <div class="spatial-controls">
         <div class="spatial-waypoint-heading">
@@ -101,6 +77,7 @@
           </label>
         </div>
         <p class="spatial-headphone-note" data-i18n="spatial.headphones">Le relief se perçoit mieux au casque, avec la sortie stéréo activée.</p>
+        <p id="spatialPreviewError" class="spatial-preview-error" role="status" hidden data-i18n="spatial.previewFailed">La préécoute n’a pas pu démarrer.</p>
       </div>
     </div>
     <footer class="app-modal-actions spatial-actions">

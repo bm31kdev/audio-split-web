@@ -23,11 +23,16 @@ def serialized_cache_operation(endpoint):
     """Keep cache deletion from racing an import, separation, or project copy."""
     @wraps(endpoint)
     async def wrapped(*args, **kwargs):
+        request_id = kwargs.get("request_id")
+        if endpoint.__name__ == "separate" and isinstance(request_id, str) and re.fullmatch(r"[0-9a-f]{32}", request_id):
+            # The upload has reached the route, but another serialized cache
+            # operation may still hold the lock. Publish that wait immediately
+            # instead of leaving the client at its pre-route "uploading" state.
+            update_separation_state(request_id, status="queued", progress=0)
         async with cache_operation_lock:
             try:
                 return await endpoint(*args, **kwargs)
             except HTTPException as exc:
-                request_id = kwargs.get("request_id")
                 if endpoint.__name__ == "separate" and isinstance(request_id, str) and request_id in separation_states:
                     terminal = "cancelled" if exc.status_code == 409 else "failed"
                     update_separation_state(request_id, status=terminal, error=str(exc.status_code))

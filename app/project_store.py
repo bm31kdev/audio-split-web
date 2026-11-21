@@ -126,8 +126,21 @@ def validate_project_state(payload: dict) -> None:
     for track, state in automation.items():
         if track not in allowed_tracks or not isinstance(state, dict) or not isinstance(state.get("points", []), list):
             raise HTTPException(400, "Project contains invalid pan automation.")
-        if set(state) - {"points", "selected", "lanes", "activeLane", "activeEffects"}:
+        if set(state) - {"points", "selected", "lanes", "activeLane", "activeEffects", "spatial3d"}:
             raise HTTPException(400, "Project contains unknown pan automation settings.")
+        spatial = state.get("spatial3d")
+        if spatial is not None:
+            if not isinstance(spatial, dict) or set(spatial) != {"enabled", "phase"} or spatial.get("enabled") is not True:
+                raise HTTPException(400, "Project contains invalid spatial audio settings.")
+            phase = spatial.get("phase")
+            if isinstance(phase, bool):
+                raise HTTPException(400, "Project contains invalid spatial audio settings.")
+            try:
+                phase = float(phase)
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Project contains invalid spatial audio settings.") from None
+            if not math.isfinite(phase) or not 0 <= phase <= 1:
+                raise HTTPException(400, "Project contains invalid spatial audio settings.")
         active_lane = state.get("activeLane", "pan")
         if not isinstance(active_lane, str) or active_lane not in {"pan", "volume", *effect_keys}:
             raise HTTPException(400, "Project contains an invalid active automation lane.")
@@ -185,7 +198,7 @@ def strip_transient_automation_fields(payload: dict) -> dict:
     automation = payload.get("automation")
     if not isinstance(automation, dict):
         return payload
-    allowed = {"points", "selected", "lanes", "activeLane", "activeEffects"}
+    allowed = {"points", "selected", "lanes", "activeLane", "activeEffects", "spatial3d"}
     cleaned = {
         track: ({key: value for key, value in state.items() if key in allowed} if isinstance(state, dict) else state)
         for track, state in automation.items()

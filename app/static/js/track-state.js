@@ -1,6 +1,6 @@
-import { $, tracks, automationByTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, ensureAutomation, refreshAutomation } from './audio-engine.js?v=1.7.4';
-import { t } from './i18n.js?v=1.7.4';
-import { lucideIcon } from './lucide.js?v=1.7.4';
+import { $, tracks, automationByTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, ensureAutomation, refreshAutomation, rebuildPlaybackGraph, playing } from './audio-engine.js?v=1.7.5';
+import { t } from './i18n.js?v=1.7.5';
+import { lucideIcon } from './lucide.js?v=1.7.5';
 
 export function snapshotTrackControls(names) {
   return Object.fromEntries(names.map((name) => {
@@ -33,6 +33,7 @@ export function savePayload() {
       lanes,
       activeLane: typeof state.activeLane === 'string' ? state.activeLane : 'pan',
       activeEffects: Array.isArray(state.activeEffects) ? [...new Set(state.activeEffects.filter(value => typeof value === 'string'))] : [],
+      ...(state.spatial3d?.enabled ? { spatial3d: { enabled: true, phase: Math.max(0, Math.min(1, Number(state.spatial3d.phase) || 0)) } } : {}),
     }];
   }));
   return {
@@ -108,6 +109,7 @@ export function renderTracks(names, savedControls = {}) {
     syncSoloTrackStyles();
     updateOutputs();
     refreshAutomation(name);
+    if (playing) void rebuildPlaybackGraph();
     markProjectDirty();
   });
   bindAutomation();

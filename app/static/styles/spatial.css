@@ -153,6 +153,10 @@ button.spatial-compare.audio-button[aria-pressed="true"] { color: var(--lime); b
 .spatial-waypoint-remove { display: grid; flex: 0 0 29px; place-items: center; align-self: stretch; padding: 0; color: #bac0c8; background: none; border: 0; cursor: pointer; }
 .spatial-waypoint-remove:hover { color: #ff8c8c; }
 .spatial-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.spatial-motion { display: grid; min-width: 0; margin: 5px 0 0; padding: 0; border: 0; }
+.spatial-motion legend { margin: 0 0 8px; padding: 0; color: var(--lime); font-size: 10px; }
+.spatial-style-controls { margin-top: 8px; }
+.spatial-gain-control { grid-column: 1 / -1; }
 .spatial-height-control { display: grid; min-width: 0; gap: 5px; padding: 8px 10px; border: 1px solid #343b41; border-radius: 10px; background: #ffffff05; }
 .spatial-height-control > span:first-child, .spatial-height-ends { display: flex; justify-content: space-between; gap: 5px; }
 .spatial-height-control > span:first-child { color: #e0e3e9; font-size: 12px; font-weight: 650; }
@@ -161,6 +165,11 @@ button.spatial-compare.audio-button[aria-pressed="true"] { color: var(--lime); b
 .spatial-height-ends, .spatial-headphone-note { color: #a0adb6; font-size: 10px; }
 .spatial-headphone-note, .spatial-preview-error { margin: 0; }
 .spatial-preview-error { color: #ffb6b6; font-size: 12px; }
+
+@media (min-width: 600px) {
+  .spatial-style-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .spatial-gain-control { grid-column: auto; }
+}
 
 @media (max-width: 540px) {
   .spatial-editor { padding: 12px 16px; }

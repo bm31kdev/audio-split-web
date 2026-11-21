@@ -1,7 +1,7 @@
-import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.13.3';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.13.3';
-import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.13.3';
-import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.13.3';
+import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.14.1';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.14.1';
+import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.14.1';
+import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.14.1';
 
 // Modal markup is stored as HTML components. This module loads those components
 // once and owns their open/close animation and keyboard-friendly focus behavior.

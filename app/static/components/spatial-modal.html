@@ -65,17 +65,39 @@
             <input id="spatialDistance" type="range" min="0.7" max="10" step="0.1" value="3">
             <span class="spatial-height-ends"><span data-i18n="spatial.near">Proche</span><span data-i18n="spatial.far">Loin</span></span>
           </label>
-          <label class="spatial-height-control" for="spatialSpeed">
-            <span><span data-i18n="spatial.speed">Vitesse du trajet</span><output id="spatialSpeedValue" for="spatialSpeed">1×</output></span>
-            <input id="spatialSpeed" type="range" min="0.5" max="4" step="0.25" value="1">
-            <span class="spatial-height-ends"><span data-i18n="spatial.slow">Lent</span><span data-i18n="spatial.fast">Rapide</span></span>
-          </label>
-          <label class="spatial-height-control" for="spatialIntensity">
-            <span><span data-i18n="spatial.intensity">Intensité 8D</span><output id="spatialIntensityValue" for="spatialIntensity">130 %</output></span>
-            <input id="spatialIntensity" type="range" min="60" max="180" step="5" value="130">
-            <span class="spatial-height-ends"><span data-i18n="spatial.soft">Doux</span><span data-i18n="spatial.strong">Prononcé</span></span>
-          </label>
         </div>
+        <fieldset class="spatial-motion">
+          <legend class="eyebrow" data-i18n="spatial.motion">MOUVEMENT ET RELIEF</legend>
+          <div class="spatial-sliders">
+            <label class="spatial-height-control" for="spatialSpeed">
+              <span><span data-i18n="spatial.speed">Vitesse du trajet</span><output id="spatialSpeedValue" for="spatialSpeed">1,5×</output></span>
+              <input id="spatialSpeed" type="range" min="0.5" max="4" step="0.25" value="1.5">
+              <span class="spatial-height-ends"><span data-i18n="spatial.slow">Lent</span><span data-i18n="spatial.fast">Rapide</span></span>
+            </label>
+            <label class="spatial-height-control" for="spatialIntensity">
+              <span><span data-i18n="spatial.intensity">Intensité 8D</span><output id="spatialIntensityValue" for="spatialIntensity">130 %</output></span>
+              <input id="spatialIntensity" type="range" min="60" max="180" step="5" value="130">
+              <span class="spatial-height-ends"><span data-i18n="spatial.soft">Doux</span><span data-i18n="spatial.strong">Prononcé</span></span>
+            </label>
+          </div>
+          <div class="spatial-sliders spatial-style-controls">
+            <label class="spatial-height-control" for="spatialStereoFocus">
+              <span><span data-i18n="spatial.stereoFocus">Contraste gauche/droite</span><output for="spatialStereoFocus">90 %</output></span>
+              <input id="spatialStereoFocus" type="range" min="0" max="100" step="5" value="90" data-spatial-style="stereoFocus">
+              <span class="spatial-height-ends"><span data-i18n="spatial.soft">Doux</span><span data-i18n="spatial.punchy">Très marqué</span></span>
+            </label>
+            <label class="spatial-height-control" for="spatialTransition">
+              <span><span data-i18n="spatial.transition">Passage entre les points</span><output for="spatialTransition">75 %</output></span>
+              <input id="spatialTransition" type="range" min="0" max="100" step="5" value="75" data-spatial-style="transition">
+              <span class="spatial-height-ends"><span data-i18n="spatial.smooth">Progressif</span><span data-i18n="spatial.sharp">Rapide au passage</span></span>
+            </label>
+            <label class="spatial-height-control spatial-gain-control" for="spatialGainDb">
+              <span><span data-i18n="spatial.gain">Gain 8D</span><output for="spatialGainDb">+3 dB</output></span>
+              <input id="spatialGainDb" type="range" min="-6" max="6" step="0.5" value="3" data-spatial-style="gainDb">
+              <span class="spatial-height-ends" aria-hidden="true"><span>−6 dB</span><span>+6 dB</span></span>
+            </label>
+          </div>
+        </fieldset>
         <p class="spatial-headphone-note" data-i18n="spatial.headphones">Le relief se perçoit mieux au casque, avec la sortie stéréo activée.</p>
         <p id="spatialPreviewError" class="spatial-preview-error" role="status" hidden data-i18n="spatial.previewFailed">La préécoute n’a pas pu démarrer.</p>
       </div>

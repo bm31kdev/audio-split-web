@@ -5,9 +5,16 @@ export const MAX_SPATIAL_SPEED = 4;
 export const MIN_SPATIAL_INTENSITY = 0.6;
 export const MAX_SPATIAL_INTENSITY = 1.8;
 export const DEFAULT_SPATIAL_INTENSITY = 1.3;
+const SPATIAL_STYLE_LIMITS = {
+  gainDb: [-6, 6],
+  stereoFocus: [0, 1],
+  transition: [0, 1],
+};
+const LEGACY_SPATIAL_STYLE = { gainDb: 0, stereoFocus: 0, transition: 0 };
+export const DEFAULT_SPATIAL_STYLE = { gainDb: 3, stereoFocus: 0.9, transition: 0.75 };
 export const DEFAULT_SPATIAL_WAYPOINTS = [
-  { x: -0.13, y: 0.09, z: -0.14 },
-  { x: 0.62, y: -0.37, z: 0.56 },
+  { x: -0.36, y: 0.055, z: -0.085 },
+  { x: 0.36, y: -0.055, z: -0.085 },
   { x: 0.24, y: 0.59, z: -0.37 },
 ];
 const curveStarts = new WeakMap();
@@ -18,6 +25,17 @@ export function spatialSpeed(value) {
 
 export function spatialIntensity(value) {
   return Number.isFinite(value) ? Math.max(MIN_SPATIAL_INTENSITY, Math.min(MAX_SPATIAL_INTENSITY, value)) : DEFAULT_SPATIAL_INTENSITY;
+}
+
+export function spatialStyle(state) {
+  return Object.fromEntries(Object.entries(SPATIAL_STYLE_LIMITS).map(([key, [low, high]]) => {
+    const value = state?.[key];
+    return [key, Number.isFinite(value) ? Math.max(low, Math.min(high, value)) : LEGACY_SPATIAL_STYLE[key]];
+  }));
+}
+
+export function hasSpatialStyle(state) {
+  return Object.keys(SPATIAL_STYLE_LIMITS).some(key => Number.isFinite(state?.[key]));
 }
 
 export function limitSpatialPoint({ x, y, z }) {
@@ -37,14 +55,19 @@ function direction(point) {
   };
 }
 
-export function spatialPointAt(points, progress) {
+export function spatialPointAt(points, progress, transition = 0) {
   if (points.length === 1) return points[0];
   const scaled = ((progress % 1 + 1) % 1) * points.length;
   const index = Math.floor(scaled);
   const start = direction(points[index]);
   const end = direction(points[(index + 1) % points.length]);
   const part = scaled - index;
-  const easing = part * part * (3 - 2 * part);
+  const smooth = part * part * (3 - 2 * part);
+  // Higher contrast keeps the source near each point longer and speeds up the
+  // crossing. The endpoints and their zero slope stay fixed.
+  const power = 1 + 2.2 * transition;
+  const forward = smooth ** power;
+  const easing = transition ? forward / (forward + (1 - smooth) ** power) : smooth;
   // Follow the shorter angular path without cutting through the listener.
   const turn = ((end.azimuth - start.azimuth + Math.PI * 3) % TAU) - Math.PI;
   const azimuth = start.azimuth + turn * easing;
@@ -113,6 +136,7 @@ export function createBinauralPanner(context, input, state) {
       air: air.gain, presence: presence.gain, elevationGain: elevation.gain,
       elevationFrequency: elevation.frequency, direct: direct.gain, room: room.gain,
       roomTone: roomTone.frequency, left: left.gain, right: right.gain,
+      outputGain: output.gain,
     },
     disconnect() {
       const nodes = [emitter, air, presence, elevation, panner, direct, ears, left, right, stereoOutput, roomTone, room, ...reflections, output];
@@ -121,7 +145,7 @@ export function createBinauralPanner(context, input, state) {
   };
 }
 
-function spatialValues(point, strength) {
+function spatialValues(point, strength, gain, stereoFocus) {
   const meters = spatialDistance(point);
   const { azimuth, elevation } = direction(point);
   const side = Math.sin(azimuth) * Math.cos(elevation);
@@ -129,6 +153,10 @@ function spatialValues(point, strength) {
   const vertical = Math.sin(elevation);
   const rear = Math.max(0, -front);
   const distance = (meters - 0.65) / 9.35;
+  const lateral = Math.abs(side);
+  const legacyFarEar = 1 - 0.42 * strength * lateral;
+  const focusedFarEar = 1 - 0.985 * Math.sin(lateral * Math.PI / 2);
+  const farEar = legacyFarEar + (focusedFarEar - legacyFarEar) * stereoFocus;
   return {
     x: side * meters, y: vertical * meters, z: -front * meters,
     // Relative color cues complement the generic HRTF. Above and below use
@@ -138,12 +166,15 @@ function spatialValues(point, strength) {
     elevationFrequency: 7100 + 3100 * vertical,
     air: (-13 * distance - 6 * rear - 3 * Math.max(0, -vertical)) * strength,
     direct: 0.94 * (0.65 / meters) ** (0.46 + 0.16 * strength),
-    room: 0.018 + (0.15 + 0.05 * strength) * distance ** 0.72,
+    // Leave the reflections present at the center of the crossing and pull
+    // them back at the sides so they don't wash out the opposite ear.
+    room: (0.018 + (0.15 + 0.05 * strength) * distance ** 0.72) * (1 - 0.78 * stereoFocus * lateral),
     roomTone: 5500 - 2800 * distance,
     // The HRTF still provides the timing cue. Reinforce the far ear's
     // attenuation without adding a second, potentially conflicting delay.
-    left: 1 - 0.42 * strength * Math.max(0, side),
-    right: 1 - 0.42 * strength * Math.max(0, -side),
+    left: side > 0 ? farEar : 1,
+    right: side < 0 ? farEar : 1,
+    outputGain: gain,
   };
 }
 
@@ -151,16 +182,16 @@ function spatialParams(graph) {
   return { x: graph.panner.positionX, y: graph.panner.positionY, z: graph.panner.positionZ, ...graph.cues };
 }
 
-function setSpatialPreviewPosition(params, point, intensity, now, instant = false) {
-  const values = spatialValues(point, intensity);
+function setSpatialPreviewPosition(params, point, { intensity, gainDb, stereoFocus }, now, instant = false) {
+  const values = spatialValues(point, intensity, 10 ** (gainDb / 20), stereoFocus);
   for (const [key, parameter] of Object.entries(params)) {
     if (instant) parameter.setValueAtTime(values[key], now);
-    else parameter.setTargetAtTime(values[key], now, 0.025);
+    else parameter.setTargetAtTime(values[key], now, 0.015);
   }
 }
 
 /** An independent loop lets the editor audition a draft without saving it. */
-export async function createSpatialAudition(context, trackEntries, offset, point, intensity) {
+export async function createSpatialAudition(context, trackEntries, offset, point, settings) {
   const bus = context.createGain();
   const graph = createBinauralPanner(context, bus, { waypoints: [point] });
   const params = spatialParams(graph);
@@ -172,7 +203,7 @@ export async function createSpatialAudition(context, trackEntries, offset, point
   graph.output.connect(wet).connect(limiter);
   bus.connect(stereo).connect(limiter);
   limiter.connect(context.destination);
-  setSpatialPreviewPosition(params, point, spatialIntensity(intensity), context.currentTime, true);
+  setSpatialPreviewPosition(params, point, settings, context.currentTime, true);
   await context.resume();
   if (context.state !== 'running') throw new Error('The preview audio context did not resume.');
 
@@ -194,7 +225,7 @@ export async function createSpatialAudition(context, trackEntries, offset, point
   }
   return {
     time: () => Math.max(0, context.currentTime - start),
-    setPosition: (position, strength) => setSpatialPreviewPosition(params, position, spatialIntensity(strength), context.currentTime),
+    setPosition: (position, nextSettings) => setSpatialPreviewPosition(params, position, nextSettings, context.currentTime),
     setBypass(bypassed) {
       const now = context.currentTime;
       wet.gain.setTargetAtTime(bypassed ? 0 : 1, now, 0.015);
@@ -209,16 +240,21 @@ export function scheduleBinauralOrbit(graph, state, startAt, offset, duration, p
   const points = state.waypoints?.map(limitSpatialPoint);
   const speed = spatialSpeed(state.speed);
   const intensity = spatialIntensity(state.intensity);
+  const { stereoFocus, transition, gainDb } = spatialStyle(state);
+  const gain = 10 ** (gainDb / 20);
   const params = Object.entries(spatialParams(graph));
+  const sampleRate = transition || stereoFocus ? 48 : 24;
   const sampleCount = points?.length === 1 || duration < 0.02
-    ? 1 : Math.max(2, Math.min(21601, Math.ceil(duration * 24) + 1));
-  const curves = params.map(([key, parameter]) => ({ key, parameter, samples: new Float32Array(sampleCount) }));
+    ? 1 : Math.max(2, Math.min(900 * sampleRate + 1, Math.ceil(duration * sampleRate) + 1));
+  const curves = params
+    .filter(([key]) => key !== 'outputGain')
+    .map(([key, parameter]) => ({ key, parameter, samples: new Float32Array(sampleCount) }));
   for (let index = 0; index < sampleCount; index += 1) {
     const time = offset + duration * index / Math.max(1, sampleCount - 1);
     const progress = time * speed / ORBIT_SECONDS + phase;
     let values;
     if (points?.length) {
-      values = spatialValues(spatialPointAt(points, progress), intensity);
+      values = spatialValues(spatialPointAt(points, progress, transition), intensity, gain, stereoFocus);
     } else {
       // Retain the original orbit for projects saved before waypoint editing.
       const angle = TAU * progress;
@@ -230,6 +266,7 @@ export function scheduleBinauralOrbit(graph, state, startAt, offset, duration, p
     for (const { key, samples } of curves) samples[index] = values[key];
   }
   const previousStart = curveStarts.get(graph) ?? startAt;
+  graph.cues?.outputGain?.setValueAtTime(gain, startAt);
   for (const { parameter, samples } of curves) {
     parameter.cancelScheduledValues(previousStart);
     if (sampleCount === 1) parameter.setValueAtTime(samples[0], startAt);

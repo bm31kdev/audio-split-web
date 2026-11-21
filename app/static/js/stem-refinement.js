@@ -1,7 +1,7 @@
-import { apiJson, stemInfo, updateTaskNotice } from './audio-engine.js?v=1.7.13.3';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13.3';
-import { createAnimatedModal } from './modal-manager.js?v=1.7.13.3';
-import { userFacingError } from './ui-errors.js?v=1.7.13.3';
+import { apiJson, stemInfo, updateTaskNotice } from './audio-engine.js?v=1.7.14.1';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.14.1';
+import { createAnimatedModal } from './modal-manager.js?v=1.7.14.1';
+import { userFacingError } from './ui-errors.js?v=1.7.14.1';
 
 export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   const modal = document.querySelector('#refineModal');

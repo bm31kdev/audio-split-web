@@ -1,7 +1,7 @@
-import { createSpatialAudition, DEFAULT_SPATIAL_WAYPOINTS, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed } from './spatial-audio.js?v=1.7.13.3';
-import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.13.3';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.13.3';
-import { bindModalAccessibility } from './modal-manager.js?v=1.7.13.3';
+import { createSpatialAudition, DEFAULT_SPATIAL_STYLE, DEFAULT_SPATIAL_WAYPOINTS, hasSpatialStyle, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.14.1';
+import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.14.1';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.14.1';
+import { bindModalAccessibility } from './modal-manager.js?v=1.7.14.1';
 
 const AXES = {
   front: { x: 0, y: 0, z: -1.20 }, back: { x: 0, y: 0, z: 1.20 },
@@ -33,23 +33,34 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
   const height = find('#spatialHeight'), distance = find('#spatialDistance');
   const speedInput = find('#spatialSpeed'), intensityInput = find('#spatialIntensity');
   const speedOutput = find('#spatialSpeedValue'), intensityOutput = find('#spatialIntensityValue');
+  const styleFields = [...modal.querySelectorAll('[data-spatial-style]')].map(input => ({
+    input, output: input.parentElement.querySelector('output'), key: input.dataset.spatialStyle,
+  }));
   const perspectiveButton = find('#spatialPerspective'), topButton = find('#spatialTopView'), sceneHint = find('#spatialSceneHint');
   const preview = find('#spatialPreviewButton'), previewError = find('#spatialPreviewError');
   const compare = find('#spatialCompareButton');
   let view = { ...DEFAULT_SPATIAL_VIEW }, topView = false;
   let points = DEFAULT_SPATIAL_WAYPOINTS.slice(0, 2), selected = 0, drag;
-  let speed = spatialSpeed(), intensity = spatialIntensity();
+  let speed = spatialSpeed(), intensity = spatialIntensity(), style = DEFAULT_SPATIAL_STYLE;
   let closeTimer, opened = false, applying = false;
   let previewContext, audition, previewFrame, resumeMix = false, listenToSelectedUntil = 0;
   let previewPhase = 0, previewTime = 0;
 
   const pointFocus = index => layer.querySelector(`[data-point="${index}"]`)?.focus();
   const formatMeters = meters => `${meters.toLocaleString(getLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
+  const percent = value => value.toLocaleString(getLanguage(), { style: 'percent' });
+  const auditionSettings = () => ({ intensity, ...style });
   const refreshSettings = () => {
     speedInput.value = speed;
     intensityInput.value = Math.round(intensity * 100);
     speedOutput.value = `${speed.toLocaleString(getLanguage())}×`;
-    intensityOutput.value = intensity.toLocaleString(getLanguage(), { style: 'percent' });
+    intensityOutput.value = percent(intensity);
+    for (const { input, output, key } of styleFields) {
+      const value = style[key];
+      input.value = key === 'gainDb' ? value : Math.round(value * 100);
+      output.value = key === 'gainDb'
+        ? `${value.toLocaleString(getLanguage(), { signDisplay: 'exceptZero' })} dB` : percent(value);
+    }
   };
   const updatedPoint = () => {
     listenToSelectedUntil = performance.now() + 650;
@@ -134,6 +145,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
       </div>`).join('');
     add.disabled = points.length >= 3;
     speedInput.disabled = points.length < 2;
+    find('#spatialTransition').disabled = points.length < 2;
     paint();
   }
 
@@ -165,8 +177,8 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     previewPhase = (previewPhase + Math.max(0, now - previewTime) * speed / ORBIT_SECONDS) % 1;
     previewTime = now;
     const position = drag?.point !== undefined || performance.now() < listenToSelectedUntil
-      ? points[selected] : spatialPointAt(points, previewPhase);
-    audition.setPosition(position, intensity);
+      ? points[selected] : spatialPointAt(points, previewPhase, style.transition);
+    audition.setPosition(position, auditionSettings());
     const projected = projectSpatial(position, view);
     playDot.setAttribute('cx', projected.x);
     playDot.setAttribute('cy', projected.y);
@@ -183,7 +195,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     let context;
     try {
       context = previewContext = new AudioContext();
-      const session = await createSpatialAudition(context, entries, offset, points[0], intensity);
+      const session = await createSpatialAudition(context, entries, offset, points[0], auditionSettings());
       if (context !== previewContext) return;
       const pausedForPreview = await onPreviewStart();
       if (context !== previewContext) {
@@ -230,8 +242,9 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     listenToSelectedUntil = 0;
     const saved = getInitialScene();
     points = (saved?.waypoints || DEFAULT_SPATIAL_WAYPOINTS.slice(0, 2)).slice(0, 3).map(limitSpatialPoint);
-    speed = spatialSpeed(saved?.speed);
+    speed = saved ? spatialSpeed(saved.speed) : 1.5;
     intensity = spatialIntensity(saved?.intensity);
+    style = hasSpatialStyle(saved) ? spatialStyle(saved) : DEFAULT_SPATIAL_STYLE;
     refreshSettings();
     rebuildPoints();
     repaintView();
@@ -341,12 +354,19 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     intensity = spatialIntensity(Number(intensityInput.value) / 100);
     refreshSettings();
   });
+  for (const { input, key } of styleFields) {
+    input.addEventListener('input', () => {
+      const value = input.valueAsNumber;
+      style = spatialStyle({ ...style, [key]: key === 'gainDb' ? value : value / 100 });
+      refreshSettings();
+    });
+  }
 
   apply.addEventListener('click', async () => {
     stopPreview(false);
     applying = apply.disabled = true;
     try {
-      const settings = { waypoints: points.map(point => ({ ...point })), speed, intensity };
+      const settings = { waypoints: points.map(point => ({ ...point })), speed, ...auditionSettings() };
       if (await onApply(settings) !== false) {
         applying = false;
         close();

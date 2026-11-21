@@ -1,7 +1,7 @@
-import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.12';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.12';
-import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.12';
-import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.12';
+import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.13';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.13';
+import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.13';
+import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.13';
 
 // Modal markup is stored as HTML components. This module loads those components
 // once and owns their open/close animation and keyboard-friendly focus behavior.
@@ -22,7 +22,7 @@ async function loadComponent(name) {
 
 /** Mount every modal in one shared root to keep index.html intentionally small. */
 export async function mountModalComponents(root) {
-  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal] = await Promise.all([
+  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal] = await Promise.all([
     loadComponent('fx-modal.html'),
     loadComponent('language-modal.html'),
     loadComponent('library-modal.html'),
@@ -35,20 +35,21 @@ export async function mountModalComponents(root) {
     loadComponent('release-details-modal.html'),
     loadComponent('shortcuts-modal.html'),
     loadComponent('spatial-modal.html'),
+    loadComponent('refine-modal.html'),
   ]);
-  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}`;
+  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}`;
 }
 
 /**
  * Reusable modal animation helper. It keeps the dialog visible during its
  * closing transition instead of immediately removing it from the page.
  */
-function createAnimatedModal(modal, closeSelector, returnFocus) {
+export function createAnimatedModal(modal, closeSelector, returnFocus, beforeClose = () => true) {
   let closeTimer;
   let focusReturnTarget = returnFocus;
 
   const close = () => {
-    if (modal.getAttribute('aria-hidden') === 'true') return;
+    if (modal.getAttribute('aria-hidden') === 'true' || !beforeClose()) return;
     modal.classList.remove('is-open');
     closeTimer = setTimeout(() => {
       modal.setAttribute('aria-hidden', 'true');

@@ -6,6 +6,13 @@ const messages = {
 
   fr: {
     'spatial.serverOutdated': 'Le serveur AudioSplit est trop ancien pour ces réglages 8D. Redémarrez le serveur puis réessayez d’enregistrer.',
+    'refine.open': 'Retouche IA', 'refine.title': 'Retoucher les pistes par IA', 'refine.description': 'Une seconde séparation avec HTDemucs FT cherche à réduire les fuites entre les pistes et les artefacts.',
+    'refine.idle': 'Le calcul se fait sur cet ordinateur et peut prendre plusieurs minutes.', 'refine.track': 'Piste à comparer', 'refine.compare': 'Comparer les versions', 'refine.original': 'Avant', 'refine.refined': 'Après',
+    'refine.queued': 'Retouche en attente…',
+    'refine.comparisonHint': 'Écoutez les pistes au tempo d’origine, sans les effets du mix.', 'refine.copyHint': 'La retouche pourra être enregistrée comme une nouvelle version dans Projets.',
+    'refine.run': 'Lancer la retouche', 'refine.cancel': 'Annuler la retouche', 'refine.preparing': 'Préparation du fichier original…', 'refine.modelLoading': 'Chargement de HTDemucs FT…', 'refine.downloading': 'Téléchargement du modèle · {percent} %', 'refine.running': 'Retouche des pistes · {percent} %',
+    'refine.cancelling': 'Annulation de la retouche…', 'refine.cancelled': 'Retouche annulée.', 'refine.ready': 'Retouche prête. Comparez les pistes avant d’appliquer le résultat.', 'refine.applying': 'Chargement des pistes retouchées dans le mix…',
+    'refine.applied': 'Pistes retouchées chargées dans le mix.', 'refine.error': 'La retouche a échoué. Réessayez.', 'refine.audioError': 'Cette piste ne peut pas être lue.', 'refine.sourceChanged': 'Le mix a changé. Rouvrez la retouche depuis le mix actuel.', 'refine.savePending': 'Attendez la sauvegarde des réglages du projet avant d’appliquer la retouche.',
     'spatial.viewControls': 'Orientation du schéma', 'spatial.perspective': 'Perspective', 'spatial.topView': 'Vue du dessus', 'spatial.cameraHint': 'Glissez le fond pour tourner la vue.', 'spatial.pointHint': 'Glissez un point pour le déplacer.',
     'spatial.frontLeft': 'Avant gauche', 'spatial.frontRight': 'Avant droite', 'spatial.backLeft': 'Arrière gauche', 'spatial.backRight': 'Arrière droite',
     'spatial.distance': 'Distance', 'spatial.near': 'Proche', 'spatial.far': 'Loin', 'spatial.preview': 'Préécouter', 'spatial.compare': 'Sans 8D', 'spatial.speed': 'Vitesse du trajet', 'spatial.slow': 'Lent', 'spatial.fast': 'Rapide', 'spatial.intensity': 'Intensité 8D', 'spatial.soft': 'Doux', 'spatial.strong': 'Prononcé', 'spatial.stopPreview': 'Arrêter la préécoute', 'spatial.previewFailed': 'La préécoute n’a pas pu démarrer.',
@@ -77,6 +84,13 @@ const messages = {
 
   en: {
     'spatial.serverOutdated': 'The AudioSplit server is too old for these 8D settings. Restart the server and try saving again.',
+    'refine.open': 'AI refinement', 'refine.title': 'Refine stems with AI', 'refine.description': 'A second separation with HTDemucs FT aims to reduce bleed between stems and separation artifacts.',
+    'refine.idle': 'Processing runs on this computer and may take several minutes.', 'refine.track': 'Stem to compare', 'refine.compare': 'Compare versions', 'refine.original': 'Before', 'refine.refined': 'After',
+    'refine.queued': 'Refinement queued…',
+    'refine.comparisonHint': 'Listen at the original tempo with the mix effects bypassed.', 'refine.copyHint': 'The refined stems can be saved as a new version in Projects.',
+    'refine.run': 'Run refinement', 'refine.cancel': 'Cancel refinement', 'refine.preparing': 'Preparing the original file…', 'refine.modelLoading': 'Loading HTDemucs FT…', 'refine.downloading': 'Downloading the model · {percent}%', 'refine.running': 'Refining stems · {percent}%',
+    'refine.cancelling': 'Cancelling refinement…', 'refine.cancelled': 'Refinement cancelled.', 'refine.ready': 'Refinement ready. Compare the stems before applying.', 'refine.applying': 'Loading the refined stems into the mix…',
+    'refine.applied': 'Refined stems loaded into the mix.', 'refine.error': 'Refinement failed. Try again.', 'refine.audioError': 'This stem could not be played.', 'refine.sourceChanged': 'The mix changed. Reopen refinement from the current mix.', 'refine.savePending': 'Wait for the project settings to finish saving before applying refinement.',
     'spatial.viewControls': 'Scene orientation', 'spatial.perspective': 'Perspective', 'spatial.topView': 'Top view', 'spatial.cameraHint': 'Drag the background to rotate the view.', 'spatial.pointHint': 'Drag a point to move it.',
     'spatial.frontLeft': 'Front left', 'spatial.frontRight': 'Front right', 'spatial.backLeft': 'Back left', 'spatial.backRight': 'Back right',
     'spatial.distance': 'Distance', 'spatial.near': 'Near', 'spatial.far': 'Far', 'spatial.preview': 'Preview', 'spatial.compare': 'Without 8D', 'spatial.speed': 'Path speed', 'spatial.slow': 'Slow', 'spatial.fast': 'Fast', 'spatial.intensity': '8D intensity', 'spatial.soft': 'Soft', 'spatial.strong': 'Strong', 'spatial.stopPreview': 'Stop preview', 'spatial.previewFailed': 'Could not start preview.',

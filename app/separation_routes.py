@@ -26,7 +26,7 @@ from .runtime import (
     acknowledge_stem_delivery, expire_stem_leases, measure_tree_bytes, probe_duration,
     run_demucs_with_progress, serialized_cache_operation, update_separation_state,
 )
-from .project_store import clear_directory_children, localized, safe_id
+from .project_store import clear_directory_children, localized, project_path, read_json, safe_id
 from .separation_engines import ENGINE_CONFIGS, SUPPORTED_ENGINES, normalize_engine
 
 router = APIRouter()
@@ -94,8 +94,47 @@ def cancel_separation(request_id: str, lang: str = "fr"):
 @router.post("/api/separate")
 @serialized_cache_operation
 async def separate(file: UploadFile = File(...), mode: str = Form("simple"), engine: str = Form("fast"), language: str = Form("fr"), request_id: str | None = Form(None)):
+    return await separate_source(file, mode, engine, language, request_id)
+
+
+@router.post("/api/separations/refine")
+@serialized_cache_operation
+async def refine_separation(payload: dict):
+    language = "en" if payload.get("language") == "en" else "fr"
+    project_id, job_id = payload.get("projectId"), payload.get("jobId")
+    source = None
+    mode = None
+    if isinstance(project_id, str) and safe_id(project_id):
+        directory = project_path(project_id)
+        mode = read_json(directory / "project.json").get("mode")
+        candidates = [
+            path for path in directory.glob("source.*")
+            if path.suffix.lower() in ALLOWED and not path.is_symlink() and path.is_file()
+        ]
+        if len(candidates) == 1:
+            source = candidates[0]
+    elif isinstance(job_id, str) and safe_id(job_id):
+        source = job_sources.get(job_id)
+        stem_dir = job_stems.get(job_id)
+        if stem_dir:
+            mode = "simple" if (stem_dir / "no_vocals.wav").is_file() else "detailed"
+    if not source or not source.is_file() or mode not in {"simple", "detailed"}:
+        raise HTTPException(404, localized(
+            language, "Le fichier original est introuvable. Rouvrez un projet enregistré ou réimportez le morceau.",
+            "The original audio is unavailable. Reopen a saved project or import the song again.",
+        ))
+    try:
+        original = source.open("rb")
+    except OSError as exc:
+        raise HTTPException(404, localized(language, "Le fichier original est inaccessible.", "The original audio cannot be opened.")) from exc
+    with original:
+        file = UploadFile(original, filename=source.name, size=source.stat().st_size)
+        return await separate_source(file, mode, "htdemucs_ft", language, payload.get("requestId"), refinement=True)
+
+
+async def separate_source(file: UploadFile, mode: str, engine: str, language: str, request_id: str | None, *, refinement: bool = False):
     request_id = request_id or uuid.uuid4().hex
-    if not safe_id(request_id):
+    if not isinstance(request_id, str) or not safe_id(request_id):
         raise HTTPException(400, localized(language, "Identifiant de séparation invalide.", "Invalid separation identifier."))
     if request_id in cancelled_separations:
         cancelled_separations.discard(request_id)
@@ -115,7 +154,8 @@ async def separate(file: UploadFile = File(...), mode: str = Form("simple"), eng
     engine_config = ENGINE_CONFIGS[engine]
     model_name = engine_config["model"]
     segment = engine_config["segment"]
-    overlap = engine_config["overlap"]
+    # A second pass uses more overlapping windows to smooth segment boundaries.
+    overlap = "0.35" if refinement else engine_config["overlap"]
     filenames = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav"} if mode == "simple" else {
         "vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav",
     }
@@ -154,7 +194,7 @@ async def separate(file: UploadFile = File(...), mode: str = Form("simple"), eng
         raise HTTPException(409, localized(language, "Séparation annulée.", "Separation cancelled."))
 
     # All options use official, non-quantized Demucs checkpoints that work
-    # without DiffQ. --two-stems avoids producing unused stems in simple mode.
+    # without DiffQ. --two-stems keeps only vocals and accompaniment in simple mode.
     # Smaller CPU chunks prevent a large song from requesting several gigabytes
     # of RAM in one Demucs pass. Disabling random shifts keeps Fast responsive.
     # The model name is part of the cache key because quality modes differ.

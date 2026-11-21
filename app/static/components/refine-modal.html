@@ -1,0 +1,38 @@
+<div id="refineModal" class="changelog-modal refine-modal" aria-hidden="true">
+  <div class="changelog-backdrop" data-modal-close></div>
+  <section class="changelog-dialog app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="refineTitle">
+    <header class="changelog-header">
+      <div>
+        <p class="eyebrow">AUDIO SPLIT STUDIO</p>
+        <h2 id="refineTitle" data-i18n="refine.title">Retoucher les pistes par IA</h2>
+        <p data-i18n="refine.description">Une seconde séparation avec HTDemucs FT cherche à réduire les fuites entre les pistes et les artefacts.</p>
+      </div>
+      <button type="button" class="changelog-close" data-button-variant="modal" data-modal-close aria-label="Fermer" data-i18n-aria-label="close">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
+    </header>
+    <div class="refine-editor">
+      <div class="refine-progress">
+        <p id="refineStatus" role="status" data-i18n="refine.idle">Le calcul se fait sur cet ordinateur et peut prendre plusieurs minutes.</p>
+        <progress id="refineProgress" aria-labelledby="refineStatus" max="100" hidden></progress>
+      </div>
+      <div id="refineComparison" class="refine-comparison" hidden>
+        <label for="refineTrack" data-i18n="refine.track">Piste à comparer</label>
+        <select id="refineTrack"></select>
+        <div class="refine-versions" role="group" aria-label="Comparer les versions" data-i18n-aria-label="refine.compare">
+          <button type="button" data-refine-version="original" data-button-variant="modal" aria-pressed="false" data-i18n="refine.original">Avant</button>
+          <button type="button" data-refine-version="refined" data-button-variant="modal" aria-pressed="true" data-i18n="refine.refined">Après</button>
+        </div>
+        <audio id="refineAudio" controls preload="none" data-i18n-aria-label="refine.compare" aria-label="Comparer les versions"></audio>
+        <p data-i18n="refine.comparisonHint">Écoutez les pistes au tempo d’origine, sans les effets du mix.</p>
+        <p id="refineCopyHint" data-i18n="refine.copyHint" hidden>La retouche pourra être enregistrée comme une nouvelle version dans Projets.</p>
+      </div>
+    </div>
+    <footer class="app-modal-actions">
+      <button type="button" data-button-variant="modal" data-modal-close data-i18n="close">Fermer</button>
+      <button type="button" id="refineCancel" data-button-variant="danger" data-i18n="refine.cancel" hidden>Annuler la retouche</button>
+      <button type="button" id="refineRun" data-button-variant="primary" data-i18n="refine.run">Lancer la retouche</button>
+      <button type="button" id="refineApply" data-button-variant="primary" data-i18n="transform.apply" hidden>Appliquer au mix</button>
+    </footer>
+  </section>
+</div>

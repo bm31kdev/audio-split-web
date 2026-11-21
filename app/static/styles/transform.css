@@ -34,7 +34,21 @@
 .transform-hint { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .transform-actions { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; padding-top: 2px; }
 .transform-actions button { min-height: 40px; padding: 0 14px; font-size: 11px; }
+.refine-modal { z-index: 34; }
+.refine-modal .audio-button[hidden] { display: none; }
+.refine-editor { display: grid; grid-auto-rows: max-content; gap: 14px; min-height: 0; padding: 17px 26px; overflow: auto; overscroll-behavior: contain; }
+.refine-progress, .refine-comparison { display: grid; gap: 10px; min-width: 0; padding: 13px 15px; border: 1px solid #394331; border-radius: 12px; background: #161a18; }
+.refine-progress p, .refine-comparison p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.refine-progress p[data-error="true"] { color: var(--orange); }
+.refine-progress progress { width: 100%; height: 6px; accent-color: var(--lime); }
+.refine-comparison[hidden] { display: none; }
+.refine-comparison label { color: var(--text); font-size: 12px; font-weight: 650; }
+.refine-comparison .styled-select, .refine-comparison audio { width: 100%; min-width: 0; }
+.refine-versions { display: flex; flex-wrap: wrap; gap: 7px; }
+.refine-versions button[aria-pressed="true"] { color: var(--lime); border-color: #839d4e; background: #293421; }
+.refine-comparison audio { color-scheme: dark; }
 @media (max-width: 600px) {
+  .refine-editor { padding-inline: 18px; }
   .transform-dialog .changelog-header { padding: 20px 18px 16px; }
   .transform-panel { gap: 11px; padding: 14px 18px 18px; }
   .transform-controls { grid-template-columns: 1fr; gap: 9px; }

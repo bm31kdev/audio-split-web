@@ -14,6 +14,7 @@ const icons = {
   stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
   mic: '<path d="M12 19v3"/><path d="M8 22h8"/><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/>',
   'audio-lines': '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
+  'map-pin': '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   drum: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.2"/><path d="M12 20.5V22m-3 0h6M5.3 5.3l2.5 2.5m10.9-2.5-2.5 2.5"/>',
   bass: '<path d="M14 4 20 10"/><path d="m17 7 4-4m-2 7 3 3"/><path d="M12 8.8a4.2 4.2 0 0 0-5.9 0l-3 3a4.2 4.2 0 1 0 5.9 5.9l3-3a4.2 4.2 0 0 0 0-5.9Z"/><path d="m9.4 10.5 7.8-7.8m-6.1 9.5 7.8-7.8"/>',
   sparkles: '<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1.1 3.1L23 18l-2.9 1-1.1 3-1-3-3-1 3-.9L19 14Z"/>',

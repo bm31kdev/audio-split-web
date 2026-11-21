@@ -137,11 +137,15 @@ def update_separation_state(request_id: str, **values) -> None:
 
 def extract_demucs_progress(output: str) -> int | None:
     """Read the newest tqdm percentage, including ANSI-colored Windows output."""
+    percentages = extract_demucs_progress_values(output)
+    return percentages[-1] if percentages else None
+
+
+def extract_demucs_progress_values(output: str) -> list[int]:
+    """Read all tqdm percentages so repeated model bars can be combined."""
     plain_output = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", output).replace("\r", "\n")
     percentages = re.findall(r"(?<![\d.])(\d{1,3})\s*%", plain_output)
-    if not percentages:
-        return None
-    return max(0, min(100, int(percentages[-1])))
+    return [max(0, min(100, int(value))) for value in percentages]
 
 
 async def run_demucs_with_progress(command: list[str], request_id: str, source_dir: Path, runtime_env: dict) -> tuple[int, str, bool, bool]:
@@ -151,6 +155,8 @@ async def run_demucs_with_progress(command: list[str], request_id: str, source_d
     started = asyncio.get_running_loop().time()
     timed_out = False
     audio_started = False
+    audio_progress = 0
+    model_count = 1
     with log_path.open("wb") as log:
         try:
             launch = partial(subprocess.Popen, command, stdout=log, stderr=subprocess.STDOUT, env=runtime_env, cwd=ROOT)
@@ -181,11 +187,25 @@ async def run_demucs_with_progress(command: list[str], request_id: str, source_d
                 if audio_started:
                     marker_index = output.lower().rfind(track_marker)
                     audio_output = output[marker_index:] if marker_index >= 0 else output
-                    progress = extract_demucs_progress(audio_output)
+                    # Ensembles print one tqdm bar per sub-model. Their count
+                    # and resets let us report one cumulative job percentage.
+                    model_match = re.search(r"bag of\s+(\d+)\s+models", output, re.IGNORECASE)
+                    if model_match:
+                        model_count = max(1, int(model_match.group(1)))
+                    progress_values = extract_demucs_progress_values(audio_output)
+                    if progress_values:
+                        completed_bars = sum(
+                            previous >= 95 and current <= 5
+                            for previous, current in zip(progress_values, progress_values[1:])
+                        )
+                        completed_bars = min(completed_bars, model_count - 1)
+                        current_bar = progress_values[-1]
+                        combined = (completed_bars * 100 + current_bar) / model_count
+                        audio_progress = max(audio_progress, max(0, min(99, int(combined))))
                     update_separation_state(
                         request_id,
                         status="running",
-                        progress=max(0, min(99, progress)) if progress is not None else 0,
+                        progress=audio_progress,
                     )
                 elif "downloading:" in output.lower() or "downloaded " in output.lower():
                     progress = extract_demucs_progress(output)

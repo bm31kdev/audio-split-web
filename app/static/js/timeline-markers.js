@@ -1,4 +1,4 @@
-import { lucideIcon } from './lucide.js?v=1.7.1';
+import { lucideIcon } from './lucide.js?v=1.7.2';
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -55,10 +55,13 @@ export function createTimelineMarkers({
     }
     list.innerHTML = markers.map(marker => `<div class="timeline-marker-chip" data-marker-chip="${marker.id}">
       <button type="button" class="timeline-marker-jump" data-marker-jump="${marker.id}" title="${escapeHtml(titleForAction('jump', marker))}">
-        <span class="timeline-marker-name">${escapeHtml(marker.label)}</span><time>${escapeHtml(formatTime(marker.time))}</time>
+        <span class="timeline-marker-symbol" aria-hidden="true">${lucideIcon('map-pin', { size: 14 })}</span>
+        <span class="timeline-marker-copy"><span class="timeline-marker-name">${escapeHtml(marker.label)}</span><time>${escapeHtml(formatTime(marker.time))}</time></span>
       </button>
-      <button type="button" class="timeline-marker-action" data-marker-rename="${marker.id}" aria-label="${escapeHtml(titleForAction('rename', marker))}" title="${escapeHtml(titleForAction('rename', marker))}">${lucideIcon('pencil', { size: 14 })}</button>
-      <button type="button" class="timeline-marker-action is-danger" data-marker-delete="${marker.id}" aria-label="${escapeHtml(titleForAction('delete', marker))}" title="${escapeHtml(titleForAction('delete', marker))}">${lucideIcon('trash-2', { size: 14 })}</button>
+      <div class="timeline-marker-actions">
+        <button type="button" class="timeline-marker-action" data-marker-rename="${marker.id}" aria-label="${escapeHtml(titleForAction('rename', marker))}" title="${escapeHtml(titleForAction('rename', marker))}">${lucideIcon('pencil', { size: 14 })}</button>
+        <button type="button" class="timeline-marker-action is-danger" data-marker-delete="${marker.id}" aria-label="${escapeHtml(titleForAction('delete', marker))}" title="${escapeHtml(titleForAction('delete', marker))}">${lucideIcon('trash-2', { size: 14 })}</button>
+      </div>
     </div>`).join('');
 
     list.querySelectorAll('[data-marker-jump]').forEach(button => button.addEventListener('click', () => {

@@ -1,25 +1,25 @@
-import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.2';
-import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.2';
-import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.2';
-import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.2';
-import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.2';
-import { createDelay, updateDelay } from './effects/delay.js?v=1.7.2';
-import { createFilters, updateFilters } from './effects/filters.js?v=1.7.2';
-import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.2';
-import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.2';
-import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.2';
-import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.2';
-import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.2';
-import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.2';
-import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.2';
-import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.2';
-import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.2';
-import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.2';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.2';
-import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.2';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.2';
-import { lucideIcon } from './lucide.js?v=1.7.2';
-import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.2';
+import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.4';
+import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.4';
+import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.4';
+import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.4';
+import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.4';
+import { createDelay, updateDelay } from './effects/delay.js?v=1.7.4';
+import { createFilters, updateFilters } from './effects/filters.js?v=1.7.4';
+import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.4';
+import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.4';
+import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.4';
+import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.4';
+import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.4';
+import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.4';
+import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.4';
+import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.4';
+import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.4';
+import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.4';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.4';
+import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.4';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.4';
+import { lucideIcon } from './lucide.js?v=1.7.4';
+import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.4';
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
 export const $ = (sel) => document.querySelector(sel);
@@ -254,7 +254,10 @@ export function startSeparationProgressPolling(requestId) {
       const progress = await apiJson(`/api/separations/${requestId}`);
       if (activeSeparationRequestId !== requestId) return;
       if (progress.status === 'canceling') status(t('status.canceling'), false, true);
-      else if (progress.status === 'uploading') status(t('status.uploading'), false, true);
+      else if (progress.status === 'uploading') {
+        // XMLHttpRequest reports the actual transfer percentage in app.js.
+        // Do not overwrite it with a generic message on each poll.
+      }
       else if (progress.status === 'cancelled') status(t('status.cancelled'));
       else if (progress.status === 'downloading_model') {
         const percent = Math.max(0, Math.min(99, Math.round(progress.progress || 0)));
@@ -1012,6 +1015,32 @@ export async function apiJson(url, options = {}) {
   catch { if (!response.ok) throw new Error(body.slice(0, 400) || `HTTP ${response.status}`); throw new Error('The server returned an invalid response.'); }
   if (!response.ok) throw new Error(data?.detail || `HTTP ${response.status}`);
   return data;
+}
+
+export function uploadFormDataWithProgress(url, form, onProgress) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', url);
+    request.upload.addEventListener('progress', event => {
+      if (event.lengthComputable) onProgress(Math.max(0, Math.min(100, Math.round(event.loaded / event.total * 100))));
+    });
+    request.addEventListener('load', () => {
+      let data = {};
+      try { data = request.responseText ? JSON.parse(request.responseText) : {}; }
+      catch {
+        reject(new Error(request.status >= 200 && request.status < 300 ? 'The server returned an invalid response.' : request.responseText.slice(0, 400) || `HTTP ${request.status}`));
+        return;
+      }
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(data?.detail || `HTTP ${request.status}`));
+        return;
+      }
+      resolve(data);
+    });
+    request.addEventListener('error', () => reject(new Error('The audio upload was interrupted. Check the local server and try again.')));
+    request.addEventListener('abort', () => reject(new Error('The audio upload was cancelled.')));
+    request.send(form);
+  });
 }
 
 export function stop() {

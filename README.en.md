@@ -54,14 +54,18 @@ Run the setup command above again: it checks the environment and can repair depe
 
 ## Automated tests
 
-After setting up AudioSplit, use its virtual environment from PowerShell.
+From PowerShell, use the AudioSplit virtual environment with Python 3.11.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m playwright install chromium --only-shell
+.\.venv\Scripts\python.exe -m ruff check app tests
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-The suite covers FastAPI routes, rejected files, saves, archives, caching, cancellations, and mixer settings. It uses sample WAVs and temporary directories for project and cache data. Demucs and FFmpeg are simulated so the tests run without downloading models.
+GitHub Actions runs Ruff, JavaScript syntax checks with Node.js, and the Pytest suite on every push and pull request. The Chromium tests cover WAV import, playback, stereo export, and saving and reopening a project.
+
+The tests use generated WAVs and temporary directories. Demucs and FFmpeg are simulated. To run only the tests that do not require a browser, add `-m 'not browser'` to the Pytest command.
 
 ## Contributing
 

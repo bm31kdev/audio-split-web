@@ -1,0 +1,140 @@
+import io
+import math
+import re
+import socket
+import struct
+import threading
+import time
+import wave
+
+import pytest
+import uvicorn
+from playwright.sync_api import expect
+
+from app import main
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture
+def wav_bytes():
+    # Give the browser a short audible signal and enough time to observe playback.
+    rate = 8000
+    samples = [round(1000 * math.sin(2 * math.pi * 440 * frame / rate)) for frame in range(3 * rate)]
+    output = io.BytesIO()
+    with wave.open(output, "wb") as audio:
+        audio.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        audio.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+    return output.getvalue()
+
+
+@pytest.fixture
+def studio_url(storage, fake_audio_tools):
+    # An ephemeral port keeps the test away from any running AudioSplit instance.
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        config = uvicorn.Config(main.app, log_level="warning", timeout_graceful_shutdown=2)
+        server = uvicorn.Server(config)
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 10
+            while thread.is_alive() and not server.started and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert server.started, "The test FastAPI server failed to start"
+            yield f"http://127.0.0.1:{port}"
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)
+            assert not thread.is_alive(), "The test FastAPI server failed to stop"
+
+
+@pytest.fixture
+def checked_page(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def collect_console_error(message):
+        if message.type == "error":
+            errors.append(message.text)
+
+    page.on("console", collect_console_error)
+    yield page
+    assert not errors, "Browser errors:\n" + "\n".join(errors)
+
+
+def test_navigation_language_and_cache_confirmation(checked_page, studio_url, storage):
+    cached_file = storage.jobs / "cached.wav"
+    cached_file.write_bytes(b"cache fixture")
+    page = checked_page
+    page.goto(f"{studio_url}/#studio")
+    expect(page.locator("#libraryModal")).to_be_visible()
+    expect(page).to_have_url(re.compile(r"#projects$"))
+
+    page.locator("#languageButton").click()
+    page.locator('[data-language-choice="en"]').click()
+    expect(page.locator("#libraryButton")).to_have_text("Projects")
+    page.reload()
+    expect(page.locator("#libraryButton")).to_have_text("Projects")
+
+    page.locator("#settingsButton").click()
+    expect(page.locator("#settingsModal").get_by_role("dialog")).to_be_visible()
+    page.locator("#clearCacheButton").click()
+    expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_visible()
+    page.locator("#interactionCancel").click()
+    expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_hidden()
+    assert cached_file.read_bytes() == b"cache fixture"
+
+
+@pytest.mark.parametrize("mode, track_names", [
+    ("simple", ("vocals", "accompaniment")),
+    ("detailed", ("vocals", "drums", "bass", "other")),
+])
+def test_separate_play_export_and_reopen_project(checked_page, studio_url, wav_bytes, tmp_path, mode, track_names):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    # Wait for component initialization before beginning the upload.
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator(f'input[name="splitMode"][value="{mode}"]').check()
+    upload = {"name": "Studio test.wav", "mimeType": "audio/wav", "buffer": wav_bytes}
+    page.locator("#fileInput").set_input_files(upload)
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+    expect(page.locator("[data-track]")).to_have_count(len(track_names))
+    for track in track_names:
+        expect(page.locator(f'[data-waveform="{track}"]')).to_be_visible()
+
+    playhead = page.locator('[data-playhead="vocals"]')
+    page.locator("#playButton").click()
+    expect(playhead).to_have_attribute("aria-valuenow", re.compile(r"^[1-9]\d*$"))
+    page.locator("#stopButton").click()
+    expect(playhead).to_have_attribute("aria-valuenow", "0")
+
+    page.locator('[data-fx="vocals"]').click()
+    expect(page.locator("#fxModal").get_by_role("dialog")).to_be_visible()
+    page.locator("#fxModal .fx-close").click()
+    page.locator('[data-mute="vocals"]').click()
+
+    with page.expect_download(timeout=15_000) as download:
+        page.locator("#exportButton").click()
+    exported = tmp_path / "mix.wav"
+    download.value.save_as(exported)
+    with wave.open(str(exported), "rb") as audio:
+        assert audio.getnchannels() == 2
+        assert audio.getnframes() >= 3 * audio.getframerate()
+        assert any(audio.readframes(4096))
+
+    page.locator("#saveMixAsProjectButton").click()
+    page.locator("#projectNameInput").fill("Studio test mix")
+    page.locator("#saveProjectButton").click()
+    open_project = page.locator("[data-open-project]")
+    expect(open_project).to_be_visible()
+    project_id = open_project.get_attribute("data-open-project")
+    assert project_id
+
+    page.reload()
+    page.locator(f'[data-open-project="{project_id}"]').click()
+    expect(page.locator("#mixer")).to_be_visible()
+    expect(page.locator('[data-mute="vocals"]')).to_have_attribute("aria-pressed", "true")

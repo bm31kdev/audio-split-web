@@ -5,19 +5,20 @@ import json
 import logging
 import shutil
 import tempfile
-
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
-from pathlib import Path
 from urllib.parse import urlsplit
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from .config import *
-from .state import (
-    active_processes, cache_operation_lock, cancelled_separations, demucs_semaphore,
-    job_sources, job_stems, pending_stem_deliveries, separation_states,
+from . import project_routes
+from .config import (
+    MAX_LIBRARY_BODY_BYTES, MAX_PROJECT_ARCHIVE_BYTES, MAX_UPLOAD_BYTES, MIN_FREE_DISK_BYTES, ROOT,
 )
+from .project_routes import router as project_router
+from .separation_routes import router as separation_router
+from .transform_routes import router as transform_router
 
 app = FastAPI(title="AudioSplit Studio", version="1.7.15")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
@@ -163,25 +164,6 @@ def home():
     # The application shell loads static modules and component fragments itself.
     return FileResponse(ROOT / "app" / "static" / "index.html")
 
-
-
-
-from .project_store import (
-    clear_directory_children, folder_path, localized, project_path, read_json,
-    safe_id, validate_folder_manifest, validate_project_manifest, validate_project_state,
-    write_json_atomic,
-)
-from .runtime import (
-    acknowledge_stem_delivery, expire_stem_leases, measure_tree_bytes,
-    probe_duration, read_log_tail, remove_temp_file, run_demucs_with_progress,
-    serialized_cache_operation, update_separation_state,
-)
-
-
-from .separation_routes import router as separation_router
-from . import project_routes
-from .project_routes import router as project_router
-from .transform_routes import router as transform_router
 
 app.include_router(separation_router)
 app.include_router(project_router)

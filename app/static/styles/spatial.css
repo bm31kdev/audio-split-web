@@ -122,38 +122,54 @@ button.spatial-compare.audio-button[aria-pressed="true"] { color: var(--lime); b
 .spatial-waypoint-heading .eyebrow { margin: 0; color: var(--lime); font-size: 10px; }
 .spatial-waypoint-heading .spatial-add-point { min-height: 28px; padding: 0 9px; font-size: 11px; }
 .spatial-add-point svg, .spatial-waypoint-remove svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.spatial-waypoint-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 7px; }
-.spatial-waypoint-card { display: flex; min-width: 0; border: 1px solid #37413c; border-radius: 9px; background: #ffffff04; }
-.spatial-waypoint-card.is-selected { border-color: #a1c347; background: #d7ff5410; }
-.spatial-waypoint-select {
-  display: grid;
-  grid-template-columns: auto 1fr;
+.spatial-waypoint-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 9px; }
+.spatial-waypoint-card {
+  display: flex;
   align-items: center;
+  min-width: 0;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 1px solid #37413c;
+  border-radius: 11px;
+  background: #ffffff04;
+}
+.spatial-waypoint-card.is-selected { border-color: #a1c347; background: #d7ff5410; }
+.spatial-waypoint-card button.spatial-waypoint-select {
+  display: flex;
+  justify-content: flex-start;
+  align-self: stretch;
   flex: 1;
   min-width: 0;
-  gap: 0 8px;
-  padding: 6px 7px;
+  min-height: 38px;
+  gap: 8px;
+  padding: 4px 3px;
   color: #e8eef0;
   text-align: left;
+  white-space: normal;
   background: none;
   border: 0;
-  cursor: pointer;
+  border-radius: 7px;
+  box-shadow: none;
+}
+.spatial-waypoint-card button.spatial-waypoint-select:hover:not(:disabled) {
+  background: #ffffff07;
+  box-shadow: none;
+  transform: none;
 }
 .spatial-waypoint-select b {
-  grid-row: span 2;
   display: grid;
+  flex: 0 0 24px;
   place-items: center;
-  width: 23px;
-  height: 23px;
+  height: 24px;
   border-radius: 50%;
   background: #d7ff5422;
   color: var(--lime);
   font-size: 11px;
 }
-.spatial-waypoint-select span { font-size: 11px; font-weight: 650; }
-.spatial-waypoint-select small { color: #b8c5bd; font-size: 10px; font-variant-numeric: tabular-nums; }
-.spatial-waypoint-remove { display: grid; flex: 0 0 29px; place-items: center; align-self: stretch; padding: 0; color: #bac0c8; background: none; border: 0; cursor: pointer; }
-.spatial-waypoint-remove:hover { color: #ff8c8c; }
+.spatial-waypoint-copy { display: grid; min-width: 0; gap: 3px; line-height: 1.25; }
+.spatial-waypoint-direction { overflow-wrap: anywhere; font-size: 12px; font-weight: 650; }
+.spatial-waypoint-copy small { color: #b8c5bd; font-size: 11px; font-variant-numeric: tabular-nums; }
+.spatial-waypoint-remove { flex: 0 0 auto; }
 .spatial-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .spatial-motion { display: grid; min-width: 0; margin: 5px 0 0; padding: 0; border: 0; }
 .spatial-motion legend { margin: 0 0 8px; padding: 0; color: var(--lime); font-size: 10px; }
@@ -179,5 +195,5 @@ button.spatial-compare.audio-button[aria-pressed="true"] { color: var(--lime); b
 }
 
 @media (max-width: 370px) {
-  .spatial-sliders { grid-template-columns: minmax(0, 1fr); }
+  .spatial-sliders, .spatial-waypoint-list { grid-template-columns: minmax(0, 1fr); }
 }

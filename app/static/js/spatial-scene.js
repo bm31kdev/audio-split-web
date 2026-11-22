@@ -93,10 +93,11 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, onR
       anchor.setAttribute('cx', dx);
       anchor.setAttribute('cy', dy);
       node.setAttribute('transform', `translate(${position.x} ${position.y})`);
-      list.children[index].classList.toggle('is-selected', index === selected);
-      list.children[index].querySelector('button').setAttribute('aria-pressed', String(index === selected));
-      list.children[index].querySelector('span').textContent = t(`spatial.${describeDirection(point)}`);
-      list.children[index].querySelector('small').textContent = formatMeters(spatialDistance(point));
+      const card = list.children[index];
+      card.classList.toggle('is-selected', index === selected);
+      card.querySelector('[data-select-point]').setAttribute('aria-pressed', String(index === selected));
+      card.querySelector('.spatial-waypoint-direction').textContent = t(`spatial.${describeDirection(point)}`);
+      card.querySelector('small').textContent = formatMeters(spatialDistance(point));
     });
     const current = points[selected];
     if (!current) return;
@@ -142,11 +143,15 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, onR
       </g>`).join('');
     list.innerHTML = points.map((_, index) => `
       <div class="spatial-waypoint-card">
-        <button class="spatial-waypoint-select" type="button" data-select-point="${index}">
-          <b>${index + 1}</b><span></span><small></small>
+        <button class="spatial-waypoint-select" type="button" data-button-variant="modal" data-select-point="${index}">
+          <b>${index + 1}</b>
+          <span class="spatial-waypoint-copy">
+            <span class="spatial-waypoint-direction"></span>
+            <small></small>
+          </span>
         </button>
         ${points.length > 1 ? `
-          <button class="spatial-waypoint-remove" type="button" data-remove-point="${index}"
+          <button class="spatial-waypoint-remove" type="button" data-button-variant="danger" data-button-size="small-icon" data-remove-point="${index}"
                   aria-label="${t('spatial.removePosition', { number: index + 1 })}">
             <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
           </button>` : ''}

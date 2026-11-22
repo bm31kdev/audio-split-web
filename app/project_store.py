@@ -5,7 +5,9 @@ import math
 import os
 import re
 import shutil
-import uuid
+import tempfile
+import threading
+from contextlib import suppress
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -13,6 +15,8 @@ from fastapi import HTTPException
 from .config import LIBRARY, MAX_MANIFEST_BYTES
 from .errors import ErrorCode, StudioError
 from .separation_engines import SUPPORTED_ENGINES
+
+_MANIFEST_LOCK = threading.RLock()
 
 def clear_directory_children(directory: Path) -> int:
     """Remove only known cache children while preserving the cache directory."""
@@ -34,23 +38,30 @@ def localized(language: str, french: str, english: str) -> str:
     return english if language.lower().startswith("en") else french
 
 
+def _read_json_file(path: Path) -> tuple[dict, bytes]:
+    with path.open("rb") as source:
+        encoded = source.read(MAX_MANIFEST_BYTES + 1)
+    if len(encoded) > MAX_MANIFEST_BYTES:
+        raise ValueError("metadata exceeds the size limit")
+    payload = json.loads(encoded.decode("utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("metadata is not a JSON object")
+    return payload, encoded
+
+
 def read_json(path: Path) -> dict:
     failure = None
-    for candidate in (path, path.with_suffix(path.suffix + ".bak")):
-        try:
-            if candidate.stat().st_size > MAX_MANIFEST_BYTES:
-                raise ValueError("metadata exceeds the size limit")
-            payload = json.loads(candidate.read_text(encoding="utf-8"))
-            if isinstance(payload, dict):
-                if candidate != path:
-                    # A valid backup is preferred over a corrupt primary file.
-                    write_json_atomic(path, payload, keep_backup=False)
-                return payload
-            failure = ValueError("metadata is not a JSON object")
-        except FileNotFoundError as exc:
-            failure = exc
-        except (OSError, json.JSONDecodeError, ValueError) as exc:
-            failure = exc
+    with _MANIFEST_LOCK:
+        for candidate in (path, path.with_suffix(path.suffix + ".bak")):
+            try:
+                payload, _ = _read_json_file(candidate)
+            except (FileNotFoundError, ValueError) as exc:
+                failure = exc
+                continue
+            if candidate != path:
+                # Preserve the previous good backup while repairing the primary.
+                write_json_atomic(path, payload, keep_backup=False)
+            return payload
     raise StudioError(ErrorCode.FILE, status=500, messages=(
         "Les données du projet et leur copie de secours sont illisibles.",
         "The project data and its backup are unreadable.",
@@ -58,24 +69,45 @@ def read_json(path: Path) -> dict:
 
 
 def write_json_atomic(path: Path, payload: dict, keep_backup: bool = True) -> None:
-    """Replace a manifest in one same-volume operation to avoid partial JSON."""
-    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    backup_temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.bak.tmp")
+    """Flush complete primary and backup files before replacing either on disk."""
+    encoded = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    if len(encoded) > MAX_MANIFEST_BYTES:
+        raise HTTPException(413, "The project manifest exceeds the supported size.")
+    with _MANIFEST_LOCK:
+        temporary = _write_manifest_temp(path, encoded, ".tmp")
+        try:
+            if keep_backup:
+                try:
+                    _, previous = _read_json_file(path)
+                except (FileNotFoundError, ValueError):
+                    # A missing or corrupt primary must never overwrite a good backup.
+                    previous = None
+                if previous is not None:
+                    backup_temporary = _write_manifest_temp(path, previous, ".bak.tmp")
+                    try:
+                        os.replace(backup_temporary, path.with_suffix(path.suffix + ".bak"))
+                    finally:
+                        with suppress(OSError):
+                            backup_temporary.unlink(missing_ok=True)
+            os.replace(temporary, path)
+        finally:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+
+
+def _write_manifest_temp(path: Path, encoded: bytes, suffix: str) -> Path:
+    fd, filename = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=suffix)
+    temporary = Path(filename)
     try:
-        temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
-        if keep_backup and path.is_file():
-            try:
-                old_data = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(old_data, dict):
-                    shutil.copy2(path, backup_temporary)
-                    os.replace(backup_temporary, path.with_suffix(path.suffix + ".bak"))
-            except (OSError, json.JSONDecodeError):
-                # Preserve the previous known-good backup if the primary is damaged.
-                pass
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
-        backup_temporary.unlink(missing_ok=True)
+        with os.fdopen(fd, "wb") as target:
+            target.write(encoded)
+            target.flush()
+            os.fsync(target.fileno())
+    except BaseException:
+        with suppress(OSError):
+            temporary.unlink(missing_ok=True)
+        raise
+    return temporary
 
 
 def validate_project_state(payload: dict) -> None:

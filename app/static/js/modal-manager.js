@@ -1,4 +1,4 @@
-import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.15';
+import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.15.3';
 import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.15';
 import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
 import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.15';
@@ -14,15 +14,15 @@ const componentPath = (name) => {
 };
 
 /** Load a static HTML component and fail early if a resource is missing. */
-async function loadComponent(name) {
-  const response = await fetch(componentPath(name));
+export async function loadComponent(name) {
+  const response = await fetch(componentPath(name), { cache: 'no-cache' });
   if (!response.ok) throw new Error(`Unable to load ${name}.`);
   return response.text();
 }
 
 /** Mount every modal in one shared root to keep index.html intentionally small. */
 export async function mountModalComponents(root) {
-  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, curveResetModal, diagnosticsModal] = await Promise.all([
+  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, curveResetModal] = await Promise.all([
     loadComponent('fx-modal.html'),
     loadComponent('language-modal.html'),
     loadComponent('library-modal.html'),
@@ -37,9 +37,8 @@ export async function mountModalComponents(root) {
     loadComponent('spatial-modal.html'),
     loadComponent('refine-modal.html'),
     loadComponent('curve-reset-modal.html'),
-    loadComponent('diagnostics-modal.html'),
   ]);
-  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${curveResetModal}${diagnosticsModal}`;
+  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${curveResetModal}`;
 }
 
 /**

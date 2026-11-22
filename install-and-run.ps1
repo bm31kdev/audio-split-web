@@ -146,7 +146,8 @@ function Test-AudioSplitServer([int]$port) {
     try {
         $schema = Invoke-RestMethod -Uri "http://127.0.0.1:$port/openapi.json" -TimeoutSec 2
         if ($schema.info.title -ne 'AudioSplit Studio') { return $false }
-        if ([version]$schema.info.version -lt [version]'1.7.15') { return 'outdated' }
+        if ([version]$schema.info.version -lt [version]'1.7.15' -or
+            -not $schema.paths.'/api/diagnostics'.get -or -not $schema.paths.'/api/diagnostics/browser'.post) { return 'outdated' }
         return 'current'
     } catch { return $false }
 }

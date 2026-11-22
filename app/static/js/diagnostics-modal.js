@@ -1,10 +1,43 @@
-import { apiJson } from './audio-engine.js?v=1.7.15';
-import { t } from './i18n.js?v=1.7.15';
-import { createAnimatedModal } from './modal-manager.js?v=1.7.15';
-import { userFacingError } from './ui-errors.js?v=1.7.15';
+import { apiJson } from './audio-engine.js?v=1.7.15.3';
+import { applyTranslations, t } from './i18n.js?v=1.7.15.3';
+import { createAnimatedModal, loadComponent } from './modal-manager.js?v=1.7.15.3';
+import { supportsDiagnostics, userFacingError } from './ui-errors.js?v=1.7.15.3';
 
-export function createDiagnosticsModal(trigger, settingsTrigger) {
-  const modal = document.querySelector('#diagnosticsModal');
+export function bindDiagnosticsButton(trigger, settingsTrigger, closeSettings, root) {
+  let diagnosticsModal;
+  const feedback = document.querySelector('#diagnosticsAvailability');
+  const announce = key => { if (feedback) feedback.textContent = key ? t(key) : ''; };
+
+  trigger.onclick = async () => {
+    trigger.disabled = true;
+    announce('');
+    try {
+      if (!(await supportsDiagnostics())) {
+        announce('diagnostics.restart');
+        return;
+      }
+      if (!diagnosticsModal) {
+        const template = document.createElement('template');
+        template.innerHTML = await loadComponent('diagnostics-modal.html');
+        const modal = template.content.querySelector('#diagnosticsModal');
+        diagnosticsModal = createDiagnosticsModal(modal, settingsTrigger);
+        root.append(modal);
+        applyTranslations(modal);
+      }
+      if (!trigger.closest('#settingsModal').classList.contains('is-open')) return;
+      closeSettings();
+      diagnosticsModal.open();
+    } catch {
+      announce('diagnostics.error');
+    } finally {
+      trigger.disabled = false;
+    }
+  };
+
+  return { close: () => diagnosticsModal?.close() };
+}
+
+function createDiagnosticsModal(modal, settingsTrigger) {
   const find = selector => modal.querySelector(selector);
   const redact = find('#diagnosticsRedact'), preview = find('#diagnosticsPreview');
   const download = find('#diagnosticsDownload'), status = find('#diagnosticsStatus');

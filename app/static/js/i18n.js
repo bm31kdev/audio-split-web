@@ -12,6 +12,7 @@ const messages = {
     'diagnostics.title': 'Journaux techniques', 'diagnostics.description': 'Consultez les erreurs récentes du studio et téléchargez une copie à partager.',
     'diagnostics.redact': 'Masquer les chemins personnels', 'diagnostics.loading': 'Chargement du journal…', 'diagnostics.empty': 'Aucune erreur enregistrée.',
     'diagnostics.error': 'Impossible de lire le journal technique.', 'diagnostics.refresh': 'Actualiser', 'diagnostics.download': 'Télécharger le journal',
+    'diagnostics.restart': 'Les journaux ne sont pas disponibles sur ce serveur. Redémarrez AudioSplit Studio, puis actualisez la page.',
     'spatial.serverOutdated': 'Le serveur AudioSplit est trop ancien pour ces réglages 8D. Redémarrez le serveur puis réessayez d’enregistrer.',
     'refine.open': 'Retouche IA', 'refine.title': 'Retoucher les pistes par IA', 'refine.description': 'Une seconde séparation avec HTDemucs FT cherche à réduire les fuites entre les pistes et les artefacts.',
     'refine.idle': 'Le calcul se fait sur cet ordinateur et peut prendre plusieurs minutes.', 'refine.track': 'Piste à comparer', 'refine.compare': 'Comparer les versions', 'refine.original': 'Avant', 'refine.refined': 'Après',
@@ -110,6 +111,7 @@ const messages = {
     'diagnostics.title': 'Technical logs', 'diagnostics.description': 'Review recent studio errors and download a copy to share.',
     'diagnostics.redact': 'Hide personal file paths', 'diagnostics.loading': 'Loading the log…', 'diagnostics.empty': 'No errors recorded.',
     'diagnostics.error': 'The technical log could not be read.', 'diagnostics.refresh': 'Refresh', 'diagnostics.download': 'Download log',
+    'diagnostics.restart': 'Logs are unavailable on this server. Restart AudioSplit Studio, then refresh the page.',
     'spatial.serverOutdated': 'The AudioSplit server is too old for these 8D settings. Restart the server and try saving again.',
     'refine.open': 'AI refinement', 'refine.title': 'Refine stems with AI', 'refine.description': 'A second separation with HTDemucs FT aims to reduce bleed between stems and separation artifacts.',
     'refine.idle': 'Processing runs on this computer and may take several minutes.', 'refine.track': 'Stem to compare', 'refine.compare': 'Compare versions', 'refine.original': 'Before', 'refine.refined': 'After',
@@ -226,17 +228,17 @@ export function t(key, values = {}) {
 
 
 
-export function applyTranslations() {
+export function applyTranslations(root = document) {
 
   document.documentElement.lang = language;
 
-  document.querySelectorAll('[data-i18n]').forEach((element) => { element.textContent = t(element.dataset.i18n); });
+  root.querySelectorAll('[data-i18n]').forEach((element) => { element.textContent = t(element.dataset.i18n); });
 
-  document.querySelectorAll('[data-i18n-html]').forEach((element) => { element.innerHTML = t(element.dataset.i18nHtml); });
+  root.querySelectorAll('[data-i18n-html]').forEach((element) => { element.innerHTML = t(element.dataset.i18nHtml); });
 
-  document.querySelectorAll('[data-i18n-title]').forEach((element) => { element.title = t(element.dataset.i18nTitle); });
+  root.querySelectorAll('[data-i18n-title]').forEach((element) => { element.title = t(element.dataset.i18nTitle); });
 
-  document.querySelectorAll('[data-i18n-aria-label]').forEach((element) => { element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel)); });
+  root.querySelectorAll('[data-i18n-aria-label]').forEach((element) => { element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel)); });
 
 }
 

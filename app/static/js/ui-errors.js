@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=1.7.15';
+import { t } from './i18n.js?v=1.7.15.3';
 
 export class StudioUiError extends Error {
   constructor(code, message = '', { reference, fromServer = false } = {}) {
@@ -37,14 +37,31 @@ export function userFacingError(error, fallbackKey) {
   return error?.reference ? `${message} ${t('errors.reference', { id: error.reference })}` : message;
 }
 
+let diagnosticsSupport;
+
+export function supportsDiagnostics() {
+  diagnosticsSupport ??= fetch('/openapi.json', { cache: 'no-store', signal: AbortSignal.timeout(2500) })
+    .then(async response => {
+      if (!response.ok) throw new Error('Local server schema unavailable');
+      const { paths } = await response.json();
+      return Boolean(paths?.['/api/diagnostics']?.get && paths?.['/api/diagnostics/browser']?.post);
+    })
+    .catch(() => { diagnosticsSupport = undefined; return false; });
+  return diagnosticsSupport;
+}
+
 export function reportBrowserError(error, operation) {
   if (error?.fromServer || browserCode(error) === 'cancelled') return;
   const description = String(error?.stack || error?.message || error || 'Unknown browser error');
   const detail = description.length <= 12_000 ? description : (description.slice(-12_000).split('\n').slice(1).join('\n') || '[long line omitted]');
   // Diagnostics are best-effort. A stopped local server must not cause a loop.
-  void fetch('/api/diagnostics/browser', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-AudioSplit-Diagnostics': '1' },
-    body: JSON.stringify({ operation, code: browserCode(error), detail }),
+  void supportsDiagnostics().then(async supported => {
+    if (!supported) return;
+    const response = await fetch('/api/diagnostics/browser', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-AudioSplit-Diagnostics': '1' },
+      body: JSON.stringify({ operation, code: browserCode(error), detail }),
+    });
+    if (response.status === 404 || response.status === 405) diagnosticsSupport = Promise.resolve(false);
   }).catch(() => {});
 }

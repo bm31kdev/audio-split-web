@@ -87,6 +87,45 @@ def test_navigation_language_and_cache_confirmation(checked_page, studio_url, st
     assert cached_file.read_bytes() == b"cache fixture"
 
 
+def test_older_settings_markup_does_not_block_the_library_or_other_modals(checked_page, studio_url):
+    page = checked_page
+
+    def serve_cached_settings(route):
+        response = route.fetch()
+        html = re.sub(r'^\s*<button[^\n]*id="diagnosticsButton"[^\n]*\n', '', response.text(), flags=re.MULTILINE)
+        route.fulfill(response=response, body=html)
+
+    page.route("**/components/settings-modal.html?*", serve_cached_settings)
+    page.goto(studio_url)
+    expect(page.locator("#libraryModal")).to_be_visible()
+    page.locator("#newFolderName").fill("Compatible studio")
+    page.locator("#createFolderButton").click()
+    expect(page.locator("#libraryWorkspace")).to_contain_text("Compatible studio")
+    page.locator("#settingsButton").click()
+    expect(page.locator("#diagnosticsButton")).to_have_count(0)
+    page.locator("#clearCacheButton").click()
+    expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_visible()
+
+
+def test_older_server_keeps_settings_open_and_skips_diagnostics_routes(checked_page, studio_url):
+    page = checked_page
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.route("**/openapi.json", lambda route: route.fulfill(json={
+        "info": {"title": "AudioSplit Studio", "version": "1.7.14"}, "paths": {},
+    }))
+    page.goto(studio_url)
+    expect(page.locator("#libraryModal")).to_be_visible()
+    with page.expect_response("**/openapi.json"):
+        page.evaluate("window.dispatchEvent(new ErrorEvent('error', { error: new Error('test') }))")
+    page.locator("#settingsButton").click()
+    page.locator("#diagnosticsButton").click()
+    expect(page.locator("#diagnosticsAvailability")).to_contain_text("Redémarrez AudioSplit Studio")
+    expect(page.locator("#settingsModal").get_by_role("dialog")).to_be_visible()
+    expect(page.locator("#diagnosticsModal")).to_have_count(0)
+    assert not any("/api/diagnostics" in url or "diagnostics-modal.html" in url for url in requests)
+
+
 def test_diagnostics_preview_and_download_hide_paths_by_default(checked_page, studio_url, tmp_path):
     page = checked_page
     page.goto(studio_url)

@@ -92,6 +92,8 @@
 .settings-engine-note { padding-top: 1px; font-size: 11px !important; }
 .settings-cache-action { display: flex; justify-content: center; padding-top: 18px; border-top: 1px solid #343943; }
 .diagnostics-content { gap: 12px; }
+.settings-diagnostics-feedback { margin: -12px 0 0; color: #a8afbb; font-size: .85rem; }
+.settings-diagnostics-feedback:empty { display: none; }
 .diagnostics-privacy { display: flex; align-items: center; gap: 9px; font-size: .875rem; }
 .diagnostics-privacy input { accent-color: var(--accent, #d7ff59); }
 .diagnostics-preview {

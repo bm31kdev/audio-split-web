@@ -1,7 +1,7 @@
-import { $, tracks, automationByTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, ensureAutomation, refreshAutomation, rebuildPlaybackGraph, playing } from './audio-engine.js?v=1.7.14.2';
-import { t } from './i18n.js?v=1.7.14.2';
-import { lucideIcon } from './lucide.js?v=1.7.14.2';
-import { hasSpatialStyle, spatialIntensity, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.14.2';
+import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, refreshAutomation } from './audio-engine.js?v=1.7.15';
+import { t } from './i18n.js?v=1.7.15';
+import { lucideIcon } from './lucide.js?v=1.7.15';
+import { hasSpatialStyle, spatialIntensity, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.15';
 
 export function snapshotTrackControls(names) {
   return Object.fromEntries(names.map((name) => {
@@ -62,6 +62,35 @@ function syncSoloTrackStyles() {
     track.classList.toggle('is-solo-muted', soloTracks.size > 0 && !isSolo);
   });
 }
+
+export function resetTrackCurves(name, lane) {
+  const state = automationByTrack[name];
+  const duration = tracks[name]?.duration;
+  const all = lane === null;
+  if (!state || !duration || (!all && !automationLanesForTrack(name).includes(lane))) return false;
+
+  if (all || lane === 'pan') {
+    document.querySelector(`[data-control="${name}"][data-param="pan"]`).value = '0';
+    state.points = [{ time: 0, pan: 0 }, { time: duration, pan: 0 }];
+  }
+  if (all || lane === 'volume') {
+    document.querySelector(`[data-control="${name}"][data-param="volume"]`).value = '100';
+  }
+  if (all) {
+    state.lanes = {};
+    effectsByTrack[name] = { ...effectDefaults };
+  } else {
+    if (state.lanes) delete state.lanes[lane];
+    if (Object.hasOwn(effectDefaults, lane)) effectsByTrack[name][lane] = effectDefaults[lane];
+    state.activeLane = lane;
+  }
+  state.selected = 0;
+  updateOutputs();
+  refreshAutomation(name);
+  markProjectDirty();
+  return true;
+}
+
 export function renderTracks(names, savedControls = {}) {
   // Detailed splits expose a bass stem; simple splits use accompaniment as the bass source.
   setTrackTargets(names.includes('bass'), names.includes('other'));
@@ -100,29 +129,6 @@ export function renderTracks(names, savedControls = {}) {
     const solo = button.getAttribute('aria-pressed') !== 'true', name = button.dataset.solo;
     const label = t(solo ? 'control.unsolo' : 'control.solo', { track: t(stemInfo[name].titleKey) });
     button.setAttribute('aria-pressed', String(solo)); button.setAttribute('aria-label', label); button.title = label; syncSoloTrackStyles(); updateLiveMix(); markProjectDirty();
-  });
-  document.querySelectorAll('[data-track-reset]').forEach(button => button.onclick = () => {
-    const name = button.dataset.trackReset;
-    const volume = document.querySelector(`[data-control="${name}"][data-param="volume"]`);
-    const pan = document.querySelector(`[data-control="${name}"][data-param="pan"]`);
-    const mute = document.querySelector(`[data-mute="${name}"]`);
-    const solo = document.querySelector(`[data-solo="${name}"]`);
-    if (!tracks[name] || !volume || !pan || !mute || !solo) return;
-
-    // Restore every per-track mix setting, including automation and effect lanes.
-    volume.value = '100'; pan.value = '0';
-    mute.setAttribute('aria-pressed', 'false'); mute.innerHTML = speakerIcon(false);
-    const title = t(stemInfo[name].titleKey), muteLabel = t('control.mute', { track: title }), soloLabel = t('control.solo', { track: title });
-    mute.setAttribute('aria-label', muteLabel); mute.title = muteLabel;
-    solo.setAttribute('aria-pressed', 'false');
-    solo.setAttribute('aria-label', soloLabel); solo.title = soloLabel;
-    effectsByTrack[name] = { ...effectDefaults };
-    ensureAutomation(name, tracks[name].duration);
-    syncSoloTrackStyles();
-    updateOutputs();
-    refreshAutomation(name);
-    if (playing) void rebuildPlaybackGraph();
-    markProjectDirty();
   });
   bindAutomation();
   names.forEach(refreshAutomation);

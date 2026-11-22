@@ -1,0 +1,26 @@
+<div id="curveResetModal" class="changelog-modal curve-reset-modal" aria-hidden="true">
+  <div class="changelog-backdrop" data-modal-close></div>
+  <section class="changelog-dialog app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="curveResetTitle" aria-describedby="curveResetDescription">
+    <header class="changelog-header">
+      <div>
+        <p class="eyebrow">AUDIO SPLIT STUDIO</p>
+        <h2 id="curveResetTitle" data-i18n="curveReset.title">Réinitialiser les courbes</h2>
+        <p id="curveResetDescription"></p>
+      </div>
+      <button type="button" data-button-variant="modal" class="changelog-close" data-modal-close data-i18n-aria-label="close" aria-label="Fermer">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
+    </header>
+    <div class="interaction-content curve-reset-content">
+      <div class="curve-reset-options" role="group" aria-label="Courbes de la piste" data-i18n-aria-label="curveReset.scope">
+        <label><input type="radio" name="curveResetScope" value="single" checked><span data-i18n="curveReset.single">Une seule courbe</span></label>
+        <label><input type="radio" name="curveResetScope" value="all"><span data-i18n="curveReset.all">Toutes les courbes</span></label>
+      </div>
+      <label class="curve-reset-field"><span data-i18n="curveReset.choose">Courbe à réinitialiser</span><select id="curveResetLane"></select></label>
+    </div>
+    <footer class="app-modal-actions">
+      <button type="button" data-button-variant="modal" data-modal-close data-i18n="interaction.cancel">Annuler</button>
+      <button type="button" id="curveResetConfirm" data-button-variant="danger" data-i18n="curveReset.confirm">Réinitialiser</button>
+    </footer>
+  </section>
+</div>

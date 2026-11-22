@@ -116,6 +116,8 @@ button.spatial-compare.audio-button.hidden { display: none; }
 button.spatial-compare.audio-button[aria-pressed="true"] { color: var(--lime); border-color: #789547; background: #222b1b; }
 
 .spatial-controls { display: grid; gap: 9px; min-width: 0; }
+.spatial-empty-scene { margin: 0; color: var(--muted); font-size: 12px; }
+.spatial-controls [hidden] { display: none; }
 .spatial-waypoint-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .spatial-waypoint-heading .eyebrow { margin: 0; color: var(--lime); font-size: 10px; }
 .spatial-waypoint-heading .spatial-add-point { min-height: 28px; padding: 0 9px; font-size: 11px; }

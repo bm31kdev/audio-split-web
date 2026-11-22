@@ -27,8 +27,6 @@ Relancez la même commande pour ouvrir l’application plus tard. Le script vér
 
 Les courbes permettent d’automatiser le volume, le panoramique et les effets dans le temps : ajoutez ou déplacez des points avec la souris. Le bouton **Fx** de chaque piste ouvre les effets disponibles pour cette piste, comme l’égaliseur, le compresseur, la réverbération, le delay ou les effets de basse. Les réglages sont inclus dans l’écoute, les projets et l’export.
 
-La version 1.7 ajoute des **marqueurs de timeline** à la position du curseur de lecture pour retrouver un passage. Ils apparaissent sur toutes les pistes, suivent le zoom et les changements de tempo, et peuvent être renommés ou supprimés depuis la liste au-dessus des formes d’onde. Les projets enregistrés conservent leurs marqueurs.
-
 AudioSplit analyse aussi le tempo et la tonalité du morceau. Dans le Studio, vous pouvez préécouter puis appliquer un changement de tempo ou de tonalité au mix. La voix et la batterie séparée sont préservées lors de la transposition.
 
 Le bouton globe en haut à droite permet de passer l’application du français à l’anglais.

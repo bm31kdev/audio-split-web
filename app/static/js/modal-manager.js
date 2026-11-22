@@ -1,7 +1,7 @@
-import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.14.2';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.14.2';
-import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.14.2';
-import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.14.2';
+import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.7.15';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.15';
+import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
+import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.15';
 
 // Modal markup is stored as HTML components. This module loads those components
 // once and owns their open/close animation and keyboard-friendly focus behavior.
@@ -22,7 +22,7 @@ async function loadComponent(name) {
 
 /** Mount every modal in one shared root to keep index.html intentionally small. */
 export async function mountModalComponents(root) {
-  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal] = await Promise.all([
+  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, curveResetModal] = await Promise.all([
     loadComponent('fx-modal.html'),
     loadComponent('language-modal.html'),
     loadComponent('library-modal.html'),
@@ -36,8 +36,9 @@ export async function mountModalComponents(root) {
     loadComponent('shortcuts-modal.html'),
     loadComponent('spatial-modal.html'),
     loadComponent('refine-modal.html'),
+    loadComponent('curve-reset-modal.html'),
   ]);
-  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}`;
+  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${curveResetModal}`;
 }
 
 /**
@@ -416,6 +417,39 @@ export function createAutomationEffectModal({ getTrackLabel, onRemove }) {
     animated.show();
   };
 
+  return { open, close: animated.close };
+}
+
+export function createCurveResetModal({ getTrackLabel, getLanes, getActiveLane, onReset }) {
+  const modal = document.querySelector('#curveResetModal');
+  const animated = createAnimatedModal(modal, '.changelog-close');
+  const description = modal.querySelector('#curveResetDescription');
+  const single = modal.querySelector('[value="single"]');
+  const select = modal.querySelector('#curveResetLane');
+  const field = select.closest('.curve-reset-field');
+  const confirm = modal.querySelector('#curveResetConfirm');
+  let track;
+
+  const syncScope = () => { select.disabled = field.hidden = !single.checked; };
+  modal.querySelectorAll('[name="curveResetScope"]').forEach(option => option.addEventListener('change', syncScope));
+  modal.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.defaultPrevented) animated.close();
+  });
+  confirm.addEventListener('click', () => {
+    if (onReset(track, single.checked ? select.value : null)) animated.close();
+  });
+
+  const open = (name, trigger) => {
+    track = name;
+    description.textContent = t('curveReset.description', { track: getTrackLabel(name) });
+    const lanes = getLanes(name);
+    select.replaceChildren(...lanes.map(lane => new Option(t(`automation.param.${lane}`), lane)));
+    const activeLane = getActiveLane(name);
+    select.value = lanes.includes(activeLane) ? activeLane : lanes[0];
+    single.checked = true;
+    syncScope();
+    animated.show({ focusFrom: trigger });
+  };
   return { open, close: animated.close };
 }
 

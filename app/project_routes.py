@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from .config import (
-    ALLOWED, LIBRARY, MAX_LIBRARY_BYTES, MAX_PROJECT_ARCHIVE_BYTES, MIN_FREE_DISK_BYTES,
+    ALLOWED, LIBRARY, MAX_LIBRARY_BYTES, MAX_MANIFEST_BYTES, MAX_PROJECT_ARCHIVE_BYTES, MIN_FREE_DISK_BYTES,
     JOBS, UPLOADS,
 )
 from .state import job_sources, job_stems
@@ -27,13 +27,19 @@ from .runtime import measure_tree_bytes, remove_temp_file, serialized_cache_oper
 
 from .project_store import (
     clear_directory_children, folder_path, localized, project_path, read_json,
-    safe_id, validate_folder_manifest, validate_project_manifest, validate_project_state, validate_mix_transform, validate_project_markers,
+    safe_id, validate_folder_manifest, validate_project_manifest, validate_project_state, validate_mix_transform,
     strip_transient_automation_fields, write_json_atomic,
 )
 from .separation_engines import SUPPORTED_ENGINES, normalize_engine
 
 router = APIRouter()
 project_recovery_status = {"restored": 0, "discarded": 0}
+
+
+def read_project_metadata(path: Path) -> dict:
+    metadata = read_json(path)
+    metadata.pop("markers", None)  # Ignore metadata from older versions of the timeline.
+    return metadata
 
 
 def recover_interrupted_project_writes() -> tuple[int, int]:
@@ -120,7 +126,7 @@ def list_library():
             metadata = project_dir / "project.json"
             if metadata.is_file():
                 try:
-                    project = read_json(metadata)
+                    project = read_project_metadata(metadata)
                     validate_project_manifest(project, project_dir, folder["id"])
                     files = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
                     if any(not (project_dir / "stems" / files[name]).is_file() for name in project["stems"]):
@@ -220,7 +226,7 @@ async def save_project(folder_id: str, payload: dict):
                 shutil.copy2(stems / files[name], staging / "stems" / files[name])
         await run_in_threadpool(copy_project_audio)
         now = datetime.now(timezone.utc).isoformat()
-        metadata = {"schemaVersion": 1, "id": project_id, "folderId": folder_id, "name": title, "sourceName": source_name, "mode": mode, "engine": engine, "stems": available, "settings": payload.get("settings", {}), "automation": payload.get("automation", {}), "effects": payload.get("effects", {}), "transform": transform, "markers": validate_project_markers(payload.get("markers", [])), "createdAt": now, "updatedAt": now}
+        metadata = {"schemaVersion": 1, "id": project_id, "folderId": folder_id, "name": title, "sourceName": source_name, "mode": mode, "engine": engine, "stems": available, "settings": payload.get("settings", {}), "automation": payload.get("automation", {}), "effects": payload.get("effects", {}), "transform": transform, "createdAt": now, "updatedAt": now}
         validate_project_manifest(metadata, Path(project_id), folder_id)
         write_json_atomic(staging / "project.json", metadata)
         os.replace(staging, destination)
@@ -236,17 +242,17 @@ async def save_project(folder_id: str, payload: dict):
 @router.get("/api/library/projects/{project_id}/archive")
 def export_project_archive(project_id: str):
     project_dir = project_path(project_id)
-    manifest_path = project_dir / "project.json"
-    metadata = read_json(manifest_path)
+    metadata = read_project_metadata(project_dir / "project.json")
+    manifest = json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     source_files = [path for path in project_dir.glob("source.*") if path.suffix.lower() in ALLOWED and path.is_file()]
     if len(source_files) != 1:
         raise HTTPException(500, "The saved project source file is missing or ambiguous.")
     stem_files = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
-    files = [(manifest_path, "project.json"), (source_files[0], source_files[0].name)]
+    files = [(source_files[0], source_files[0].name)]
     files.extend((project_dir / "stems" / stem_files[name], f"stems/{stem_files[name]}") for name in metadata.get("stems", []))
     if any(not path.is_file() for path, _ in files):
         raise HTTPException(500, "One or more saved project audio files are missing.")
-    archive_size = sum(path.stat().st_size for path, _ in files)
+    archive_size = len(manifest) + sum(path.stat().st_size for path, _ in files)
     if archive_size > MAX_PROJECT_ARCHIVE_BYTES:
         raise HTTPException(413, "This project is too large to export as one archive.")
     if shutil.disk_usage(tempfile.gettempdir()).free < archive_size + MIN_FREE_DISK_BYTES:
@@ -255,12 +261,13 @@ def export_project_archive(project_id: str):
     archive_path = Path(tempfile.gettempdir()) / f"audiosplit-project-{uuid.uuid4().hex}.zip"
     try:
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
+            archive.writestr("project.json", manifest)
             for path, member in files:
                 archive.write(path, arcname=member)
         if archive_path.stat().st_size > MAX_PROJECT_ARCHIVE_BYTES:
             raise HTTPException(413, "This project is too large to export as one archive.")
         with zipfile.ZipFile(archive_path, "r") as archive:
-            if archive.namelist() != [member for _, member in files] or archive.testzip() is not None:
+            if archive.namelist() != ["project.json", *(member for _, member in files)] or archive.testzip() is not None:
                 raise HTTPException(500, "The project archive could not be verified after export.")
     except BaseException:
         remove_temp_file(archive_path)
@@ -308,6 +315,7 @@ async def import_project_archive(folder_id: str, file: UploadFile = File(...)):
                     metadata = json.loads(archive.read(manifest_info).decode("utf-8"))
                     if not isinstance(metadata, dict):
                         raise ValueError("Manifest root must be a JSON object")
+                    metadata.pop("markers", None)
                     validate_project_manifest(metadata, Path(str(metadata.get("id", ""))), metadata.get("folderId"))
                 except HTTPException as exc:
                     raise HTTPException(400, "Project archive manifest is invalid.") from exc
@@ -372,7 +380,7 @@ async def import_project_archive(folder_id: str, file: UploadFile = File(...)):
 @router.get("/api/library/projects/{project_id}")
 def load_project(project_id: str):
     path = project_path(project_id)
-    metadata = read_json(path / "project.json")
+    metadata = read_project_metadata(path / "project.json")
     metadata["audio"] = {name: f"/api/library/projects/{project_id}/{name}" for name in metadata.get("stems", [])}
     files = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
     try:
@@ -387,7 +395,7 @@ def load_project(project_id: str):
 @router.patch("/api/library/projects/{project_id}")
 def rename_project(project_id: str, payload: dict):
     path = project_path(project_id)
-    metadata = read_json(path / "project.json")
+    metadata = read_project_metadata(path / "project.json")
     name = str(payload.get("name", "")).strip()
     if not name or len(name) > 120:
         raise HTTPException(400, "Project name must contain 1 to 120 characters.")
@@ -402,7 +410,7 @@ def rename_project(project_id: str, payload: dict):
 async def duplicate_project(project_id: str, payload: dict | None = None):
     """Copy all project audio and mixer state into a new durable session."""
     source_dir = project_path(project_id)
-    metadata = read_json(source_dir / "project.json")
+    metadata = read_project_metadata(source_dir / "project.json")
     size = measure_tree_bytes(source_dir)
     if measure_tree_bytes(LIBRARY) + size > MAX_LIBRARY_BYTES:
         raise HTTPException(507, "Duplicating this project would exceed the 20 GiB local project-library limit.")
@@ -436,7 +444,7 @@ async def duplicate_project(project_id: str, payload: dict | None = None):
 def update_project(project_id: str, payload: dict):
     payload = strip_transient_automation_fields(payload)
     path = project_path(project_id)
-    metadata = read_json(path / "project.json")
+    metadata = read_project_metadata(path / "project.json")
     name = str(payload.get("name", metadata.get("name", ""))).strip()
     if not name or len(name) > 120:
         raise HTTPException(400, "Project name must contain 1 to 120 characters.")
@@ -445,7 +453,6 @@ def update_project(project_id: str, payload: dict):
         "effects": payload.get("effects", metadata.get("effects", {})),
         "automation": payload.get("automation", metadata.get("automation", {})),
         "transform": validate_mix_transform(payload.get("transform", metadata.get("transform", {}))),
-        "markers": validate_project_markers(payload.get("markers", metadata.get("markers", []))),
     }
     validate_project_state({key: state[key] for key in ("settings", "effects", "automation")})
     metadata["name"] = name

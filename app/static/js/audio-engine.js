@@ -1,26 +1,26 @@
-import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.14.2';
-import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.14.2';
-import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.14.2';
-import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.14.2';
-import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.14.2';
-import { createDelay, updateDelay } from './effects/delay.js?v=1.7.14.2';
-import { createFilters, updateFilters } from './effects/filters.js?v=1.7.14.2';
-import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.14.2';
-import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.14.2';
-import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.14.2';
-import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.14.2';
-import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.14.2';
-import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.14.2';
-import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.14.2';
-import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.14.2';
-import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.14.2';
-import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.14.2';
-import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.14.2';
-import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.14.2';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.14.2';
-import { lucideIcon } from './lucide.js?v=1.7.14.2';
-import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.14.2';
-import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.14.2';
+import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.15';
+import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.15';
+import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.15';
+import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.15';
+import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.15';
+import { createDelay, updateDelay } from './effects/delay.js?v=1.7.15';
+import { createFilters, updateFilters } from './effects/filters.js?v=1.7.15';
+import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.15';
+import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.15';
+import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.15';
+import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.15';
+import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.15';
+import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.15';
+import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.15';
+import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.15';
+import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.15';
+import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.15';
+import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.15';
+import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.15';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15';
+import { lucideIcon } from './lucide.js?v=1.7.15';
+import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
+import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.15';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -635,6 +635,9 @@ const effectAutomationLanes = {
   tremolo: ['tremolo'], bitcrusher: ['bitcrusher'], gate: ['gate'], deEsser: ['deEsser'], limiter: ['limiter'], exciter: ['exciter'],
 };
 const automationLaneEffect = Object.fromEntries(Object.entries(effectAutomationLanes).flatMap(([effect, lanes]) => lanes.map(lane => [lane, effect])));
+export function automationLanesForTrack(name) {
+  return ['pan', 'volume', ...(automationByTrack[name]?.activeEffects || []).flatMap(effect => effectAutomationLanes[effect] || [])];
+}
 function automationBaseValue(name, lane) {
   if (lane === 'pan') return 0;
   if (lane === 'volume') return Number(document.querySelector(`[data-control="${name}"][data-param="volume"]`)?.value ?? 100);
@@ -750,7 +753,7 @@ export function refreshAutomation(name) {
   }
   const laneButtons = document.querySelector(`[data-automation-lanes="${name}"]`);
   if (laneButtons) {
-    const lanes = ['pan', 'volume', ...automation.activeEffects.flatMap(effect => effectAutomationLanes[effect] || [])];
+    const lanes = automationLanesForTrack(name);
     const laneSignature = lanes.join('|');
     if (laneButtons.dataset.renderedLanes !== laneSignature) {
       laneButtons.innerHTML = lanes.map(lane => `<button type="button" class="automation-lane" data-select-automation-lane="${name}" data-lane="${lane}">${t(`automation.param.${lane}`)}</button>`).join('');

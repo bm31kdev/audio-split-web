@@ -697,18 +697,24 @@ export function automationCoordinates(event, canvas) {
   const value = Math.max(min, Math.min(max, Math.round((max - y / graphHeight * (max - min)) / step) * step));
   return { time: Math.max(0, Math.min(buffer.duration, ((event.clientX - rect.left) / rect.width) * buffer.duration)), value, lane };
 }
-export function selectAutomationPoint(event) {
-  const canvas = event.currentTarget, name = canvas.dataset.waveform, { time, value, lane } = automationCoordinates(event, canvas), buffer = tracks[name], automation = automationByTrack[name];
+function closestAutomationPoint(event, canvas, maxDistance = 18) {
+  const name = canvas.dataset.waveform, buffer = tracks[name], automation = automationByTrack[name];
+  const lane = automation.activeLane || 'pan';
   const points = automationPointsFor(name, lane, buffer.duration);
   const rect = canvas.getBoundingClientRect(), graphHeight = rect.height - 20;
   const [min, max] = automationRanges[lane] || [0, 100];
-  const closeIndex = points.reduce((closest, point, index) => {
+  return points.reduce((closest, point, index) => {
     const x = (point.time / buffer.duration) * rect.width;
     const pointValue = lane === 'pan' ? point.pan : point.value;
     const y = graphHeight * (1 - (pointValue - min) / Math.max(0.001, max - min));
     const distance = Math.hypot(event.clientX - rect.left - x, event.clientY - rect.top - y);
-    return distance <= 18 && (closest.index < 0 || distance < closest.distance) ? { index, distance } : closest;
+    return distance <= maxDistance && distance < closest.distance ? { index, distance } : closest;
   }, { index: -1, distance: Infinity }).index;
+}
+export function selectAutomationPoint(event, canvas = event.currentTarget) {
+  const name = canvas.dataset.waveform, { time, value, lane } = automationCoordinates(event, canvas), automation = automationByTrack[name];
+  const points = automationPointsFor(name, lane);
+  const closeIndex = closestAutomationPoint(event, canvas);
   if (closeIndex >= 0) automation.selected = closeIndex;
   else {
     const point = lane === 'pan' ? { time, pan: value } : { time, value };
@@ -716,6 +722,7 @@ export function selectAutomationPoint(event) {
   }
   refreshAutomation(name);
   markProjectDirty();
+  return points[automation.selected];
 }
 export function moveAutomationPoint(event) {
   if (!automationDragging) return;
@@ -724,18 +731,20 @@ export function moveAutomationPoint(event) {
   const deltaX = event.clientX - drag.startX, deltaY = event.clientY - drag.startY;
   if (!drag.moved && Math.hypot(deltaX, deltaY) < 5) return;
   drag.moved = true;
-  const { lane, point } = drag, points = automationPointsFor(name, lane), pointIndex = points.indexOf(point), last = points.length - 1;
-  if (!point) return;
+  const { lane, point } = drag, points = automationPointsFor(name, lane), pointIndex = points.indexOf(point);
+  if (pointIndex < 0) return;
   const [min, max] = automationRanges[lane] || [0, 100];
   const graphHeight = Math.max(1, drag.rect.height - 20);
   const step = lane === 'pan' ? 5 : lane.startsWith('eq') ? .5 : 1;
   const nextValue = Math.max(min, Math.min(max, drag.startValue - deltaY / graphHeight * (max - min)));
-  const value = Math.round(nextValue / step) * step;
+  const value = deltaY === 0 ? drag.startValue : Math.round(nextValue / step) * step;
   if (lane === 'pan') point.pan = value; else point.value = value;
-  if (pointIndex > 0 && pointIndex < last) {
-    const nextTime = drag.startTime + deltaX / Math.max(1, drag.rect.width) * tracks[name].duration;
-    point.time = Math.max(points[pointIndex - 1].time + .05, Math.min(points[pointIndex + 1].time - .05, nextTime));
-  }
+  const duration = tracks[name].duration, before = points[pointIndex - 1], after = points[pointIndex + 1];
+  const gap = Math.min(.05, ((after?.time ?? duration) - (before?.time ?? 0)) / 2);
+  const earliest = before ? Math.min(drag.startTime, before.time + gap) : 0;
+  const latest = after ? Math.max(drag.startTime, after.time - gap) : duration;
+  const nextTime = drag.startTime + deltaX / Math.max(1, drag.rect.width) * duration;
+  point.time = Math.max(earliest, Math.min(latest, nextTime));
   refreshAutomation(name);
   markProjectDirty();
 }
@@ -783,34 +792,33 @@ export function refreshAutomation(name) {
   const points = automationPointsFor(name, automation.activeLane);
   const point = points[automation.selected];
   const time = document.querySelector(`[data-automation-time="${name}"]`);
-  if (time && point) {
-    const value = automation.activeLane === 'pan' ? point.pan : point.value;
-    time.textContent = `${formatTime(point.time)} · ${value}${automation.activeLane === 'volume' ? '%' : ''}`;
+  if (time) {
+    const value = automation.activeLane === 'pan' ? point?.pan : point?.value;
+    time.textContent = point ? `${formatTime(point.time)} · ${value}${automation.activeLane === 'volume' ? '%' : ''}` : '—';
   }
+  const remove = document.querySelector(`[data-automation-remove="${name}"]`);
+  if (remove) remove.disabled = !point;
   if (tracks[name]) drawWaveform(name, tracks[name]);
   updateLiveMix();
 }
+function startAutomationDrag(event, canvas) {
+  if (event.button !== 0 || playheadDragging || automationDragging) return;
+  event.preventDefault();
+  const point = selectAutomationPoint(event, canvas);
+  const lane = automationByTrack[canvas.dataset.waveform]?.activeLane || 'pan';
+  automationDragState = {
+    canvas, pointerId: event.pointerId, lane, point,
+    startX: event.clientX, startY: event.clientY,
+    startTime: point.time,
+    startValue: lane === 'pan' ? point.pan : point.value,
+    rect: canvas.getBoundingClientRect(), moved: false,
+  };
+  automationDragging = true;
+  try { canvas.setPointerCapture(event.pointerId); } catch {}
+}
 export function bindAutomation() {
   document.querySelectorAll('[data-waveform]').forEach(canvas => {
-    canvas.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || playheadDragging) return;
-      event.preventDefault();
-      selectAutomationPoint(event);
-      const name = canvas.dataset.waveform, automation = automationByTrack[name], lane = automation?.activeLane || 'pan';
-      const points = automation ? automationPointsFor(name, lane) : [];
-      const point = points[automation?.selected];
-      automationDragState = point ? {
-        canvas, pointerId: event.pointerId, lane, point,
-        startX: event.clientX, startY: event.clientY,
-        startTime: point.time,
-        startValue: lane === 'pan' ? point.pan : point.value,
-        rect: canvas.getBoundingClientRect(), moved: false,
-      } : null;
-      automationDragging = Boolean(automationDragState?.point);
-      if (automationDragging) {
-        try { canvas.setPointerCapture(event.pointerId); } catch {}
-      }
-    });
+    canvas.addEventListener('pointerdown', event => startAutomationDrag(event, canvas));
     canvas.addEventListener('pointermove', moveAutomationPoint);
     const finishAutomationDrag = event => {
       if (!automationDragState || automationDragState.canvas !== canvas || automationDragState.pointerId !== event.pointerId) return;
@@ -820,6 +828,7 @@ export function bindAutomation() {
     };
     canvas.addEventListener('pointerup', finishAutomationDrag);
     canvas.addEventListener('pointercancel', finishAutomationDrag);
+    canvas.addEventListener('lostpointercapture', finishAutomationDrag);
     canvas.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; canvas.classList.add('is-drop-target'); });
     canvas.addEventListener('dragleave', () => canvas.classList.remove('is-drop-target'));
     canvas.addEventListener('drop', event => {
@@ -862,7 +871,11 @@ export function bindAutomation() {
   });
   document.querySelectorAll('[data-automation-remove]').forEach(remove => remove.onclick = () => {
     const name = remove.dataset.automationRemove, automation = automationByTrack[name], lane = automation.activeLane || 'pan', points = automationPointsFor(name, lane);
-    if (automation.selected > 0 && automation.selected < points.length - 1) { points.splice(automation.selected, 1); automation.selected--; refreshAutomation(name); markProjectDirty(); }
+    if (!points[automation.selected]) return;
+    points.splice(automation.selected, 1);
+    automation.selected = Math.max(0, Math.min(automation.selected, points.length - 1));
+    refreshAutomation(name);
+    markProjectDirty();
   });
 }
 export let fxModalInstance;
@@ -947,6 +960,13 @@ export function bindPlayheadSeeking() {
         || event.clientY < rect.top || event.clientY > rect.bottom) return;
       event.preventDefault();
       event.stopPropagation();
+      const canvas = waveContent.querySelector('[data-waveform]');
+      // When the playhead sits on a visible point, an accurate click edits
+      // that point. The rest of the line remains available for seeking.
+      if (canvas && closestAutomationPoint(event, canvas, 9) >= 0) {
+        startAutomationDrag(event, canvas);
+        return;
+      }
       playheadDragging = true;
       playheadWasPlaying = playing;
       draggedPlayhead = playhead;

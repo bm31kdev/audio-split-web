@@ -181,6 +181,63 @@ def test_separation_failure_shows_a_localized_message_with_reference(page, studi
     expect(page.locator("#separateButton")).to_be_enabled()
 
 
+def test_curve_endpoints_can_be_dragged_and_deleted_without_moving_playhead(checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Curves.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#musicAnalysisModal")).to_be_hidden()
+    canvas = page.locator('[data-waveform="vocals"]')
+    expect(canvas).to_be_visible()
+    rect = canvas.bounding_box()
+    assert rect
+    left, top, width, graph_height = rect["x"], rect["y"], rect["width"], rect["height"] - 20
+
+    def drag(x1, y1, x2, y2):
+        page.mouse.move(x1, y1)
+        page.mouse.down()
+        page.mouse.move(x2, y2, steps=6)
+        page.mouse.up()
+
+    # Both starting points are initially under the yellow playhead.
+    drag(left + 2, top + graph_height / 2, left + 2 + width / 4, top + graph_height / 2)
+    page.locator('[data-select-automation-lane="vocals"][data-lane="volume"]').click()
+    volume_y = top + graph_height / 3
+    drag(left + 2, volume_y, left + 2 + width / 2, volume_y)
+    drag(left + width / 2, volume_y, left + width / 2, volume_y + 20)
+
+    drag(left + 2, top + 10, left + width * 0.7, top + 10)
+    expect(page.locator('[data-playhead="vocals"]')).to_have_attribute("aria-valuenow", "70")
+    page.locator("#saveMixAsProjectButton").click()
+    with page.expect_response(re.compile(r"/api/library/folders/[0-9a-f]+/projects$")) as response:
+        page.locator("#saveProjectButton").click()
+    assert response.value.ok
+    saved_curve = response.value.json()["automation"]["vocals"]
+    assert len(saved_curve["points"]) == len(saved_curve["lanes"]["volume"]) == 2
+    assert saved_curve["points"][0] == {"time": pytest.approx(0.75, abs=0.02), "pan": 0}
+    assert saved_curve["lanes"]["volume"][0]["time"] == pytest.approx(1.5, abs=0.02)
+    assert saved_curve["lanes"]["volume"][0]["value"] == pytest.approx(69, abs=2)
+
+    page.locator('.app-nav [data-page="studio"]').click()
+    remove = page.locator('[data-automation-remove="vocals"]')
+    remove.click()
+    remove.click()
+    expect(remove).to_be_disabled()
+    page.locator('[data-select-automation-lane="vocals"][data-lane="pan"]').click()
+    remove.click()
+    remove.click()
+    expect(remove).to_be_disabled()
+    expect(page.locator('[data-playhead="vocals"]')).to_have_attribute("aria-valuenow", "70")
+    project_id = response.value.json()["id"]
+    with page.expect_response(re.compile(rf"/api/library/projects/{project_id}$")) as updated:
+        page.locator("#saveMixAsProjectButton").click()
+    assert updated.value.ok
+    saved_curve = updated.value.json()["automation"]["vocals"]
+    assert saved_curve["points"] == [] and saved_curve["lanes"]["volume"] == []
+
+
 @pytest.mark.parametrize("mode, track_names", [
     ("simple", ("vocals", "accompaniment")),
     ("detailed", ("vocals", "drums", "bass", "other")),

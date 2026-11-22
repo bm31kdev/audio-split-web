@@ -9,6 +9,7 @@ import tempfile
 import uuid
 import zipfile
 import zlib
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,8 +27,8 @@ from .state import job_sources, job_stems
 from .runtime import measure_tree_bytes, remove_temp_file, serialized_cache_operation
 
 from .project_store import (
-    folder_path, project_path, read_json,
-    validate_folder_manifest, validate_project_manifest, validate_project_state, validate_mix_transform,
+    folder_path, has_manifest, project_path, read_folder_manifest, read_project_manifest, safe_id,
+    validate_project_manifest, validate_project_state, validate_mix_transform,
     strip_transient_automation_fields, write_json_atomic,
 )
 from .separation_engines import SUPPORTED_ENGINES, normalize_engine
@@ -41,51 +42,98 @@ LIBRARY_LIMIT_MESSAGE = (
 FOLDER_NAME_MESSAGE = ("Saisissez un nom de dossier de 1 à 80 caractères.", "Enter a folder name between 1 and 80 characters.")
 PROJECT_NAME_MESSAGE = ("Saisissez un nom de projet de 1 à 120 caractères.", "Enter a project name between 1 and 120 characters.")
 MISSING_AUDIO_MESSAGE = ("Des pistes de ce projet sont introuvables. Restaurez une archive ou relancez la séparation.", "Some of the project's tracks are missing. Restore an archive or separate the track again.")
+STEM_FILES = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
 
 
 def read_project_metadata(path: Path) -> dict:
-    metadata = read_json(path)
+    metadata = read_project_manifest(path.parent)
     metadata.pop("markers", None)  # Ignore metadata from older versions of the timeline.
     return metadata
 
 
+def project_audio(directory: Path, names: list[str]) -> tuple[Path, list[Path]]:
+    sources = [path for path in directory.glob("source.*") if path.suffix.lower() in ALLOWED and path.is_file() and not path.is_symlink()]
+    stems = [directory / "stems" / STEM_FILES[name] for name in names]
+    if len(sources) != 1 or any(path.is_symlink() or not path.is_file() or path.stat().st_size == 0 for path in (*sources, *stems)):
+        raise StudioError(ErrorCode.FILE, status=500, messages=MISSING_AUDIO_MESSAGE)
+    return sources[0], stems
+
+
+def copy_audio_file(source: Path, target: Path) -> None:
+    with source.open("rb") as source_stream, target.open("xb") as target_stream:
+        shutil.copyfileobj(source_stream, target_stream, length=1024 * 1024)
+        target_stream.flush()
+        os.fsync(target_stream.fileno())
+
+
+def copy_project_audio(source: Path, stems: list[Path], staging: Path) -> None:
+    (staging / "stems").mkdir()
+    copy_audio_file(source, staging / f"source{source.suffix.lower()}")
+    for stem in stems:
+        copy_audio_file(stem, staging / "stems" / stem.name)
+
+
+@contextmanager
+def staged_project(destination: Path, operation: str):
+    staging = destination.with_name(f".{operation}-{destination.name}")
+    staging.mkdir()
+    try:
+        yield staging
+    finally:
+        # A published manifest marks a complete stage. Keep it if a rename
+        # fails so the next server start can retry rather than delete it.
+        if staging.is_dir() and not (staging / "project.json").exists():
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+def publish_project(staging: Path, destination: Path, metadata: dict) -> None:
+    validate_project_manifest(metadata, destination, destination.parent.parent.name)
+    write_json_atomic(staging / "project.json", metadata, keep_backup=False)
+    promote_staged_project(staging, destination)
+
+
+def promote_staged_project(staging: Path, destination: Path) -> None:
+    if os.path.lexists(destination):
+        raise FileExistsError(f"Project destination already exists: {destination}")
+    os.rename(staging, destination)
+
+
 def recover_interrupted_project_writes() -> tuple[int, int]:
-    """Promote complete staged saves and remove only incomplete staging folders."""
+    """Promote complete stages and discard only validated, unfinished stage names."""
     recovered = discarded = 0
-    stem_files = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
     for folder_dir in LIBRARY.iterdir():
-        if folder_dir.is_symlink() or not folder_dir.is_dir():
+        if not safe_id(folder_dir.name) or folder_dir.is_symlink() or not folder_dir.is_dir():
             continue
         try:
-            folder = read_json(folder_dir / "folder.json")
-            validate_folder_manifest(folder, folder_dir)
+            read_folder_manifest(folder_dir)
         except (OSError, HTTPException):
             continue
         projects_dir = folder_dir / "projects"
         if not projects_dir.is_dir() or projects_dir.is_symlink():
             continue
         for staging in projects_dir.iterdir():
-            if staging.is_symlink() or not staging.is_dir() or not staging.name.startswith((".save-", ".import-")):
+            match = re.fullmatch(r"\.(?:save|import)-([0-9a-f]{32})", staging.name)
+            if match is None or staging.is_symlink() or not staging.is_dir():
                 continue
             try:
-                metadata = read_json(staging / "project.json")
-                project_id = metadata.get("id", "")
-                validate_project_manifest(metadata, Path(project_id), folder["id"])
-                source_files = [path for path in staging.glob("source.*") if path.suffix.lower() in ALLOWED and path.is_file()]
-                if len(source_files) != 1 or source_files[0].stat().st_size == 0:
-                    raise ValueError("staged source file is missing")
-                if any(not (staging / "stems" / stem_files[name]).is_file() or (staging / "stems" / stem_files[name]).stat().st_size == 0 for name in metadata["stems"]):
-                    raise ValueError("staged audio track is missing")
-                destination = projects_dir / project_id
-                if destination.exists():
+                manifest = staging / "project.json"
+                try:
+                    manifest.lstat()
+                except FileNotFoundError:
+                    if os.path.lexists(manifest.with_suffix(".json.bak")):
+                        continue
                     shutil.rmtree(staging)
                     discarded += 1
-                else:
-                    os.replace(staging, destination)
-                    recovered += 1
-            except (OSError, ValueError, HTTPException, KeyError, TypeError):
-                shutil.rmtree(staging, ignore_errors=True)
-                discarded += 1
+                    continue
+                project_id = match[1]
+                metadata = read_project_manifest(staging, expected_id=project_id, recover=False)
+                project_audio(staging, metadata["stems"])
+                promote_staged_project(staging, projects_dir / project_id)
+                recovered += 1
+            except (OSError, HTTPException):
+                # On validation, collision or permission failure leave the
+                # stage on disk for another recovery attempt.
+                continue
     return recovered, discarded
 
 
@@ -93,10 +141,10 @@ def unique_project_name(name: str, projects_dir: Path) -> tuple[str, bool]:
     """Keep imported project names unique within their destination folder."""
     existing_names = set()
     for project_dir in projects_dir.iterdir():
-        if project_dir.is_symlink() or not project_dir.is_dir():
+        if not safe_id(project_dir.name) or project_dir.is_symlink() or not project_dir.is_dir():
             continue
         try:
-            project = read_json(project_dir / "project.json")
+            project = read_project_manifest(project_dir)
             existing = project.get("name")
             if isinstance(existing, str):
                 existing_names.add(existing.casefold())
@@ -119,29 +167,26 @@ def list_library():
     warnings = []
     for path in LIBRARY.iterdir():
         manifest = path / "folder.json"
-        if not path.is_dir() or not manifest.is_file():
+        if not safe_id(path.name) or not path.is_dir() or not has_manifest(manifest):
             continue
         try:
-            folder = read_json(manifest)
-            validate_folder_manifest(folder, path)
-        except HTTPException:
+            folder = read_folder_manifest(path)
+        except (OSError, HTTPException):
             warnings.append({"kind": "folder", "id": path.name})
             continue
         projects = []
         folder_bytes = 0
         for project_dir in (path / "projects").glob("*/"):
             metadata = project_dir / "project.json"
-            if metadata.is_file():
+            if safe_id(project_dir.name) and has_manifest(metadata):
                 try:
                     project = read_project_metadata(metadata)
-                    validate_project_manifest(project, project_dir, folder["id"])
-                    files = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
-                    if any(not (project_dir / "stems" / files[name]).is_file() for name in project["stems"]):
-                        raise HTTPException(500, "Project audio files are missing.")
+                    if any(not (project_dir / "stems" / STEM_FILES[name]).is_file() for name in project["stems"]):
+                        raise StudioError(ErrorCode.FILE, status=500, messages=MISSING_AUDIO_MESSAGE)
                     project["sizeBytes"] = measure_tree_bytes(project_dir)
                     folder_bytes += project["sizeBytes"]
                     projects.append(project)
-                except HTTPException:
+                except (OSError, HTTPException):
                     warnings.append({"kind": "project", "id": project_dir.name, "folderId": folder["id"]})
         folder["projects"] = sorted(projects, key=lambda project: project.get("updatedAt", ""), reverse=True)
         folder_bytes = measure_tree_bytes(path)
@@ -171,7 +216,7 @@ def rename_folder(folder_id: str, payload: dict):
     name = str(payload.get("name", "")).strip()
     if not name or len(name) > 80:
         raise StudioError(ErrorCode.INVALID_REQUEST, messages=FOLDER_NAME_MESSAGE)
-    folder = read_json(path / "folder.json")
+    folder = read_folder_manifest(path)
     folder["name"] = name
     write_json_atomic(path / "folder.json", folder)
     return folder
@@ -181,7 +226,7 @@ def rename_folder(folder_id: str, payload: dict):
 @serialized_cache_operation
 async def delete_folder(folder_id: str, payload: dict):
     path = folder_path(folder_id)
-    folder = read_json(path / "folder.json")
+    folder = read_folder_manifest(path)
     if payload.get("confirmation") != folder["name"]:
         raise StudioError(ErrorCode.CONFLICT, messages=("Saisissez le nom exact du dossier pour confirmer sa suppression.", "Type the exact folder name to confirm deletion."))
     await run_in_threadpool(shutil.rmtree, path)
@@ -212,37 +257,25 @@ async def save_project(folder_id: str, payload: dict):
     validate_project_state(payload)
     transform = validate_mix_transform(payload.get("transform", {}))
     available = ["vocals", "accompaniment"] if mode == "simple" else ["vocals", "drums", "bass", "other"]
-    files = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
-    if any(not (stems / files[name]).is_file() for name in available):
+    stem_paths = [stems / STEM_FILES[name] for name in available]
+    if any(not path.is_file() or path.stat().st_size == 0 for path in stem_paths):
         raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
-    project_bytes = source.stat().st_size + sum((stems / files[name]).stat().st_size for name in available)
+    project_bytes = source.stat().st_size + sum(path.stat().st_size for path in stem_paths)
     library_bytes = measure_tree_bytes(LIBRARY)
     if library_bytes + project_bytes > MAX_LIBRARY_BYTES:
         raise StudioError(ErrorCode.DISK, messages=LIBRARY_LIMIT_MESSAGE)
     if shutil.disk_usage(parent).free < project_bytes + MIN_FREE_DISK_BYTES:
         raise HTTPException(507, "There is not enough free disk space to save this project.")
     project_id = uuid.uuid4().hex
-    projects_dir = parent / "projects"
-    destination = projects_dir / project_id
-    staging = projects_dir / f".save-{project_id}"
+    destination = parent / "projects" / project_id
     try:
-        def copy_project_audio():
-            (staging / "stems").mkdir(parents=True)
-            shutil.copy2(source, staging / f"source{source.suffix.lower()}")
-            for name in available:
-                shutil.copy2(stems / files[name], staging / "stems" / files[name])
-        await run_in_threadpool(copy_project_audio)
-        now = datetime.now(timezone.utc).isoformat()
-        metadata = {"schemaVersion": 1, "id": project_id, "folderId": folder_id, "name": title, "sourceName": source_name, "mode": mode, "engine": engine, "stems": available, "settings": payload.get("settings", {}), "automation": payload.get("automation", {}), "effects": payload.get("effects", {}), "transform": transform, "createdAt": now, "updatedAt": now}
-        validate_project_manifest(metadata, Path(project_id), folder_id)
-        write_json_atomic(staging / "project.json", metadata)
-        os.replace(staging, destination)
+        with staged_project(destination, "save") as staging:
+            await run_in_threadpool(copy_project_audio, source, stem_paths, staging)
+            now = datetime.now(timezone.utc).isoformat()
+            metadata = {"schemaVersion": 1, "id": project_id, "folderId": folder_id, "name": title, "sourceName": source_name, "mode": mode, "engine": engine, "stems": available, "settings": payload.get("settings", {}), "automation": payload.get("automation", {}), "effects": payload.get("effects", {}), "transform": transform, "createdAt": now, "updatedAt": now}
+            await run_in_threadpool(publish_project, staging, destination, metadata)
     except OSError as exc:
-        await run_in_threadpool(shutil.rmtree, staging, ignore_errors=True)
         raise StudioError(classify_exception(exc), technical="Could not save the local project.") from exc
-    except BaseException:
-        await run_in_threadpool(shutil.rmtree, staging, ignore_errors=True)
-        raise
     return metadata
 
 
@@ -294,8 +327,6 @@ async def import_project_archive(folder_id: str, file: UploadFile = File(...)):
     projects_dir = parent / "projects"
     project_id = uuid.uuid4().hex
     destination = projects_dir / project_id
-    staging = projects_dir / f".import-{project_id}"
-    stem_names = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
 
     def restore_archive():
         try:
@@ -335,7 +366,7 @@ async def import_project_archive(folder_id: str, file: UploadFile = File(...)):
                 if source_entries[0].file_size == 0:
                     raise HTTPException(400, "Project archive source audio file is empty.")
                 expected = {"project.json", source_entries[0].filename}
-                expected.update(f"stems/{stem_names[name]}" for name in metadata["stems"])
+                expected.update(f"stems/{STEM_FILES[name]}" for name in metadata["stems"])
                 if set(names) != expected:
                     raise HTTPException(400, "Project archive files do not match the project stem list.")
                 if any(archive.getinfo(name).file_size == 0 for name in expected - {"project.json"}):
@@ -357,29 +388,26 @@ async def import_project_archive(folder_id: str, file: UploadFile = File(...)):
                 if free_bytes < unpacked_bytes + MIN_FREE_DISK_BYTES:
                     raise HTTPException(507, "There is not enough free disk space to restore this project.")
 
-                staging.mkdir()
-                copied_bytes = 0
-                for member in expected - {"project.json"}:
-                    entry = archive.getinfo(member)
-                    relative = Path(member)
-                    target = staging / relative
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    with archive.open(entry, "r") as source_stream, target.open("wb") as target_stream:
-                        while chunk := source_stream.read(1024 * 1024):
-                            copied_bytes += len(chunk)
-                            if copied_bytes > MAX_PROJECT_ARCHIVE_BYTES:
-                                raise HTTPException(413, "Unpacked project archive exceeds the 2 GiB limit.")
-                            target_stream.write(chunk)
-                write_json_atomic(staging / "project.json", metadata)
-                validate_project_manifest(metadata, Path(project_id), folder_id)
-                os.replace(staging, destination)
+                with staged_project(destination, "import") as staging:
+                    copied_bytes = 0
+                    for member in expected - {"project.json"}:
+                        entry = archive.getinfo(member)
+                        target = staging / Path(member)
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        with archive.open(entry, "r") as source_stream, target.open("xb") as target_stream:
+                            while chunk := source_stream.read(1024 * 1024):
+                                copied_bytes += len(chunk)
+                                if copied_bytes > MAX_PROJECT_ARCHIVE_BYTES:
+                                    raise HTTPException(413, "Unpacked project archive exceeds the 2 GiB limit.")
+                                target_stream.write(chunk)
+                            target_stream.flush()
+                            os.fsync(target_stream.fileno())
+                    publish_project(staging, destination, metadata)
                 return {**metadata, "renamed": renamed}
         except (zipfile.BadZipFile, EOFError, zlib.error, NotImplementedError, RuntimeError) as exc:
             raise StudioError(ErrorCode.FILE, status=400, messages=("L’archive est endommagée ou n’est pas un fichier ZIP.", "The archive is damaged or is not a ZIP file.")) from exc
         except OSError as exc:
             raise StudioError(classify_exception(exc), technical="Could not restore the project archive.") from exc
-        finally:
-            shutil.rmtree(staging, ignore_errors=True)
 
     return await run_in_threadpool(restore_archive)
 
@@ -428,25 +456,20 @@ async def duplicate_project(project_id: str, payload: dict | None = None):
     folder_id = metadata["folderId"]
     projects_dir = source_dir.parent
     duplicate_id = uuid.uuid4().hex
-    staging = projects_dir / f".save-{duplicate_id}"
     destination = projects_dir / duplicate_id
     title = str((payload or {}).get("name") or f"{metadata['name']} (copie)").strip()
     if not title or len(title) > 120:
         raise StudioError(ErrorCode.INVALID_REQUEST, messages=PROJECT_NAME_MESSAGE)
     title, _ = unique_project_name(title, projects_dir)
-    try:
-        if any(path.is_symlink() for path in source_dir.rglob("*")):
-            raise HTTPException(400, "Projects containing symbolic links cannot be duplicated.")
-        await run_in_threadpool(shutil.copytree, source_dir, staging)
+    if any(path.is_symlink() for path in source_dir.rglob("*")):
+        raise HTTPException(400, "Projects containing symbolic links cannot be duplicated.")
+    source, stems = project_audio(source_dir, metadata["stems"])
+    with staged_project(destination, "save") as staging:
+        await run_in_threadpool(copy_project_audio, source, stems, staging)
         now = datetime.now(timezone.utc).isoformat()
         duplicate = {**metadata, "id": duplicate_id, "folderId": folder_id, "name": title, "createdAt": now, "updatedAt": now}
-        validate_project_manifest(duplicate, Path(duplicate_id), folder_id)
-        write_json_atomic(staging / "project.json", duplicate, keep_backup=False)
-        os.replace(staging, destination)
+        await run_in_threadpool(publish_project, staging, destination, duplicate)
         return {**duplicate, "sizeBytes": size}
-    except BaseException:
-        await run_in_threadpool(shutil.rmtree, staging, ignore_errors=True)
-        raise
 
 
 @router.put("/api/library/projects/{project_id}")
@@ -476,7 +499,7 @@ def update_project(project_id: str, payload: dict):
 @serialized_cache_operation
 async def delete_project(project_id: str, payload: dict):
     path = project_path(project_id)
-    metadata = read_json(path / "project.json")
+    metadata = read_project_manifest(path)
     if payload.get("confirmation") != metadata["name"]:
         raise StudioError(ErrorCode.CONFLICT, messages=("Saisissez le nom exact du projet pour confirmer sa suppression.", "Type the exact project name to confirm deletion."))
     await run_in_threadpool(shutil.rmtree, path)

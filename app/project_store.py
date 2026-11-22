@@ -7,6 +7,7 @@ import re
 import shutil
 import tempfile
 import threading
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 
@@ -49,18 +50,26 @@ def _read_json_file(path: Path) -> tuple[dict, bytes]:
     return payload, encoded
 
 
-def read_json(path: Path) -> dict:
+def read_json(path: Path, *, validate: Callable[[dict], None] | None = None, recover: bool = True) -> dict:
     failure = None
     with _MANIFEST_LOCK:
-        for candidate in (path, path.with_suffix(path.suffix + ".bak")):
+        candidates = (path, path.with_suffix(path.suffix + ".bak")) if recover else (path,)
+        for candidate in candidates:
             try:
-                payload, _ = _read_json_file(candidate)
-            except (FileNotFoundError, ValueError) as exc:
+                payload, encoded = _read_json_file(candidate)
+                if validate is not None:
+                    validate(payload)
+            except (FileNotFoundError, ValueError, HTTPException) as exc:
                 failure = exc
                 continue
             if candidate != path:
-                # Preserve the previous good backup while repairing the primary.
-                write_json_atomic(path, payload, keep_backup=False)
+                # Restore only a validated backup and preserve its exact bytes.
+                temporary = _write_manifest_temp(path, encoded, ".tmp")
+                try:
+                    os.replace(temporary, path)
+                finally:
+                    with suppress(OSError):
+                        temporary.unlink(missing_ok=True)
             return payload
     raise StudioError(ErrorCode.FILE, status=500, messages=(
         "Les données du projet et leur copie de secours sont illisibles.",
@@ -342,13 +351,27 @@ def validate_project_manifest(payload: dict, project_dir: Path, folder_id: str) 
         raise HTTPException(500, "Local project mixer settings are invalid.") from exc
 
 
+def read_folder_manifest(folder: Path) -> dict:
+    return read_json(folder / "folder.json", validate=lambda payload: validate_folder_manifest(payload, folder))
+
+
+def read_project_manifest(directory: Path, *, expected_id: str | None = None, recover: bool = True) -> dict:
+    project_id = Path(expected_id) if expected_id is not None else directory
+    return read_json(directory / "project.json", recover=recover,
+                     validate=lambda payload: validate_project_manifest(payload, project_id, directory.parent.parent.name))
+
+
+def has_manifest(path: Path) -> bool:
+    return path.is_file() or path.with_suffix(path.suffix + ".bak").is_file()
+
+
 def folder_path(folder_id: str) -> Path:
     if not safe_id(folder_id):
         raise HTTPException(404, "Folder not found.")
     path = LIBRARY / folder_id
-    if not (path / "folder.json").is_file():
+    if not has_manifest(path / "folder.json"):
         raise HTTPException(404, "Folder not found.")
-    validate_folder_manifest(read_json(path / "folder.json"), path)
+    read_folder_manifest(path)
     return path
 
 
@@ -357,8 +380,8 @@ def project_path(project_id: str) -> Path:
         raise HTTPException(404, "Project not found.")
     for folder in LIBRARY.iterdir():
         candidate = folder / "projects" / project_id
-        if candidate.is_dir() and (candidate / "project.json").is_file():
-            validate_project_manifest(read_json(candidate / "project.json"), candidate, folder.name)
+        if candidate.is_dir() and has_manifest(candidate / "project.json"):
+            read_project_manifest(candidate)
             return candidate
     raise HTTPException(404, "Project not found.")
 

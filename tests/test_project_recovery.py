@@ -2,10 +2,11 @@ import json
 import subprocess
 import sys
 import textwrap
+from uuid import uuid4
 
 import pytest
 
-from app import project_store
+from app import project_routes, project_store
 
 
 def interrupt_python(script, *arguments):
@@ -67,3 +68,114 @@ def test_failed_backup_replacement_keeps_current_and_previous_manifest(tmp_path,
         project_store.write_json_atomic(manifest, {"name": "Rejected"})
     assert manifest.read_bytes() == old_primary and backup.read_bytes() == old_backup
     assert {file.name for file in tmp_path.iterdir()} == {manifest.name, backup.name}
+
+
+@pytest.mark.parametrize("damage", ["bad_schema", "missing"])
+def test_recovery_checks_manifest_contents_and_can_restore_a_missing_primary(client, storage, saved_project, damage):
+    endpoint = f"/api/library/projects/{saved_project['id']}"
+    assert client.put(endpoint, json={"name": "New mix"}).is_success
+    manifest = storage.library / saved_project["folderId"] / "projects" / saved_project["id"] / "project.json"
+    if damage == "bad_schema":
+        manifest.write_text(json.dumps({**saved_project, "stems": ["unknown"]}), encoding="utf-8")
+    else:
+        manifest.unlink()
+    backup = manifest.with_suffix(".json.bak").read_bytes()
+    assert client.get(endpoint).json()["name"] == saved_project["name"]
+    assert manifest.read_bytes() == backup
+
+
+@pytest.mark.parametrize("phase", ["before_manifest", "before_publish", "after_publish"])
+def test_restart_after_a_real_process_exit_during_project_save(client, open_client, storage, saved_project, wav_bytes, phase):
+    previous_id = saved_project["id"]
+    folder_id = saved_project["folderId"]
+    job_id, new_id = uuid4().hex, uuid4().hex
+    source_dir = storage.uploads / job_id
+    source_dir.mkdir()
+    source = source_dir / "audio.wav"
+    source.write_bytes(wav_bytes)
+    stems = storage.jobs / "mdx" / "test-separation"
+    stems.mkdir(parents=True)
+    for name in ("vocals.wav", "no_vocals.wav"):
+        (stems / name).write_bytes(wav_bytes)
+
+    interrupt_python("""
+        import os
+        import sys
+        from pathlib import Path
+        from uuid import UUID
+
+        from fastapi.testclient import TestClient
+        from app import diagnostics, main, project_routes, project_store, state
+
+        library, source, stems, logs = map(Path, sys.argv[1:5])
+        job_id, folder_id, new_id, phase = sys.argv[5:]
+        project_routes.LIBRARY = project_store.LIBRARY = library
+        project_routes.UPLOADS = source.parent.parent
+        project_routes.JOBS = stems.parent.parent
+        diagnostics.journal = diagnostics.TechnicalJournal(logs)
+        state.job_sources[job_id] = source
+        state.job_stems[job_id] = stems
+        project_routes.uuid.uuid4 = lambda: UUID(new_id)
+
+        destination = library / folder_id / 'projects' / new_id
+        staging = destination.with_name('.save-' + new_id)
+        replace, rename = os.replace, os.rename
+        def replace_or_exit(source, target):
+            if phase == 'before_manifest' and target == staging / 'project.json':
+                os._exit(83)
+            return replace(source, target)
+
+        def rename_or_exit(source, target):
+            if target != destination:
+                return rename(source, target)
+            if phase == 'after_publish':
+                rename(source, target)
+            os._exit(83)
+
+        os.replace, os.rename = replace_or_exit, rename_or_exit
+        origin = 'http://127.0.0.1:8000'
+        with TestClient(main.app, base_url=origin, headers={'Origin': origin}) as client:
+            response = client.post(f'/api/library/folders/{folder_id}/projects', json={
+                'jobId': job_id, 'name': 'Interrupted mix', 'mode': 'simple', 'engine': 'mdx',
+            })
+            raise AssertionError((response.status_code, response.text))
+    """, storage.library, source, stems, storage.logs, job_id, folder_id, new_id, phase)
+
+    projects = storage.library / folder_id / "projects"
+    with open_client() as restarted:
+        recovery = restarted.get("/api/library").json()["recovery"]
+        assert recovery == {"restored": int(phase == "before_publish"), "discarded": int(phase == "before_manifest")}
+        current = restarted.get(f"/api/library/projects/{new_id}/vocals")
+        if phase == "before_manifest":
+            assert current.status_code == 404
+        else:
+            assert current.content == wav_bytes
+            assert (projects / new_id / "source.wav").read_bytes() == wav_bytes
+        assert restarted.get(f"/api/library/projects/{previous_id}/vocals").content == wav_bytes
+    assert not (projects / f".save-{new_id}").exists()
+    assert source.read_bytes() == wav_bytes
+
+
+def test_recovery_retries_complete_stages_and_ignores_unrecognized_folders(client, storage, saved_project, wav_bytes, monkeypatch):
+    projects = storage.library / saved_project["folderId"] / "projects"
+    project_id = uuid4().hex
+    staging = projects / f".save-{project_id}"
+    staging.mkdir()
+    (staging / "stems").mkdir()
+    for relative in ("source.wav", "stems/vocals.wav", "stems/no_vocals.wav"):
+        (staging / relative).write_bytes(wav_bytes)
+    project_store.write_json_atomic(staging / "project.json", {**saved_project, "id": project_id})
+    unrelated = projects / ".save-personal"
+    unrelated.mkdir()
+    (unrelated / "original.wav").write_bytes(wav_bytes)
+
+    with monkeypatch.context() as locked:
+        def fail_rename(*args):
+            raise PermissionError("locked while recovery runs")
+
+        locked.setattr(project_routes.os, "rename", fail_rename)
+        assert project_routes.recover_interrupted_project_writes() == (0, 0)
+    assert (staging / "source.wav").read_bytes() == wav_bytes
+    assert project_routes.recover_interrupted_project_writes() == (1, 0)
+    assert (unrelated / "original.wav").read_bytes() == wav_bytes
+    assert client.get(f"/api/library/projects/{project_id}/vocals").content == wav_bytes

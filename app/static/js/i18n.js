@@ -19,6 +19,7 @@ const messages = {
     'spatial.viewControls': 'Orientation du schéma', 'spatial.perspective': 'Perspective', 'spatial.topView': 'Vue du dessus', 'spatial.cameraHint': 'Glissez le fond pour tourner la vue.', 'spatial.pointHint': 'Glissez un point pour le déplacer.',
     'spatial.frontLeft': 'Avant gauche', 'spatial.frontRight': 'Avant droite', 'spatial.backLeft': 'Arrière gauche', 'spatial.backRight': 'Arrière droite',
     'spatial.motion': 'Mouvement et relief', 'spatial.stereoFocus': 'Contraste gauche/droite', 'spatial.transition': 'Passage entre les points', 'spatial.gain': 'Gain 8D',
+    'spatial.reset': 'Réinitialiser le 8D', 'spatial.resetDone': 'Effet 8D désactivé sur toutes les pistes.',
     'spatial.punchy': 'Très marqué', 'spatial.smooth': 'Progressif', 'spatial.sharp': 'Rapide au passage',
     'spatial.distance': 'Distance', 'spatial.near': 'Proche', 'spatial.far': 'Loin', 'spatial.preview': 'Préécouter', 'spatial.compare': 'Sans 8D', 'spatial.speed': 'Vitesse du trajet', 'spatial.slow': 'Lent', 'spatial.fast': 'Rapide', 'spatial.intensity': 'Intensité 8D', 'spatial.soft': 'Doux', 'spatial.strong': 'Prononcé', 'spatial.stopPreview': 'Arrêter la préécoute', 'spatial.previewFailed': 'La préécoute n’a pas pu démarrer.',
 
@@ -102,6 +103,7 @@ const messages = {
     'spatial.viewControls': 'Scene orientation', 'spatial.perspective': 'Perspective', 'spatial.topView': 'Top view', 'spatial.cameraHint': 'Drag the background to rotate the view.', 'spatial.pointHint': 'Drag a point to move it.',
     'spatial.frontLeft': 'Front left', 'spatial.frontRight': 'Front right', 'spatial.backLeft': 'Back left', 'spatial.backRight': 'Back right',
     'spatial.motion': 'Motion and depth', 'spatial.stereoFocus': 'Left/right contrast', 'spatial.transition': 'Movement between points', 'spatial.gain': '8D gain',
+    'spatial.reset': 'Reset 8D', 'spatial.resetDone': '8D disabled on all tracks.',
     'spatial.punchy': 'Very strong', 'spatial.smooth': 'Gradual', 'spatial.sharp': 'Fast crossing',
     'spatial.distance': 'Distance', 'spatial.near': 'Near', 'spatial.far': 'Far', 'spatial.preview': 'Preview', 'spatial.compare': 'Without 8D', 'spatial.speed': 'Path speed', 'spatial.slow': 'Slow', 'spatial.fast': 'Fast', 'spatial.intensity': '8D intensity', 'spatial.soft': 'Soft', 'spatial.strong': 'Strong', 'spatial.stopPreview': 'Stop preview', 'spatial.previewFailed': 'Could not start preview.',
 

@@ -1,7 +1,7 @@
-import { createSpatialAudition, DEFAULT_SPATIAL_STYLE, DEFAULT_SPATIAL_WAYPOINTS, hasSpatialStyle, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.14.1';
-import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.14.1';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.14.1';
-import { bindModalAccessibility } from './modal-manager.js?v=1.7.14.1';
+import { createSpatialAudition, DEFAULT_SPATIAL_STYLE, DEFAULT_SPATIAL_WAYPOINTS, hasSpatialStyle, limitSpatialPoint, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.14.2';
+import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.14.2';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.14.2';
+import { bindModalAccessibility } from './modal-manager.js?v=1.7.14.2';
 
 const AXES = {
   front: { x: 0, y: 0, z: -1.20 }, back: { x: 0, y: 0, z: 1.20 },
@@ -23,7 +23,7 @@ function describeDirection(point) {
   return DIRECTIONS[(sector + DIRECTIONS.length) % DIRECTIONS.length];
 }
 
-export function createSpatialSceneModal(trigger, { getInitialScene, onApply, getAuditionTracks, onPreviewStart, onPreviewEnd }) {
+export function createSpatialSceneModal(trigger, { getInitialScene, onApply, onReset, getAuditionTracks, onPreviewStart, onPreviewEnd }) {
   const modal = document.querySelector('#spatialModal');
   const find = selector => modal.querySelector(selector);
   const scene = find('#spatialScene'), grid = find('#spatialGrid'), listener = find('#spatialListener');
@@ -39,6 +39,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
   const perspectiveButton = find('#spatialPerspective'), topButton = find('#spatialTopView'), sceneHint = find('#spatialSceneHint');
   const preview = find('#spatialPreviewButton'), previewError = find('#spatialPreviewError');
   const compare = find('#spatialCompareButton');
+  const reset = find('#spatialResetButton');
   let view = { ...DEFAULT_SPATIAL_VIEW }, topView = false;
   let points = DEFAULT_SPATIAL_WAYPOINTS.slice(0, 2), selected = 0, drag;
   let speed = spatialSpeed(), intensity = spatialIntensity(), style = DEFAULT_SPATIAL_STYLE;
@@ -165,7 +166,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     playDot.classList.remove('is-playing');
     compare.classList.add('hidden');
     compare.setAttribute('aria-pressed', 'false');
-    preview.disabled = false;
+    preview.disabled = reset.disabled = applying;
     setPreviewLabel(false);
     if (resumeMix && restoreTransport) void onPreviewEnd();
     resumeMix = false;
@@ -191,7 +192,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     previewError.hidden = true;
     const { entries, offset } = getAuditionTracks();
     if (!entries.some(track => track.volume > 0)) return;
-    preview.disabled = true;
+    preview.disabled = reset.disabled = true;
     let context;
     try {
       context = previewContext = new AudioContext();
@@ -214,7 +215,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
         previewError.hidden = false;
       }
     } finally {
-      if (context === previewContext) preview.disabled = false;
+      if (context === previewContext) preview.disabled = reset.disabled = applying;
     }
   });
   compare.addEventListener('click', () => {
@@ -233,20 +234,23 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     closeTimer = setTimeout(() => modal.setAttribute('aria-hidden', 'true'), 240);
   };
 
-  trigger.addEventListener('click', () => {
-    clearTimeout(closeTimer);
-    opened = true;
+  function loadScene(saved) {
     selected = 0;
     drag = undefined;
     previewError.hidden = true;
     listenToSelectedUntil = 0;
-    const saved = getInitialScene();
     points = (saved?.waypoints || DEFAULT_SPATIAL_WAYPOINTS.slice(0, 2)).slice(0, 3).map(limitSpatialPoint);
     speed = saved ? spatialSpeed(saved.speed) : 1.5;
     intensity = spatialIntensity(saved?.intensity);
     style = hasSpatialStyle(saved) ? spatialStyle(saved) : DEFAULT_SPATIAL_STYLE;
     refreshSettings();
     rebuildPoints();
+  }
+
+  trigger.addEventListener('click', () => {
+    clearTimeout(closeTimer);
+    opened = true;
+    loadScene(getInitialScene());
     repaintView();
     modal.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => { if (opened) modal.classList.add('is-open'); });
@@ -362,17 +366,37 @@ export function createSpatialSceneModal(trigger, { getInitialScene, onApply, get
     });
   }
 
+  function setBusy(busy) {
+    applying = apply.disabled = reset.disabled = preview.disabled = busy;
+  }
+
+  reset.addEventListener('click', async () => {
+    const resumePlayback = resumeMix;
+    setBusy(true);
+    stopPreview(false);
+    try {
+      if (await onReset() !== false) {
+        loadScene();
+        changeView(false);
+      }
+      if (resumePlayback) await onPreviewEnd();
+    } finally {
+      setBusy(false);
+      reset.focus();
+    }
+  });
+
   apply.addEventListener('click', async () => {
     stopPreview(false);
-    applying = apply.disabled = true;
+    setBusy(true);
     try {
       const settings = { waypoints: points.map(point => ({ ...point })), speed, ...auditionSettings() };
       if (await onApply(settings) !== false) {
-        applying = false;
+        setBusy(false);
         close();
       }
     } finally {
-      applying = apply.disabled = false;
+      setBusy(false);
     }
   });
 }

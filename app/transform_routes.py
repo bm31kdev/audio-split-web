@@ -125,10 +125,13 @@ async def create_transform(payload: dict):
     if not isinstance(payload, dict):
         raise HTTPException(400, "Transform request must be a JSON object.")
     language = "en" if isinstance(payload, dict) and payload.get("language") == "en" else "fr"
+    tempo = payload.get("tempoRatio", 1)
+    semitones = payload.get("pitchSemitones", 0)
     try:
-        tempo = float(payload.get("tempoRatio", 1))
-        semitones = float(payload.get("pitchSemitones", 0))
-    except (TypeError, ValueError):
+        if isinstance(tempo, bool) or isinstance(semitones, bool):
+            raise ValueError
+        tempo, semitones = float(tempo), float(semitones)
+    except (TypeError, ValueError, OverflowError):
         raise HTTPException(400, localized(language, "Le tempo et la transposition doivent être numériques.", "Tempo and pitch settings must be numbers.")) from None
     if not math.isfinite(tempo) or not 0.5 <= tempo <= 2:
         raise HTTPException(400, localized(language, "Le tempo cible doit rester entre 50 % et 200 % du tempo d’origine.", "Target tempo must stay between 50% and 200% of the original tempo."))

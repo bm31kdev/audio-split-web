@@ -52,6 +52,17 @@ Everything stays on this computer, with no database and no upload of your music 
 
 Run the setup command above again: it checks the environment and can repair dependencies. If PowerShell cannot find `winget`, install **App Installer**. If every port from 8000 to 8010 is occupied, close the other AudioSplit instance or the application using those ports, then try again.
 
+## Automated tests
+
+After setting up AudioSplit, use its virtual environment from PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest
+```
+
+The suite covers FastAPI routes, rejected files, saves, archives, caching, cancellations, and mixer settings. It uses sample WAVs and temporary directories for project and cache data. Demucs and FFmpeg are simulated so the tests run without downloading models.
+
 ## Contributing
 
 The server uses Python and FastAPI; Demucs handles source separation. The interface and Web Audio mixer are in `app/static/`. API routes and the local project library are split into modules under `app/`. The app does not use a database.

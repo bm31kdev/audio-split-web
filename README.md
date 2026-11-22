@@ -52,6 +52,17 @@ Tout reste sur cet ordinateur, sans base de données ni envoi de vos musiques à
 
 Relancez la commande d’installation ci-dessus : elle vérifie l’environnement et peut réparer les dépendances. Si l’erreur indique que `winget` est introuvable, installez **App Installer**. Si tous les ports 8000 à 8010 sont occupés, fermez l’autre instance ou l’application qui les utilise, puis réessayez.
 
+## Tests automatiques
+
+Après l’installation d’AudioSplit, utilisez son environnement virtuel depuis PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest
+```
+
+La suite teste les routes FastAPI, les fichiers rejetés, les sauvegardes, les archives, le cache, les annulations et les réglages de mix. Elle utilise des WAV de test et des dossiers temporaires pour les projets et le cache. Demucs et FFmpeg sont simulés pour exécuter les tests sans téléchargement de modèle.
+
 ## Pour contribuer
 
 Le serveur est écrit en Python avec FastAPI ; Demucs réalise la séparation. L’interface et le mixeur Web Audio sont dans `app/static/`. Les routes et la bibliothèque locale sont organisées en modules sous `app/`. Il n’y a pas de base de données.

@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -31,6 +32,18 @@ from .separation_engines import ENGINE_CONFIGS, SUPPORTED_ENGINES, normalize_eng
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+def nonempty_stem(path: Path) -> bool:
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def complete_stems(directory: Path, filenames: Iterable[str]) -> bool:
+    return all(nonempty_stem(directory / filename) for filename in filenames)
+
 
 @router.delete("/api/cache")
 @serialized_cache_operation
@@ -199,12 +212,13 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     # of RAM in one Demucs pass. Disabling random shifts keeps Fast responsive.
     # The model name is part of the cache key because quality modes differ.
     stem_dir = JOBS / model_name / source.stem
+    cached = complete_stems(stem_dir, filenames.values())
     cache_bytes = measure_tree_bytes(JOBS) + measure_tree_bytes(UPLOADS)
     expected_output_bytes = int(duration * 44_100 * 2 * 4 * len(filenames))
     if expected_output_bytes > MAX_DECODED_STEM_BYTES:
         shutil.rmtree(source_dir, ignore_errors=True)
         raise HTTPException(413, localized(language, "Ce mode produirait trop de données audio pour le mixeur du navigateur. Choisissez une piste plus courte ou le mode simple.", "This mode would produce too much audio data for the browser mixer. Choose a shorter track or Simple mode."))
-    if not all((stem_dir / filename).is_file() for filename in filenames.values()):
+    if not cached:
         if cache_bytes > MAX_CACHE_BYTES:
             shutil.rmtree(source_dir, ignore_errors=True)
             raise HTTPException(507, localized(language, "Le cache AudioSplit dépasse déjà 10 Gio. Videz-le avant une nouvelle séparation.", "The AudioSplit cache already exceeds 10 GiB. Clear it before starting another separation."))
@@ -215,7 +229,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         if free_bytes < expected_output_bytes + MIN_FREE_DISK_BYTES:
             shutil.rmtree(source_dir, ignore_errors=True)
             raise HTTPException(507, localized(language, "L’espace disque libre est insuffisant pour cette séparation.", "There is not enough free disk space for this separation."))
-    if all((stem_dir / filename).is_file() for filename in filenames.values()):
+    if cached:
         job_stems[job_id] = stem_dir
         job_sources[job_id] = source
         pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
@@ -238,7 +252,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             update_separation_state(request_id, status="cancelled", progress=0)
             raise HTTPException(409, localized(language, "Séparation annulée.", "Separation cancelled."))
         # Another request may have finished this exact track while this one waited.
-        if all((stem_dir / filename).is_file() for filename in filenames.values()):
+        if complete_stems(stem_dir, filenames.values()):
             job_stems[job_id] = stem_dir
             job_sources[job_id] = source
             pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
@@ -286,7 +300,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             "Separation failed. Check the server log for technical details.",
         ))
 
-    if any(not (stem_dir / filename).exists() for filename in filenames.values()):
+    if not complete_stems(stem_dir, filenames.values()):
         update_separation_state(request_id, status="failed", progress=0, error="missing-stems")
         shutil.rmtree(stem_dir, ignore_errors=True)
         shutil.rmtree(source_dir, ignore_errors=True)
@@ -313,7 +327,7 @@ def stem(job_id: str, stem: str, lang: str = "fr"):
     if not stem_dir:
         raise HTTPException(404, localized(lang, "Stem introuvable.", "Stem not found."))
     path = stem_dir / filename
-    if not path.is_file():
+    if not nonempty_stem(path):
         raise HTTPException(404, localized(lang, "Stem introuvable.", "Stem not found."))
     return FileResponse(path, media_type="audio/wav", filename=f"{stem}.wav", background=BackgroundTask(acknowledge_stem_delivery, job_id, stem))
 

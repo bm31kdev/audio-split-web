@@ -22,7 +22,7 @@ async function loadComponent(name) {
 
 /** Mount every modal in one shared root to keep index.html intentionally small. */
 export async function mountModalComponents(root) {
-  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, curveResetModal] = await Promise.all([
+  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, curveResetModal, diagnosticsModal] = await Promise.all([
     loadComponent('fx-modal.html'),
     loadComponent('language-modal.html'),
     loadComponent('library-modal.html'),
@@ -37,8 +37,9 @@ export async function mountModalComponents(root) {
     loadComponent('spatial-modal.html'),
     loadComponent('refine-modal.html'),
     loadComponent('curve-reset-modal.html'),
+    loadComponent('diagnostics-modal.html'),
   ]);
-  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${curveResetModal}`;
+  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${curveResetModal}${diagnosticsModal}`;
 }
 
 /**

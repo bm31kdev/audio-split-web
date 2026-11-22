@@ -4,7 +4,8 @@ import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.j
 import { libraryLabels } from './js/library-text.js?v=1.7.15';
 import { mountButtonComponent } from './js/button-component.js?v=1.7.15';
 import { snapshotTrackControls, savePayload, renderTracks, resetTrackCurves } from './js/track-state.js?v=1.7.15';
-import { userFacingError } from './js/ui-errors.js?v=1.7.15';
+import { reportBrowserError, StudioUiError, userFacingError } from './js/ui-errors.js?v=1.7.15';
+import { createDiagnosticsModal } from './js/diagnostics-modal.js?v=1.7.15.2';
 import { lucideIcon } from './js/lucide.js?v=1.7.15';
 import { scheduleOfflineDeEsser } from './js/effects/de-esser.js?v=1.7.15';
 import { scheduleOfflineNoiseGate } from './js/effects/noise-gate.js?v=1.7.15';
@@ -17,9 +18,11 @@ import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.7.15.1';
 import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
 import { createRefineModal } from './js/stem-refinement.js?v=1.7.15';
+window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
+window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
 await mountButtonComponent($('#buttonComponentRoot'));
-let fxModal, languageModal, settingsModal, releaseDetailsModal, interactionModal, keyModal, transformModal, automationEffectModal, musicAnalysisModal, shortcutsModal;
+let fxModal, languageModal, settingsModal, releaseDetailsModal, diagnosticsModal, interactionModal, keyModal, transformModal, automationEffectModal, musicAnalysisModal, shortcutsModal;
 let panCurvesModal;
 let resolveInteractionModalReady;
 const interactionModalReady = new Promise(resolve => { resolveInteractionModalReady = resolve; });
@@ -293,14 +296,14 @@ async function openSavedProject(projectId) {
     const project = await apiJson(`/api/library/projects/${projectId}`);
     const decodedStemBytes = Object.values(project.stemDecodedBytes || {}).reduce((sum, value) => sum + Number(value || 0), 0);
     const largestDownloadBytes = Math.max(0, ...Object.values(project.stemFileBytes || {}).map(value => Number(value || 0)));
-    if (decodedStemBytes + largestDownloadBytes > MAX_DECODED_STEM_BYTES) throw new Error(t('status.decodeMemoryLimit'));
+    if (decodedStemBytes + largestDownloadBytes > MAX_DECODED_STEM_BYTES) throw new StudioUiError('memory', t('status.decodeMemoryLimit'));
     ensureAudioContext();
     clearMixerForReplacement();
     status(getLanguage() === 'en' ? 'Loading project audio…' : 'Chargement de l’audio du projet…');
     const decoded = [];
     for (const name of project.stems) {
       const response = await fetch(project.audio[name]);
-      if (!response.ok) throw new Error(`${name}: ${response.statusText}`);
+      if (!response.ok) throw new StudioUiError('file', t('status.trackMissing', { track: t(stemInfo[name].titleKey) }));
       const bytes = await response.arrayBuffer();
       decoded.push([name, await getAudioContext().decodeAudioData(bytes)]);
     }
@@ -332,7 +335,8 @@ async function openSavedProject(projectId) {
       status(getLanguage() === 'en' ? 'Restoring saved tempo and pitch settings…' : 'Restauration du tempo et de la tonalité du projet…');
       try { await renderTransform(currentMixTransform); }
       catch (error) {
-        const detail = error.message || t('transform.error');
+        reportBrowserError(error, 'transform');
+        const detail = userFacingError(error, 'transform.error');
         currentMixTransform = { tempoRatio: 1, pitchSemitones: 0, sourceBpm: currentMixTransform.sourceBpm, targetBpm: currentMixTransform.sourceBpm, pitchTrack: currentMixTransform.pitchTrack };
         renderedTransform = { ...currentMixTransform };
         setTransformInputs(currentMixTransform);
@@ -344,7 +348,11 @@ async function openSavedProject(projectId) {
     requestAnimationFrame(() => { project.stems.forEach(name => drawWaveform(name, tracks[name])); project.stems.forEach(refreshAutomation); });
     showAppPage('studio'); status(getLanguage() === 'en' ? 'Project loaded from local storage.' : 'Projet chargé depuis le stockage local.');
     undoHistory.reset();
-  } catch (error) { console.error('Could not load local project.', error); status(userFacingError(error, 'status.actionError'), true); }
+  } catch (error) {
+    console.error('Could not load local project.', error);
+    reportBrowserError(error, 'project');
+    status(userFacingError(error, 'status.actionError'), true);
+  }
 }
 async function saveCurrentProject({ automatic = false } = {}) {
   if (transformBusy) {
@@ -379,8 +387,8 @@ async function saveCurrentProject({ automatic = false } = {}) {
     if (activeProjectId) result = await apiJson(`/api/library/projects/${activeProjectId}`, { method: 'PUT', body: JSON.stringify({ name, ...payload }) });
     else {
       const folderId = $('#saveFolderSelect').value;
-      if (!folderId) throw new Error(labels.needFolder);
-      if (!currentJobId) throw new Error(labels.noAudio);
+      if (!folderId) throw new StudioUiError('invalid_request', labels.needFolder);
+      if (!currentJobId) throw new StudioUiError('file', labels.noAudio);
       result = await apiJson(`/api/library/folders/${folderId}/projects`, { method: 'POST', body: JSON.stringify({ jobId: currentJobId, name, sourceName: currentSourceName, mode: currentMode, engine: currentEngine, ...payload }) });
       activeProjectId = result.id;
     }
@@ -392,6 +400,7 @@ async function saveCurrentProject({ automatic = false } = {}) {
     return true;
   } catch (error) {
     console.error('Project save failed.', error);
+    reportBrowserError(error, 'project');
     const message = userFacingError(error, 'status.actionError');
     status(message, true);
     autosaveNotice(automatic ? 'error' : 'manualError', message);
@@ -467,8 +476,8 @@ async function exportMix() {
     const decodedBytes = Object.values(tracks).reduce((total, buffer) => total + buffer.length * buffer.numberOfChannels * 4, 0);
     const renderBytes = renderLength * 2 * 4, wavBytes = renderLength * 2 * 2 + 44;
     const workingBytes = decodedBytes + renderBytes * 2 + wavBytes * 2;
-    if (workingBytes > MAX_EXPORT_WORKING_BYTES) throw new Error(t('status.exportMemoryLimit'));
-    if (wavBytes - 44 + 36 > WAV_RIFF_MAX_BYTES) throw new Error(t('status.exportTooLarge'));
+    if (workingBytes > MAX_EXPORT_WORKING_BYTES) throw new StudioUiError('memory', t('status.exportMemoryLimit'));
+    if (wavBytes - 44 + 36 > WAV_RIFF_MAX_BYTES) throw new StudioUiError('file', t('status.exportTooLarge'));
     const offline = new OfflineAudioContext(2, renderLength, rate), master = createMasterLimiter(offline);
     const offlineNodes = new Map();
     for (const [name, buffer] of Object.entries(tracks)) {
@@ -522,7 +531,8 @@ async function exportMix() {
     status(result.normalized ? t('status.exportedNormalized') : t('status.exported'));
   } catch (error) {
     console.error('Audio export failed.', error);
-    status(error.message === t('status.exportMemoryLimit') || error.message === t('status.exportTooLarge') ? error.message : t('status.exportError'), true);
+    reportBrowserError(error, 'export');
+    status(userFacingError(error, 'status.exportError'), true);
   } finally {
     button.disabled = !Object.keys(tracks).length;
   }
@@ -599,12 +609,12 @@ function readTransformInputs() {
   const sourceBpm = sourceText ? Number(sourceText) : null;
   const targetBpm = targetText ? Number(targetText) : sourceBpm;
   const pitchSemitones = Number($('#transformSemitones').value);
-  if (sourceBpm !== null && (!Number.isFinite(sourceBpm) || sourceBpm < 40 || sourceBpm > 240)) throw new Error(t('transform.sourceBpmMissing'));
-  if (targetText && (!Number.isFinite(targetBpm) || targetBpm < 40 || targetBpm > 240)) throw new Error(t('transform.tempoRangeError'));
-  if (sourceBpm === null && targetBpm !== null) throw new Error(t('transform.sourceBpmMissing'));
+  if (sourceBpm !== null && (!Number.isFinite(sourceBpm) || sourceBpm < 40 || sourceBpm > 240)) throw new StudioUiError('invalid_request', t('transform.sourceBpmMissing'));
+  if (targetText && (!Number.isFinite(targetBpm) || targetBpm < 40 || targetBpm > 240)) throw new StudioUiError('invalid_request', t('transform.tempoRangeError'));
+  if (sourceBpm === null && targetBpm !== null) throw new StudioUiError('invalid_request', t('transform.sourceBpmMissing'));
   const tempoRatio = sourceBpm !== null && targetBpm !== null ? targetBpm / sourceBpm : 1;
-  if (tempoRatio < 0.5 || tempoRatio > 2) throw new Error(t('transform.tempoRangeError'));
-  if (!Number.isInteger(pitchSemitones) || pitchSemitones < -12 || pitchSemitones > 12) throw new Error(t('transform.pitchRangeError'));
+  if (tempoRatio < 0.5 || tempoRatio > 2) throw new StudioUiError('invalid_request', t('transform.tempoRangeError'));
+  if (!Number.isInteger(pitchSemitones) || pitchSemitones < -12 || pitchSemitones > 12) throw new StudioUiError('invalid_request', t('transform.pitchRangeError'));
   const sourceKey = currentMixTransform.sourceKey || (currentJobId ? $('#analysisKey').value || currentMusicAnalysis?.key : null) || null;
   const pitchTrack = syncPitchTrackOptions($('#transformPitchTrack').value || currentMixTransform.pitchTrack);
   return { tempoRatio, pitchSemitones, pitchTrack, sourceBpm, targetBpm, sourceKey, targetKey: currentMixTransform.targetKey || null };
@@ -660,7 +670,7 @@ function syncTransformUi() {
     else setTransformStatus('transform.pending');
   } catch (error) {
     updateTransformSummary(null);
-    if (!transformBusy) setTransformStatus(error.message, 'error');
+    if (!transformBusy) setTransformStatus(userFacingError(error, 'transform.error'), 'error');
   }
 }
 function decodedMemoryBytes(buffers) {
@@ -668,7 +678,7 @@ function decodedMemoryBytes(buffers) {
 }
 async function renderTransform(transform, { startPreview = false, sourceJobId } = {}) {
   if (transformBusy) return false;
-  if (!currentJobId && !activeProjectId) throw new Error(t('transform.noSource'));
+  if (!currentJobId && !activeProjectId) throw new StudioUiError('file', t('transform.noSource'));
   transformBusy = true;
   updateUndoButtons();
   setTransformStatus('transform.rendering');
@@ -706,9 +716,9 @@ async function renderTransform(transform, { startPreview = false, sourceJobId } 
     const rendered = {};
     for (const name of names) {
       const response = await fetch(result.stems[name]);
-      if (!response.ok) throw new Error(t('transform.noSource'));
+      if (!response.ok) throw new StudioUiError('file', t('transform.noSource'));
       const bytes = await response.arrayBuffer();
-      if (oldMemory + decodedMemoryBytes(rendered) + bytes.byteLength * 2 > MAX_DECODED_STEM_BYTES) throw new Error(t('transform.memoryLimit'));
+      if (oldMemory + decodedMemoryBytes(rendered) + bytes.byteLength * 2 > MAX_DECODED_STEM_BYTES) throw new StudioUiError('memory', t('transform.memoryLimit'));
       rendered[name] = await getAudioContext().decodeAudioData(bytes);
     }
     const controls = snapshotTrackControls(Object.keys(tracks));
@@ -750,7 +760,7 @@ async function renderTransform(transform, { startPreview = false, sourceJobId } 
 }
 async function previewTransform() {
   try { await renderTransform(readTransformInputs(), { startPreview: true }); }
-  catch (error) { console.error('Audio preview transform failed.', error); setTransformStatus(error.message || t('transform.error'), 'error'); status(error.message || t('transform.error'), true); }
+  catch (error) { showTransformError(error); }
 }
 async function applyTransform() {
   try {
@@ -760,7 +770,14 @@ async function applyTransform() {
     syncTransformUi();
     markProjectDirty();
     status(getLanguage() === 'en' ? 'Tempo applied to all tracks; pitch shift applied only to the selected track.' : 'Tempo appliqué à toutes les pistes ; tonalité modifiée uniquement sur la piste choisie.');
-  } catch (error) { console.error('Audio transform failed.', error); setTransformStatus(error.message || t('transform.error'), 'error'); status(error.message || t('transform.error'), true); }
+  } catch (error) { showTransformError(error); }
+}
+function showTransformError(error) {
+  console.error('Audio transform failed.', error);
+  reportBrowserError(error, 'transform');
+  const message = userFacingError(error, 'transform.error');
+  setTransformStatus(message, 'error');
+  status(message, true);
 }
 $('#transformSourceBpm').oninput = syncTransformUi;
 $('#transformTargetBpm').oninput = syncTransformUi;
@@ -846,6 +863,7 @@ $('#fileInput').onchange = async (event) => {
       } catch (error) {
         console.warn('Local music analysis could not complete.', error);
         if (requestId === analysisRequestId) {
+          reportBrowserError(error, 'analysis');
           $('#analysisBpm').disabled = false;
           setupAnalysisKeyOptions();
           $('#analysisKey').disabled = false;
@@ -905,7 +923,7 @@ async function separateAudio() {
     cancelButton.classList.add('hidden');
     const estimatedDecodedBytes = data.duration * 44_100 * 2 * 4 * Object.keys(data.stems).length;
     const estimatedPeakDecodeBytes = estimatedDecodedBytes * (1 + 0.5 / Object.keys(data.stems).length);
-    if (estimatedPeakDecodeBytes > MAX_DECODED_STEM_BYTES) throw new Error(t('status.decodeMemoryLimit'));
+    if (estimatedPeakDecodeBytes > MAX_DECODED_STEM_BYTES) throw new StudioUiError('memory', t('status.decodeMemoryLimit'));
 
     // Decoding completes before the mixer is rendered, preventing a half-ready UI.
     ensureAudioContext();
@@ -915,7 +933,7 @@ async function separateAudio() {
     const decoded = [];
     for (const name of names) {
       const stemResponse = await fetch(`${data.stems[name]}?lang=${getLanguage()}`);
-      if (!stemResponse.ok) throw Error(t('status.trackMissing', { track: t(stemInfo[name].titleKey) }));
+      if (!stemResponse.ok) throw new StudioUiError('file', t('status.trackMissing', { track: t(stemInfo[name].titleKey) }));
       const bytes = await stemResponse.arrayBuffer();
       decoded.push([name, await getAudioContext().decodeAudioData(bytes)]);
     }
@@ -960,8 +978,12 @@ async function separateAudio() {
     autosaveNotice('waiting');
     status(data.cacheHit ? t('status.cached') : t('status.finished'));
   } catch (error) {
-    console.error('Audio separation failed.', error);
-    status(separationCancelRequested ? t('status.cancelled') : userFacingError(error, 'status.separationError'), !separationCancelRequested);
+    const cancelled = error?.code === 'cancelled' || separationCancelRequested;
+    if (!cancelled) {
+      console.error('Audio separation failed.', error);
+      reportBrowserError(error, 'separation');
+    }
+    status(cancelled ? t('status.cancelled') : userFacingError(error, 'status.separationError'), !cancelled);
   } finally {
     stopSeparationProgressPolling();
     activeSeparationRequestId = null;
@@ -1033,9 +1055,9 @@ function getRefineSource() {
 async function applyRefinedStems(result, source) {
   const current = getRefineSource();
   if (!current || current.projectId !== source.projectId || current.jobId !== source.jobId
-      || !sameRenderParameters(renderedTransform, currentMixTransform)) throw new Error(t('refine.sourceChanged'));
+      || !sameRenderParameters(renderedTransform, currentMixTransform)) throw new StudioUiError('conflict', t('refine.sourceChanged'));
   if (projectSaving || (activeProjectId && projectDirty && !(await saveCurrentProject({ automatic: true })))) {
-    throw new Error(t('refine.savePending'));
+    throw new StudioUiError('conflict', t('refine.savePending'));
   }
   if (!(await renderTransform(currentMixTransform, { sourceJobId: result.jobId }))) throw new Error(t('refine.error'));
   currentJobId = result.jobId;
@@ -1083,8 +1105,9 @@ async function transformMixTo8D({ waypoints, ...settings }) {
     return true;
   } catch (error) {
     console.error('8D track transformation failed.', error);
+    reportBrowserError(error, 'spatial');
     status('', false, true);
-    status(t('spatial.failed'), true);
+    status(userFacingError(error, 'spatial.failed'), true);
     return false;
   } finally {
     undoHistory.endInteraction('spatialize-8d');
@@ -1319,6 +1342,8 @@ async function initializeModalComponents() {
     languageModal = createLanguageModal($('#languageButton'));
     shortcutsModal = createShortcutsModal($('#shortcutsButton'));
     settingsModal = createSettingsModal($('#settingsButton'));
+    diagnosticsModal = createDiagnosticsModal($('#diagnosticsButton'), $('#settingsButton'));
+    $('#diagnosticsButton').onclick = () => { settingsModal.close(); diagnosticsModal.open(); };
     releaseDetailsModal = createReleaseDetailsModal($('#releaseDetailsButton'));
     interactionModal = createInteractionModal();
     resolveInteractionModalReady(interactionModal);
@@ -1351,7 +1376,8 @@ async function initializeModalComponents() {
         status(imported.renamed ? libraryLabels().importedDuplicate(imported.name) : libraryLabels().imported);
       } catch (error) {
         console.error('Project archive import failed.', error);
-        status(libraryLabels().importError, true);
+        reportBrowserError(error, 'project');
+        status(error instanceof StudioUiError && error.message ? userFacingError(error, 'status.actionError') : libraryLabels().importError, true);
       } finally {
         $('#importProjectButton').disabled = false;
         event.target.value = '';
@@ -1371,6 +1397,7 @@ async function initializeModalComponents() {
   } catch (error) {
     // A missing component should not block audio separation or mixing.
     console.error('Modal components could not be loaded.', error);
+    reportBrowserError(error, 'startup');
     resolveAnalysisModalReady(null);
   }
 }
@@ -1409,5 +1436,5 @@ window.addEventListener('beforeunload', (event) => {
     event.returnValue = '';
   }
 });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') { fxModal?.close(); languageModal?.close(); settingsModal?.close(); releaseDetailsModal?.close(); shortcutsModal?.close(); keyModal?.close(); panCurvesModal?.close(); interactionModal?.close(); transformModal?.close(); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { fxModal?.close(); languageModal?.close(); settingsModal?.close(); releaseDetailsModal?.close(); diagnosticsModal?.close(); shortcutsModal?.close(); keyModal?.close(); panCurvesModal?.close(); interactionModal?.close(); transformModal?.close(); } });
 window.addEventListener('resize',()=>Object.entries(tracks).forEach(([name, buffer])=>buffer&&drawWaveform(name,buffer)));

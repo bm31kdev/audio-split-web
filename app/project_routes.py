@@ -21,6 +21,7 @@ from .config import (
     ALLOWED, LIBRARY, MAX_LIBRARY_BYTES, MAX_MANIFEST_BYTES, MAX_PROJECT_ARCHIVE_BYTES, MIN_FREE_DISK_BYTES,
     JOBS, UPLOADS,
 )
+from .errors import ErrorCode, StudioError, classify_exception
 from .state import job_sources, job_stems
 from .runtime import measure_tree_bytes, remove_temp_file, serialized_cache_operation
 
@@ -33,6 +34,13 @@ from .separation_engines import SUPPORTED_ENGINES, normalize_engine
 
 router = APIRouter()
 project_recovery_status = {"restored": 0, "discarded": 0}
+LIBRARY_LIMIT_MESSAGE = (
+    "Cette opération dépasserait la limite de 20 Gio de la bibliothèque. Exportez des projets pour libérer de la place avant de réessayer.",
+    "This operation would exceed the 20 GiB library limit. Archive projects and free up space before trying again.",
+)
+FOLDER_NAME_MESSAGE = ("Saisissez un nom de dossier de 1 à 80 caractères.", "Enter a folder name between 1 and 80 characters.")
+PROJECT_NAME_MESSAGE = ("Saisissez un nom de projet de 1 à 120 caractères.", "Enter a project name between 1 and 120 characters.")
+MISSING_AUDIO_MESSAGE = ("Des pistes de ce projet sont introuvables. Restaurez une archive ou relancez la séparation.", "Some of the project's tracks are missing. Restore an archive or separate the track again.")
 
 
 def read_project_metadata(path: Path) -> dict:
@@ -148,7 +156,7 @@ def list_library():
 def create_folder(payload: dict):
     name = str(payload.get("name", "")).strip()
     if not name or len(name) > 80:
-        raise HTTPException(400, "Folder name must contain 1 to 80 characters.")
+        raise StudioError(ErrorCode.INVALID_REQUEST, messages=FOLDER_NAME_MESSAGE)
     folder_id = uuid.uuid4().hex
     path = LIBRARY / folder_id
     (path / "projects").mkdir(parents=True)
@@ -162,7 +170,7 @@ def rename_folder(folder_id: str, payload: dict):
     path = folder_path(folder_id)
     name = str(payload.get("name", "")).strip()
     if not name or len(name) > 80:
-        raise HTTPException(400, "Folder name must contain 1 to 80 characters.")
+        raise StudioError(ErrorCode.INVALID_REQUEST, messages=FOLDER_NAME_MESSAGE)
     folder = read_json(path / "folder.json")
     folder["name"] = name
     write_json_atomic(path / "folder.json", folder)
@@ -175,7 +183,7 @@ async def delete_folder(folder_id: str, payload: dict):
     path = folder_path(folder_id)
     folder = read_json(path / "folder.json")
     if payload.get("confirmation") != folder["name"]:
-        raise HTTPException(409, "Type the exact folder name to confirm its permanent deletion.")
+        raise StudioError(ErrorCode.CONFLICT, messages=("Saisissez le nom exact du dossier pour confirmer sa suppression.", "Type the exact folder name to confirm deletion."))
     await run_in_threadpool(shutil.rmtree, path)
     return {"deleted": True}
 
@@ -189,10 +197,10 @@ async def save_project(folder_id: str, payload: dict):
     source = job_sources.get(job_id)
     stems = job_stems.get(job_id)
     if not source or not source.is_file() or not stems or not stems.is_dir():
-        raise HTTPException(404, "The current separation is no longer available. Separate the track again before saving.")
+        raise StudioError(ErrorCode.FILE, status=404, messages=("La séparation n’est plus disponible. Relancez-la avant d’enregistrer.", "The separation is unavailable. Separate the track again before saving."))
     title = str(payload.get("name", "")).strip()
     if not title or len(title) > 120:
-        raise HTTPException(400, "Project name must contain 1 to 120 characters.")
+        raise StudioError(ErrorCode.INVALID_REQUEST, messages=PROJECT_NAME_MESSAGE)
     mode = payload.get("mode", "simple")
     engine = payload.get("engine", "fast")
     if not isinstance(mode, str) or mode not in {"simple", "detailed"} or not isinstance(engine, str) or engine not in SUPPORTED_ENGINES:
@@ -206,11 +214,11 @@ async def save_project(folder_id: str, payload: dict):
     available = ["vocals", "accompaniment"] if mode == "simple" else ["vocals", "drums", "bass", "other"]
     files = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
     if any(not (stems / files[name]).is_file() for name in available):
-        raise HTTPException(404, "One or more separated tracks are missing.")
+        raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
     project_bytes = source.stat().st_size + sum((stems / files[name]).stat().st_size for name in available)
     library_bytes = measure_tree_bytes(LIBRARY)
     if library_bytes + project_bytes > MAX_LIBRARY_BYTES:
-        raise HTTPException(507, "Saving this project would exceed the 20 GiB local project-library limit.")
+        raise StudioError(ErrorCode.DISK, messages=LIBRARY_LIMIT_MESSAGE)
     if shutil.disk_usage(parent).free < project_bytes + MIN_FREE_DISK_BYTES:
         raise HTTPException(507, "There is not enough free disk space to save this project.")
     project_id = uuid.uuid4().hex
@@ -231,7 +239,7 @@ async def save_project(folder_id: str, payload: dict):
         os.replace(staging, destination)
     except OSError as exc:
         await run_in_threadpool(shutil.rmtree, staging, ignore_errors=True)
-        raise HTTPException(500, f"Could not save local project: {exc}") from exc
+        raise StudioError(classify_exception(exc), technical="Could not save the local project.") from exc
     except BaseException:
         await run_in_threadpool(shutil.rmtree, staging, ignore_errors=True)
         raise
@@ -250,7 +258,7 @@ def export_project_archive(project_id: str):
     files = [(source_files[0], source_files[0].name)]
     files.extend((project_dir / "stems" / stem_files[name], f"stems/{stem_files[name]}") for name in metadata.get("stems", []))
     if any(not path.is_file() for path, _ in files):
-        raise HTTPException(500, "One or more saved project audio files are missing.")
+        raise StudioError(ErrorCode.FILE, status=500, messages=MISSING_AUDIO_MESSAGE)
     archive_size = len(manifest) + sum(path.stat().st_size for path, _ in files)
     if archive_size > MAX_PROJECT_ARCHIVE_BYTES:
         raise HTTPException(413, "This project is too large to export as one archive.")
@@ -345,7 +353,7 @@ async def import_project_archive(folder_id: str, file: UploadFile = File(...)):
                 free_bytes = shutil.disk_usage(parent).free
                 unpacked_bytes = sum(entry.file_size for entry in entries)
                 if measure_tree_bytes(LIBRARY) + unpacked_bytes > MAX_LIBRARY_BYTES:
-                    raise HTTPException(507, "Restoring this project would exceed the 20 GiB local project-library limit.")
+                    raise StudioError(ErrorCode.DISK, messages=LIBRARY_LIMIT_MESSAGE)
                 if free_bytes < unpacked_bytes + MIN_FREE_DISK_BYTES:
                     raise HTTPException(507, "There is not enough free disk space to restore this project.")
 
@@ -367,9 +375,9 @@ async def import_project_archive(folder_id: str, file: UploadFile = File(...)):
                 os.replace(staging, destination)
                 return {**metadata, "renamed": renamed}
         except (zipfile.BadZipFile, EOFError, zlib.error, NotImplementedError, RuntimeError) as exc:
-            raise HTTPException(400, "Project archive is damaged or is not a ZIP file.") from exc
+            raise StudioError(ErrorCode.FILE, status=400, messages=("L’archive est endommagée ou n’est pas un fichier ZIP.", "The archive is damaged or is not a ZIP file.")) from exc
         except OSError as exc:
-            raise HTTPException(500, f"Could not restore project archive: {exc}") from exc
+            raise StudioError(classify_exception(exc), technical="Could not restore the project archive.") from exc
         finally:
             shutil.rmtree(staging, ignore_errors=True)
 
@@ -387,7 +395,9 @@ def load_project(project_id: str):
         metadata["stemDecodedBytes"] = {name: size * 2 for name, size in stem_sizes.items()}
         metadata["stemFileBytes"] = stem_sizes
     except OSError as exc:
-        raise HTTPException(500, "One or more saved project audio files are missing.") from exc
+        code = ErrorCode.FILE if isinstance(exc, FileNotFoundError) else classify_exception(exc)
+        raise StudioError(code, status=500 if code == ErrorCode.FILE else None,
+                          messages=MISSING_AUDIO_MESSAGE if code == ErrorCode.FILE else None) from exc
     return metadata
 
 
@@ -397,7 +407,7 @@ def rename_project(project_id: str, payload: dict):
     metadata = read_project_metadata(path / "project.json")
     name = str(payload.get("name", "")).strip()
     if not name or len(name) > 120:
-        raise HTTPException(400, "Project name must contain 1 to 120 characters.")
+        raise StudioError(ErrorCode.INVALID_REQUEST, messages=PROJECT_NAME_MESSAGE)
     metadata["name"] = name
     metadata["updatedAt"] = datetime.now(timezone.utc).isoformat()
     write_json_atomic(path / "project.json", metadata)
@@ -412,7 +422,7 @@ async def duplicate_project(project_id: str, payload: dict | None = None):
     metadata = read_project_metadata(source_dir / "project.json")
     size = measure_tree_bytes(source_dir)
     if measure_tree_bytes(LIBRARY) + size > MAX_LIBRARY_BYTES:
-        raise HTTPException(507, "Duplicating this project would exceed the 20 GiB local project-library limit.")
+        raise StudioError(ErrorCode.DISK, messages=LIBRARY_LIMIT_MESSAGE)
     if shutil.disk_usage(source_dir).free < size + MIN_FREE_DISK_BYTES:
         raise HTTPException(507, "There is not enough free disk space to duplicate this project.")
     folder_id = metadata["folderId"]
@@ -422,7 +432,7 @@ async def duplicate_project(project_id: str, payload: dict | None = None):
     destination = projects_dir / duplicate_id
     title = str((payload or {}).get("name") or f"{metadata['name']} (copie)").strip()
     if not title or len(title) > 120:
-        raise HTTPException(400, "Project name must contain 1 to 120 characters.")
+        raise StudioError(ErrorCode.INVALID_REQUEST, messages=PROJECT_NAME_MESSAGE)
     title, _ = unique_project_name(title, projects_dir)
     try:
         if any(path.is_symlink() for path in source_dir.rglob("*")):
@@ -446,7 +456,7 @@ def update_project(project_id: str, payload: dict):
     metadata = read_project_metadata(path / "project.json")
     name = str(payload.get("name", metadata.get("name", ""))).strip()
     if not name or len(name) > 120:
-        raise HTTPException(400, "Project name must contain 1 to 120 characters.")
+        raise StudioError(ErrorCode.INVALID_REQUEST, messages=PROJECT_NAME_MESSAGE)
     state = {
         "settings": payload.get("settings", metadata.get("settings", {})),
         "effects": payload.get("effects", metadata.get("effects", {})),
@@ -468,7 +478,7 @@ async def delete_project(project_id: str, payload: dict):
     path = project_path(project_id)
     metadata = read_json(path / "project.json")
     if payload.get("confirmation") != metadata["name"]:
-        raise HTTPException(409, "Type the exact project name to confirm its permanent deletion.")
+        raise StudioError(ErrorCode.CONFLICT, messages=("Saisissez le nom exact du projet pour confirmer sa suppression.", "Type the exact project name to confirm deletion."))
     await run_in_threadpool(shutil.rmtree, path)
     return {"deleted": True}
 

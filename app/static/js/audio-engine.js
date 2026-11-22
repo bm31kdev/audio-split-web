@@ -18,6 +18,7 @@ import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.15';
 import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.15';
 import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.15';
 import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15';
+import { decodeApiResponse, reportBrowserError, StudioUiError, userFacingError } from './ui-errors.js?v=1.7.15';
 import { lucideIcon } from './lucide.js?v=1.7.15';
 import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
 import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.15';
@@ -921,8 +922,9 @@ export function seekMix(offset, restartPlayback = true) {
     if (!paused) playheadFrame = requestAnimationFrame(animatePlayheads);
   } catch (error) {
     console.error('Could not seek the live mix.', error);
+    reportBrowserError(error, 'playback');
     stop();
-    status(t('status.playbackStart'), true);
+    status(userFacingError(error, 'status.playbackStart'), true);
   }
 }
 export function seekFromPlayhead(event, playhead) {
@@ -1045,44 +1047,40 @@ export function animatePlayheads() {
     playheadFrame = requestAnimationFrame(animatePlayheads);
   } catch (error) {
     console.error('Live mixer update failed.', error);
+    reportBrowserError(error, 'playback');
     stop();
-    status(t('status.playbackChange'), true);
+    status(userFacingError(error, 'status.playbackChange'), true);
   }
 }
 export async function apiJson(url, options = {}) {
   const headers = new Headers(options.headers || {});
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  const response = await fetch(url, { ...options, headers });
-  const body = await response.text();
-  let data = {};
-  try { data = body ? JSON.parse(body) : {}; }
-  catch { if (!response.ok) throw new Error(body.slice(0, 400) || `HTTP ${response.status}`); throw new Error('The server returned an invalid response.'); }
-  if (!response.ok) throw new Error(data?.detail || `HTTP ${response.status}`);
-  return data;
+  headers.set('Accept-Language', getLanguage());
+  let response, body;
+  try {
+    response = await fetch(url, { ...options, headers });
+    body = await response.text();
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new StudioUiError('network');
+  }
+  return decodeApiResponse(body, response.status);
 }
 
 export function uploadFormDataWithProgress(url, form, onProgress) {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open('POST', url);
+    request.setRequestHeader('Accept-Language', getLanguage());
     request.upload.addEventListener('progress', event => {
       if (event.lengthComputable) onProgress(Math.max(0, Math.min(100, Math.round(event.loaded / event.total * 100))));
     });
     request.addEventListener('load', () => {
-      let data = {};
-      try { data = request.responseText ? JSON.parse(request.responseText) : {}; }
-      catch {
-        reject(new Error(request.status >= 200 && request.status < 300 ? 'The server returned an invalid response.' : request.responseText.slice(0, 400) || `HTTP ${request.status}`));
-        return;
-      }
-      if (request.status < 200 || request.status >= 300) {
-        reject(new Error(data?.detail || `HTTP ${request.status}`));
-        return;
-      }
-      resolve(data);
+      try { resolve(decodeApiResponse(request.responseText, request.status)); }
+      catch (error) { reject(error); }
     });
-    request.addEventListener('error', () => reject(new Error('The audio upload was interrupted. Check the local server and try again.')));
-    request.addEventListener('abort', () => reject(new Error('The audio upload was cancelled.')));
+    request.addEventListener('error', () => reject(new StudioUiError('network')));
+    request.addEventListener('abort', () => reject(new StudioUiError('cancelled')));
     request.send(form);
   });
 }
@@ -1143,7 +1141,8 @@ export async function playMix() {
       }
     } catch (error) {
       console.error('Could not change playback state.', error);
-      status(t('status.playbackChange'), true);
+      reportBrowserError(error, 'playback');
+      status(userFacingError(error, 'status.playbackChange'), true);
     }
     return;
   }
@@ -1168,6 +1167,7 @@ export async function playMix() {
   } catch (error) {
     stop();
     console.error('Audio playback could not start.', error);
-    status(t('status.playbackStart'), true);
+    reportBrowserError(error, 'playback');
+    status(userFacingError(error, 'status.playbackStart'), true);
   }
 }

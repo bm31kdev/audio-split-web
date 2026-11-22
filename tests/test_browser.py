@@ -11,7 +11,7 @@ import pytest
 import uvicorn
 from playwright.sync_api import expect
 
-from app import main
+from app import main, separation_routes
 
 pytestmark = pytest.mark.browser
 
@@ -85,6 +85,61 @@ def test_navigation_language_and_cache_confirmation(checked_page, studio_url, st
     page.locator("#interactionCancel").click()
     expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_hidden()
     assert cached_file.read_bytes() == b"cache fixture"
+
+
+def test_diagnostics_preview_and_download_hide_paths_by_default(checked_page, studio_url, tmp_path):
+    page = checked_page
+    page.goto(studio_url)
+    expect(page.locator("#libraryModal")).to_be_visible()
+    private_path = r"C:\Users\studio-test\Desktop\private mix\track.wav"
+    with page.expect_response(re.compile(r"/api/diagnostics/browser$")) as recorded:
+        page.evaluate("path => window.dispatchEvent(new ErrorEvent('error', { error: new Error(`Cannot open \"${path}\"`) }))", private_path)
+    assert recorded.value.status == 204
+
+    page.locator("#settingsButton").click()
+    page.locator("#diagnosticsButton").click()
+    dialog = page.get_by_role("dialog", name="Journaux techniques")
+    expect(dialog).to_be_visible()
+    redact = dialog.locator("#diagnosticsRedact")
+    preview = dialog.locator("#diagnosticsPreview")
+    expect(redact).to_be_checked()
+    expect(preview).to_contain_text('Cannot open "[path]"')
+    expect(preview).not_to_contain_text("studio-test")
+    redact.uncheck()
+    expect(preview).to_contain_text(private_path)
+    redact.check()
+    expect(preview).to_contain_text('Cannot open "[path]"')
+
+    with page.expect_download() as download:
+        dialog.locator("#diagnosticsDownload").click()
+    assert download.value.suggested_filename == "audiosplit-diagnostics-redacted.txt"
+    target = tmp_path / "shared-log.txt"
+    download.value.save_as(target)
+    shared = target.read_text(encoding="utf-8")
+    assert "[path]" in shared and "studio-test" not in shared
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+
+def test_separation_failure_shows_a_localized_message_with_reference(page, studio_url, monkeypatch, wav_bytes):
+    async def unavailable_model(*args):
+        return 1, "urllib.error.URLError: connection refused", False, False
+
+    monkeypatch.setattr(separation_routes, "run_demucs_with_progress", unavailable_model)
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#languageButton").click()
+    page.locator('[data-language-choice="en"]').click()
+    page.locator("#fileInput").set_input_files({"name": "Test.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    with page.expect_response(re.compile(r"/api/separate$")) as failed:
+        page.locator("#separateButton").click()
+    assert failed.value.status == 502
+    result = failed.value.json()
+    status = page.locator("#statusText")
+    expect(status).to_contain_text("The model download failed.")
+    expect(status).to_contain_text(result["error"]["reference"])
+    expect(status).not_to_contain_text("urllib.error")
+    expect(page.locator("#separateButton")).to_be_enabled()
 
 
 @pytest.mark.parametrize("mode, track_names", [

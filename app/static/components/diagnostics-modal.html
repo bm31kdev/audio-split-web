@@ -1,0 +1,24 @@
+<div id="diagnosticsModal" class="changelog-modal" aria-hidden="true">
+  <div class="changelog-backdrop" data-modal-close></div>
+  <section class="changelog-dialog app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="diagnosticsTitle">
+    <header class="changelog-header">
+      <div>
+        <p class="eyebrow">AUDIO SPLIT STUDIO</p>
+        <h2 id="diagnosticsTitle" data-i18n="diagnostics.title">Journaux techniques</h2>
+        <p data-i18n="diagnostics.description">Consultez les erreurs récentes du studio et téléchargez une copie à partager.</p>
+      </div>
+      <button type="button" data-button-variant="modal" class="changelog-close" data-modal-close data-i18n-aria-label="close" aria-label="Fermer">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
+    </header>
+    <div class="settings-content diagnostics-content">
+      <label class="diagnostics-privacy"><input id="diagnosticsRedact" type="checkbox" checked><span data-i18n="diagnostics.redact">Masquer les chemins personnels</span></label>
+      <pre id="diagnosticsPreview" class="diagnostics-preview" tabindex="0" data-i18n-aria-label="diagnostics.title" aria-label="Journaux techniques"></pre>
+      <p id="diagnosticsStatus" role="status"></p>
+    </div>
+    <footer class="app-modal-actions">
+      <button id="diagnosticsRefresh" type="button" data-button-variant="modal" data-i18n="diagnostics.refresh">Actualiser</button>
+      <button id="diagnosticsDownload" type="button" data-button-variant="primary" data-i18n="diagnostics.download" disabled>Télécharger le journal</button>
+    </footer>
+  </section>
+</div>

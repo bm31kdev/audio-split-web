@@ -91,6 +91,27 @@
 .settings-engine .styled-select { width: 100%; }
 .settings-engine-note { padding-top: 1px; font-size: 11px !important; }
 .settings-cache-action { display: flex; justify-content: center; padding-top: 18px; border-top: 1px solid #343943; }
+.diagnostics-content { gap: 12px; }
+.diagnostics-privacy { display: flex; align-items: center; gap: 9px; font-size: .875rem; }
+.diagnostics-privacy input { accent-color: var(--accent, #d7ff59); }
+.diagnostics-preview {
+  margin: 0;
+  min-height: 6rem;
+  max-height: min(37vh, 300px);
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  border: 1px solid #343943;
+  border-radius: 10px;
+  background: #111317;
+  color: #d3d8e0;
+  font: .8rem/1.55 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#diagnosticsStatus { margin: 0; color: #a8afbb; font-size: .85rem; }
+#diagnosticsStatus:empty { display: none; }
 .changelog-header::after { position: absolute; right: 30px; bottom: -1px; left: 30px; height: 1px; content: ''; background: linear-gradient(90deg, var(--lime), #d7ff5400 78%); opacity: .55; }
 .changelog-header .eyebrow { margin-bottom: 9px; color: var(--lime); font-size: 10px; letter-spacing: .16em; }
 .changelog-header h2 { font-size: 29px; letter-spacing: -1.1px; }

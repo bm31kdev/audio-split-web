@@ -52,6 +52,12 @@ Everything stays on this computer, with no database and no upload of your music 
 
 Run the setup command above again: it checks the environment and can repair dependencies. If PowerShell cannot find `winget`, install **App Installer**. If every port from 8000 to 8010 is occupied, close the other AudioSplit instance or the application using those ports, then try again.
 
+## Technical logs
+
+Open **Settings → Technical logs** to review or download recent server and browser errors. If an error shows a reference, look for it in the log. **Hide personal file paths** is enabled by default and applies to the preview and the download. Review the file before sharing it.
+
+Logs are stored locally in `data/logs/`. AudioSplit rotates log files to limit their size. Clearing the audio cache keeps the logs.
+
 ## Automated tests
 
 From PowerShell, use the AudioSplit virtual environment with Python 3.11.

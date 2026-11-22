@@ -52,6 +52,12 @@ Tout reste sur cet ordinateur, sans base de données ni envoi de vos musiques à
 
 Relancez la commande d’installation ci-dessus : elle vérifie l’environnement et peut réparer les dépendances. Si l’erreur indique que `winget` est introuvable, installez **App Installer**. Si tous les ports 8000 à 8010 sont occupés, fermez l’autre instance ou l’application qui les utilise, puis réessayez.
 
+## Journaux techniques
+
+Ouvrez **Paramètres → Journaux techniques** pour consulter ou télécharger les erreurs récentes du serveur et du navigateur. Si le message affiche une référence, recherchez-la dans le journal. L’option **Masquer les chemins personnels** est cochée par défaut et s’applique à l’aperçu et au fichier téléchargé. Relisez le fichier avant de le partager.
+
+Les journaux sont conservés localement dans `data/logs/`. AudioSplit fait tourner les fichiers pour limiter leur taille. Vider le cache audio ne supprime pas les journaux.
+
 ## Tests automatiques
 
 Depuis PowerShell, utilisez l’environnement virtuel d’AudioSplit avec Python 3.11.

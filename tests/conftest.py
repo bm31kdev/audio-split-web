@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, project_routes, project_store, runtime, separation_routes, state, transform_routes
+from app import diagnostics, main, project_routes, project_store, runtime, separation_routes, state, transform_routes
 
 
 @pytest.fixture
@@ -20,11 +20,14 @@ def storage(tmp_path, monkeypatch):
         uploads=tmp_path / "uploads",
         jobs=tmp_path / "jobs",
         scratch=tmp_path / "scratch",
+        logs=tmp_path / "logs",
     )
     for directory in vars(dirs).values():
         directory.mkdir()
 
     monkeypatch.setattr(tempfile, "tempdir", str(dirs.scratch))
+    journal = diagnostics.TechnicalJournal(dirs.logs)
+    monkeypatch.setattr(diagnostics, "journal", journal)
     for module in (project_routes, project_store):
         monkeypatch.setattr(module, "LIBRARY", dirs.library)
     for module in (project_routes, separation_routes):
@@ -45,6 +48,7 @@ def storage(tmp_path, monkeypatch):
     for items in stores:
         items.clear()
     yield dirs
+    journal.close()
     for items in stores:
         items.clear()
 
@@ -53,7 +57,7 @@ def storage(tmp_path, monkeypatch):
 def open_client(storage):
     def open_test_client():
         origin = "http://127.0.0.1:8000"
-        return TestClient(main.app, base_url=origin, headers={"Origin": origin}, follow_redirects=False)
+        return TestClient(main.app, base_url=origin, headers={"Origin": origin}, follow_redirects=False, client=("127.0.0.1", 50000))
 
     return open_test_client
 
@@ -107,11 +111,11 @@ def fake_audio_tools(monkeypatch, storage, wav_bytes):
 
 @pytest.fixture
 def upload_audio(client, fake_audio_tools, wav_bytes):
-    def upload(*, filename="song.wav", content=None, mode="simple", engine="mdx", request_id=None):
+    def upload(*, filename="song.wav", content=None, mode="simple", engine="mdx", request_id=None, language="en"):
         return client.post(
             "/api/separate",
             files={"file": (filename, wav_bytes if content is None else content, "audio/wav")},
-            data={"mode": mode, "engine": engine, "request_id": request_id or uuid4().hex, "language": "en"},
+            data={"mode": mode, "engine": engine, "request_id": request_id or uuid4().hex, "language": language},
         )
 
     return upload

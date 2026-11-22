@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from .config import LIBRARY, MAX_MANIFEST_BYTES
+from .errors import ErrorCode, StudioError
 from .separation_engines import SUPPORTED_ENGINES
 
 def clear_directory_children(directory: Path) -> int:
@@ -50,7 +51,10 @@ def read_json(path: Path) -> dict:
             failure = exc
         except (OSError, json.JSONDecodeError, ValueError) as exc:
             failure = exc
-    raise HTTPException(500, "Local project metadata and its backup are unreadable.") from failure
+    raise StudioError(ErrorCode.FILE, status=500, messages=(
+        "Les données du projet et leur copie de secours sont illisibles.",
+        "The project data and its backup are unreadable.",
+    ), technical=f"Could not read the local manifest: {path}") from failure
 
 
 def write_json_atomic(path: Path, payload: dict, keep_backup: bool = True) -> None:

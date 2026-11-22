@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import math
 import hashlib
 import json
@@ -17,12 +16,12 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from .config import JOBS, MIN_FREE_DISK_BYTES, MAX_DECODED_STEM_BYTES
-from .project_store import localized, project_path, read_json, safe_id
+from .errors import ErrorCode, StudioError, classify_tool_failure, with_message
+from .project_store import project_path, read_json, safe_id
 from .runtime import find_ffmpeg, serialized_cache_operation
 from .state import job_stems
 
 router = APIRouter()
-logger = logging.getLogger(__name__)
 TRANSFORM_ROOT = JOBS / "transforms"
 STEM_FILES = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
 MAX_OUTPUT_BYTES = MAX_DECODED_STEM_BYTES
@@ -81,7 +80,7 @@ def resolve_source(payload: dict, language: str) -> tuple[str, Path, list[str]]:
         names = [name for name in project.get("stems", []) if name in STEM_FILES and (stem_dir / STEM_FILES[name]).is_file()]
         if names:
             return "project", stem_dir, names
-    raise HTTPException(404, localized(language, "Les stems d’origine ne sont plus disponibles. Rechargez le projet ou relancez la séparation.", "Original stems are unavailable. Reopen the project or separate the track again."))
+    raise with_message(ErrorCode.FILE, language, "Les pistes d’origine ne sont plus disponibles. Rouvrez le projet ou relancez la séparation.", "Original stems are unavailable. Reopen the project or separate the track again.", status=404)
 
 
 def render_stems(executable: str, source_dir: Path, names: list[str], output_dir: Path, tempo: float, pitch: float, pitch_targets: list[str], language: str, request_id: str) -> dict:
@@ -92,14 +91,19 @@ def render_stems(executable: str, source_dir: Path, names: list[str], output_dir
         target = output_dir / STEM_FILES[name]
         stem_pitch = pitch if name in pitch_targets else 1.0
         filter_value = f"rubberband=tempo={tempo:.8f}:pitch={stem_pitch:.8f}"
-        result = subprocess.run(
-            [executable, "-hide_banner", "-loglevel", "error", "-y", "-threads", "1", "-i", str(source), "-vn", "-af", filter_value, "-c:a", "pcm_s16le", "-threads", "1", str(target)],
-            capture_output=True, text=True, timeout=1800, check=False,
-        )
+        try:
+            result = subprocess.run(
+                [executable, "-hide_banner", "-loglevel", "error", "-y", "-threads", "1", "-i", str(source), "-vn", "-af", filter_value, "-c:a", "pcm_s16le", "-threads", "1", str(target)],
+                capture_output=True, text=True, timeout=1800, check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise StudioError(ErrorCode.TIMEOUT, language=language) from exc
+        except FileNotFoundError as exc:
+            raise StudioError(ErrorCode.ENGINE, language=language) from exc
         if result.returncode != 0 or not target.is_file() or target.stat().st_size == 0:
-            detail = (result.stderr or "").strip()[-1200:]
-            logger.error("FFmpeg time/pitch transform failed for %s: %s", name, detail)
-            raise HTTPException(500, localized(language, f"La transformation de la piste {name} a échoué. Vérifiez FFmpeg et son filtre Rubber Band.", f"Transforming the {name} track failed. Check FFmpeg and its Rubber Band filter."))
+            detail = result.stderr or "Output track is missing or empty."
+            raise StudioError(classify_tool_failure(detail, ErrorCode.UNEXPECTED), language=language,
+                              technical=f"FFmpeg failed to render {name} (exit {result.returncode}).\n{detail}")
         return name, target.stat().st_size
 
     try:
@@ -111,7 +115,7 @@ def render_stems(executable: str, source_dir: Path, names: list[str], output_dir
                 name, size = future.result()
                 produced[name] = size
                 if sum(produced.values()) > MAX_OUTPUT_BYTES:
-                    raise HTTPException(413, localized(language, "Le rendu dépasserait la limite mémoire du mixeur. Réduisez la durée du morceau.", "The transformed render exceeds the mixer memory limit. Use a shorter track."))
+                    raise StudioError(ErrorCode.MEMORY, language=language, status=413)
                 set_progress(request_id, status="rendering", completed=len(produced), total=len(names), current=name)
         return produced
     except BaseException:
@@ -132,18 +136,18 @@ async def create_transform(payload: dict):
             raise ValueError
         tempo, semitones = float(tempo), float(semitones)
     except (TypeError, ValueError, OverflowError):
-        raise HTTPException(400, localized(language, "Le tempo et la transposition doivent être numériques.", "Tempo and pitch settings must be numbers.")) from None
+        raise with_message(ErrorCode.INVALID_REQUEST, language, "Le tempo et la transposition doivent être numériques.", "Tempo and pitch settings must be numbers.") from None
     if not math.isfinite(tempo) or not 0.5 <= tempo <= 2:
-        raise HTTPException(400, localized(language, "Le tempo cible doit rester entre 50 % et 200 % du tempo d’origine.", "Target tempo must stay between 50% and 200% of the original tempo."))
+        raise with_message(ErrorCode.INVALID_REQUEST, language, "Le tempo cible doit rester entre 50 % et 200 % du tempo d’origine.", "Target tempo must stay between 50% and 200% of the original tempo.")
     if not math.isfinite(semitones) or not -12 <= semitones <= 12:
-        raise HTTPException(400, localized(language, "La transposition doit rester entre −12 et +12 demi-tons.", "Pitch shift must stay between −12 and +12 semitones."))
+        raise with_message(ErrorCode.INVALID_REQUEST, language, "La transposition doit rester entre −12 et +12 demi-tons.", "Pitch shift must stay between −12 and +12 semitones.")
 
     source_kind, source_dir, names = resolve_source(payload, language)
     requested_targets = payload.get("pitchTargets")
     if requested_targets is None:
         pitch_targets = list(names)
     elif not isinstance(requested_targets, list) or any(not isinstance(name, str) for name in requested_targets) or set(requested_targets) - set(names):
-        raise HTTPException(400, localized(language, "Les pistes de tonalité demandées sont invalides.", "The requested pitch tracks are invalid."))
+        raise with_message(ErrorCode.INVALID_REQUEST, language, "Choisissez une piste valide pour la transposition.", "Choose a valid track for pitch shifting.")
     else:
         pitch_targets = list(dict.fromkeys(requested_targets))
     source_id = payload.get("projectId") if source_kind == "project" else payload.get("jobId")
@@ -167,17 +171,20 @@ async def create_transform(payload: dict):
     # Reusing a completed render skips both FFmpeg checks and the expensive audio pass.
     executable = find_ffmpeg()
     if not executable:
-        raise HTTPException(503, localized(language, "FFmpeg est introuvable. Relancez install-and-run.ps1 pour configurer les outils audio locaux.", "FFmpeg was not found. Run install-and-run.ps1 to configure local audio tools."))
-    capability = await run_in_threadpool(subprocess.run, [executable, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=30, check=False)
+        raise StudioError(ErrorCode.ENGINE, language=language, technical="FFmpeg was not found.")
+    try:
+        capability = await run_in_threadpool(subprocess.run, [executable, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=30, check=False)
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise StudioError(ErrorCode.ENGINE, language=language, technical="Could not check FFmpeg's filters.") from exc
     if capability.returncode != 0 or "rubberband" not in capability.stdout:
-        raise HTTPException(503, localized(language, "Cette version de FFmpeg n’inclut pas le filtre Rubber Band requis pour modifier tempo et tonalité.", "This FFmpeg build does not include the Rubber Band filter required for tempo and pitch changes."))
+        raise with_message(ErrorCode.ENGINE, language, "Cette version de FFmpeg ne dispose pas du filtre Rubber Band. Relancez install-and-run.ps1.", "This FFmpeg build lacks the Rubber Band filter. Run install-and-run.ps1.")
 
     input_bytes = sum((source_dir / STEM_FILES[name]).stat().st_size for name in names)
     estimate = int(input_bytes / tempo * 1.1)
     if estimate > MAX_OUTPUT_BYTES:
-        raise HTTPException(413, localized(language, "Le rendu dépasserait la limite mémoire du mixeur. Réduisez la durée du morceau ou la variation de tempo.", "The transformed audio would exceed the mixer memory limit. Use a shorter track or a smaller tempo change."))
+        raise with_message(ErrorCode.MEMORY, language, "Le rendu dépasserait la mémoire du mixeur. Réduisez la durée du morceau ou le changement de tempo.", "The render would exceed the mixer memory limit. Use a shorter track or a smaller tempo change.", status=413)
     if shutil.disk_usage(JOBS).free < estimate + MIN_FREE_DISK_BYTES:
-        raise HTTPException(507, localized(language, "L’espace disque libre est insuffisant pour préparer la préécoute.", "There is not enough free disk space to prepare the preview."))
+        raise StudioError(ErrorCode.DISK, language=language, technical="Insufficient disk space for the tempo and pitch preview.")
     prune_transform_cache(estimate)
     set_progress(request_id, status="rendering", completed=0, total=len(names))
     try:

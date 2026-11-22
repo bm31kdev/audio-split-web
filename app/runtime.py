@@ -12,11 +12,11 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from .config import ROOT, MAX_AUDIO_DURATION_SECONDS
+from .errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
 from .state import (
     active_processes, cache_operation_lock, cancelled_separations,
     pending_stem_deliveries, separation_states,
 )
-from .project_store import localized
 
 def serialized_cache_operation(endpoint):
     """Keep cache deletion from racing an import, separation, or project copy."""
@@ -38,8 +38,13 @@ def serialized_cache_operation(endpoint):
                 return await endpoint(*args, **kwargs)
             except HTTPException as exc:
                 if tracked:
-                    terminal = "cancelled" if exc.status_code == 409 else "failed"
-                    update_separation_state(request_id, status=terminal, error=str(exc.status_code))
+                    code = exc.code.value if isinstance(exc, StudioError) else str(exc.status_code)
+                    terminal = "cancelled" if code == ErrorCode.CANCELLED else "failed"
+                    update_separation_state(request_id, status=terminal, error=code)
+                raise
+            except Exception as exc:
+                if tracked:
+                    update_separation_state(request_id, status="failed", error=classify_exception(exc).value)
                 raise
     return wrapped
 
@@ -107,19 +112,29 @@ def find_ffmpeg() -> str | None:
 def probe_duration(path: Path, language: str) -> float:
     executable = find_ffprobe()
     if not executable:
-        raise HTTPException(503, localized(language, "FFprobe est introuvable. Relancez install-and-run.ps1 pour configurer FFmpeg.", "FFprobe was not found. Run install-and-run.ps1 to configure FFmpeg."))
+        raise StudioError(ErrorCode.ENGINE, language=language, technical="FFprobe was not found.")
     try:
         result = subprocess.run(
             [executable, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
             capture_output=True, text=True, timeout=20, check=False,
         )
-        duration = float(result.stdout.strip()) if result.returncode == 0 else 0
-    except (OSError, subprocess.TimeoutExpired, ValueError):
+    except FileNotFoundError as exc:
+        raise StudioError(ErrorCode.ENGINE, language=language) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise StudioError(ErrorCode.TIMEOUT, language=language) from exc
+    except OSError as exc:
+        raise StudioError(classify_exception(exc), language=language) from exc
+    if result.returncode:
+        detail = result.stderr or "FFprobe did not return a duration."
+        raise StudioError(classify_tool_failure(detail, ErrorCode.FILE), language=language, technical=detail)
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError:
         duration = 0
     if not 0 < duration < float("inf"):
-        raise HTTPException(415, localized(language, "Le fichier audio est illisible ou sa durée est inconnue.", "The audio file is unreadable or its duration is unknown."))
+        raise StudioError(ErrorCode.FILE, language=language, technical="FFprobe returned an invalid audio duration.")
     if duration > MAX_AUDIO_DURATION_SECONDS:
-        raise HTTPException(413, localized(language, "La durée maximale prise en charge est de 15 minutes.", "The maximum supported audio duration is 15 minutes."))
+        raise with_message(ErrorCode.FILE, language, "La durée maximale prise en charge est de 15 minutes.", "The maximum supported audio duration is 15 minutes.", status=413)
     return duration
 
 
@@ -127,8 +142,14 @@ def read_log_tail(path: Path, maximum_bytes: int = 16_000) -> str:
     try:
         with path.open("rb") as log:
             log.seek(0, os.SEEK_END)
-            log.seek(max(0, log.tell() - maximum_bytes))
-            return log.read().decode("utf-8", errors="replace")
+            offset = max(0, log.tell() - maximum_bytes)
+            log.seek(offset)
+            output = log.read()
+            if offset:
+                # Do not keep a clipped line that could start in a personal path.
+                parts = re.split(br"[\r\n]", output, maxsplit=1)
+                output = parts[1] if len(parts) == 2 else b""
+            return output.decode("utf-8", errors="replace")
     except OSError:
         return ""
 

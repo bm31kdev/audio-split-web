@@ -1,7 +1,7 @@
 import { apiJson, stemInfo, updateTaskNotice } from './audio-engine.js?v=1.7.15';
 import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15';
 import { createAnimatedModal } from './modal-manager.js?v=1.7.15';
-import { userFacingError } from './ui-errors.js?v=1.7.15';
+import { reportBrowserError, userFacingError } from './ui-errors.js?v=1.7.15';
 
 export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   const modal = document.querySelector('#refineModal');
@@ -20,15 +20,15 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
 
   function refreshIsland() {
     if (!islandNotice) { updateTaskNotice('refinement', ''); return; }
-    const { key, values, state, duration, interactive } = islandNotice;
-    updateTaskNotice('refinement', t(key, values), {
+    const { key, values, state, duration, interactive, error } = islandNotice;
+    updateTaskNotice('refinement', error ? userFacingError(error, key) : t(key, values), {
       state, duration, onOpen: interactive ? openTask : undefined,
       actionLabel: t(state === 'complete' ? 'refine.compare' : 'refine.openTask'),
     });
   }
 
-  function taskNotice(key, values, { state = 'progress', duration = 0, interactive = true } = {}) {
-    islandNotice = key ? { key, values, state, duration, interactive } : undefined;
+  function taskNotice(key, values, { state = 'progress', duration = 0, interactive = true, error } = {}) {
+    islandNotice = key ? { key, values, state, duration, interactive, error } : undefined;
     refreshIsland();
   }
 
@@ -45,6 +45,7 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   }
 
   function problem(error, fallback) {
+    reportBrowserError(error, 'refinement');
     delete status.dataset.i18n;
     status.textContent = userFacingError(error, fallback);
     status.dataset.error = 'true';
@@ -92,7 +93,7 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
       cancelling = false;
       setControls();
       problem(error, 'refine.error');
-      taskNotice('refine.cancelError', null, { state: 'error' });
+      taskNotice('refine.cancelError', null, { state: 'error', error });
     }
   }
 
@@ -214,9 +215,9 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
       message('refine.ready');
       taskNotice('refine.taskReady', null, { state: 'complete' });
     } catch (error) {
-      if (!cancelling) {
+      if (!cancelling && error?.code !== 'cancelled') {
         problem(error, 'refine.error');
-        taskNotice('refine.error', null, { state: 'error' });
+        taskNotice('refine.error', null, { state: 'error', error });
       }
     } finally {
       clearProgress();

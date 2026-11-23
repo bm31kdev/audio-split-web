@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import threading
@@ -17,7 +18,10 @@ from starlette.concurrency import run_in_threadpool
 
 from .config import JOBS, MIN_FREE_DISK_BYTES, MAX_DECODED_STEM_BYTES
 from .errors import ErrorCode, StudioError, classify_tool_failure, with_message
-from .project_store import project_path, read_json, safe_id
+from .project_store import (
+    is_direct_storage_path, is_storage_file, project_path, read_json,
+    remove_direct_child_directory, require_direct_storage_path, safe_id,
+)
 from .runtime import find_ffmpeg, serialized_cache_operation
 from .state import job_stems
 
@@ -49,41 +53,69 @@ def transform_cache_id(source_kind: str, source_id: str, source_dir: Path, names
 
 
 def prune_transform_cache(required_bytes: int, keep_id: str | None = None) -> None:
+    require_direct_storage_path(JOBS)
+    require_direct_storage_path(TRANSFORM_ROOT)
     TRANSFORM_ROOT.mkdir(parents=True, exist_ok=True)
-    directories = [path for path in TRANSFORM_ROOT.iterdir() if path.is_dir() and not path.is_symlink()]
-    total = sum(sum(file.stat().st_size for file in path.rglob("*") if file.is_file() and not file.is_symlink()) for path in directories)
+    directories = [
+        path for path in TRANSFORM_ROOT.iterdir()
+        if safe_id(path.name) and is_direct_storage_path(path) and path.is_dir()
+    ]
+    total = sum(_transform_directory_size(path) for path in directories)
     if total + required_bytes <= MAX_TRANSFORM_CACHE_BYTES:
         return
     directories.sort(key=lambda path: path.stat().st_mtime)
     for path in directories:
         if path.name == keep_id:
             continue
-        size = sum(file.stat().st_size for file in path.rglob("*") if file.is_file() and not file.is_symlink())
-        shutil.rmtree(path, ignore_errors=True)
+        size = _transform_directory_size(path)
+        if not remove_direct_child_directory(TRANSFORM_ROOT, path):
+            continue
         total -= size
         if total + required_bytes <= MAX_TRANSFORM_CACHE_BYTES:
             break
+
+
+def _transform_directory_size(directory: Path) -> int:
+    total = 0
+    if not is_direct_storage_path(directory):
+        return total
+    for parent, directories, filenames in os.walk(directory):
+        current = Path(parent)
+        directories[:] = [
+            name for name in directories
+            if is_direct_storage_path(current / name)
+        ]
+        for name in filenames:
+            path = current / name
+            if is_storage_file(path):
+                try:
+                    total += path.stat().st_size
+                except OSError:
+                    continue
+    return total
 
 
 def resolve_source(payload: dict, language: str) -> tuple[str, Path, list[str]]:
     job_id, project_id = payload.get("jobId"), payload.get("projectId")
     if isinstance(job_id, str) and safe_id(job_id):
         stem_dir = job_stems.get(job_id)
-        if stem_dir and stem_dir.is_dir():
-            names = [name for name in STEM_FILES if (stem_dir / STEM_FILES[name]).is_file()]
+        if stem_dir and is_direct_storage_path(stem_dir) and stem_dir.is_dir():
+            names = [name for name in STEM_FILES if is_storage_file(stem_dir / STEM_FILES[name])]
             if names:
                 return "job", stem_dir, names
     if isinstance(project_id, str) and safe_id(project_id):
         directory = project_path(project_id)
         project = read_json(directory / "project.json")
         stem_dir = directory / "stems"
-        names = [name for name in project.get("stems", []) if name in STEM_FILES and (stem_dir / STEM_FILES[name]).is_file()]
+        names = [name for name in project.get("stems", []) if name in STEM_FILES and is_storage_file(stem_dir / STEM_FILES[name])]
         if names:
             return "project", stem_dir, names
     raise with_message(ErrorCode.FILE, language, "Les pistes d’origine ne sont plus disponibles. Rouvrez le projet ou relancez la séparation.", "Original stems are unavailable. Reopen the project or separate the track again.", status=404)
 
 
 def render_stems(executable: str, source_dir: Path, names: list[str], output_dir: Path, tempo: float, pitch: float, pitch_targets: list[str], language: str, request_id: str) -> dict:
+    require_direct_storage_path(output_dir.parent)
+    require_direct_storage_path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
 
     def render_one(name: str) -> tuple[str, int]:
@@ -100,7 +132,7 @@ def render_stems(executable: str, source_dir: Path, names: list[str], output_dir
             raise StudioError(ErrorCode.TIMEOUT, language=language) from exc
         except FileNotFoundError as exc:
             raise StudioError(ErrorCode.ENGINE, language=language) from exc
-        if result.returncode != 0 or not target.is_file() or target.stat().st_size == 0:
+        if result.returncode != 0 or not is_storage_file(target) or target.stat().st_size == 0:
             detail = result.stderr or "Output track is missing or empty."
             raise StudioError(classify_tool_failure(detail, ErrorCode.UNEXPECTED), language=language,
                               technical=f"FFmpeg failed to render {name} (exit {result.returncode}).\n{detail}")
@@ -119,7 +151,8 @@ def render_stems(executable: str, source_dir: Path, names: list[str], output_dir
                 set_progress(request_id, status="rendering", completed=len(produced), total=len(names), current=name)
         return produced
     except BaseException:
-        shutil.rmtree(output_dir, ignore_errors=True)
+        if is_direct_storage_path(output_dir):
+            remove_direct_child_directory(output_dir.parent, output_dir)
         raise
 
 
@@ -143,6 +176,11 @@ async def create_transform(payload: dict):
         raise with_message(ErrorCode.INVALID_REQUEST, language, "La transposition doit rester entre −12 et +12 demi-tons.", "Pitch shift must stay between −12 and +12 semitones.")
 
     source_kind, source_dir, names = resolve_source(payload, language)
+    require_direct_storage_path(JOBS)
+    require_direct_storage_path(TRANSFORM_ROOT)
+    for name in names:
+        if not is_storage_file(source_dir / STEM_FILES[name]):
+            raise with_message(ErrorCode.FILE, language, "Une piste source est introuvable ou redirigée.", "A source track is missing or redirected.", status=404)
     requested_targets = payload.get("pitchTargets")
     if requested_targets is None:
         pitch_targets = list(names)
@@ -159,14 +197,17 @@ async def create_transform(payload: dict):
     transform_id = transform_cache_id(source_kind, source_id, source_dir, names, tempo, pitch_ratio, pitch_targets)
     output_dir = TRANSFORM_ROOT / transform_id
     request_id = payload.get("requestId") if isinstance(payload.get("requestId"), str) and safe_id(payload["requestId"]) else uuid.uuid4().hex
-    cached = not output_dir.is_symlink() and all((output_dir / STEM_FILES[name]).is_file() and (output_dir / STEM_FILES[name]).stat().st_size > 0 for name in names)
+    if not is_direct_storage_path(output_dir):
+        raise with_message(ErrorCode.DISK, language, "Le dossier du rendu est redirigé ou inaccessible.", "The render directory is redirected or inaccessible.", status=500)
+    cached = output_dir.is_dir() and all(is_storage_file(output_dir / STEM_FILES[name]) and (output_dir / STEM_FILES[name]).stat().st_size > 0 for name in names)
     if cached:
         sizes = {name: (output_dir / STEM_FILES[name]).stat().st_size for name in names}
         set_progress(request_id, status="completed", completed=len(names), total=len(names))
         return {"transformId": transform_id, "stems": {name: f"/api/transforms/{transform_id}/{name}" for name in names}, "stemFileBytes": sizes, "cacheHit": True}
 
     if output_dir.exists():
-        shutil.rmtree(output_dir, ignore_errors=True)
+        if output_dir.is_dir():
+            remove_direct_child_directory(TRANSFORM_ROOT, output_dir)
 
     # Reusing a completed render skips both FFmpeg checks and the expensive audio pass.
     executable = find_ffmpeg()
@@ -218,6 +259,6 @@ def get_transformed_stem(transform_id: str, stem_name: str):
     if not safe_id(transform_id) or stem_name not in STEM_FILES:
         raise HTTPException(404, "Transformed track not found.")
     path = TRANSFORM_ROOT / transform_id / STEM_FILES[stem_name]
-    if path.is_symlink() or not path.is_file():
+    if not is_storage_file(path):
         raise HTTPException(404, "Transformed track not found.")
     return FileResponse(path, media_type="audio/wav", filename=STEM_FILES[stem_name])

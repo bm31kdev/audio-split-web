@@ -5,6 +5,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import tempfile
 import threading
 from collections.abc import Callable
@@ -19,19 +20,59 @@ from .separation_engines import SUPPORTED_ENGINES
 
 _MANIFEST_LOCK = threading.RLock()
 
-def clear_directory_children(directory: Path) -> int:
-    """Remove only known cache children while preserving the cache directory."""
+
+def is_direct_storage_path(path: Path) -> bool:
+    """Refuse paths redirected through a symbolic link or Windows junction."""
+    try:
+        if path.resolve() != path.absolute():
+            return False
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return True
+        reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        return not stat.S_ISLNK(info.st_mode) and not (
+            getattr(info, "st_file_attributes", 0) & reparse_flag
+        )
+    except (OSError, RuntimeError):
+        return False
+
+
+def require_direct_storage_path(path: Path) -> None:
+    if not is_direct_storage_path(path):
+        raise StudioError(ErrorCode.DISK, messages=(
+            "Le stockage est inaccessible ou redirigé. Vérifiez le dossier local d’AudioSplit Studio.",
+            "Storage is inaccessible or redirected. Check the local AudioSplit Studio folder.",
+        ), technical=f"Could not verify local storage path: {path}")
+
+
+def is_storage_file(path: Path) -> bool:
+    return is_direct_storage_path(path) and path.is_file()
+
+
+def clear_directory_children(directory: Path, allowed_name: Callable[[str], bool]) -> int:
+    """Remove generated cache directories and leave unrelated files untouched."""
+    require_direct_storage_path(directory)
     if not directory.exists():
         directory.mkdir(parents=True, exist_ok=True)
         return 0
     removed = 0
     for child in directory.iterdir():
-        if child.is_symlink() or not child.is_dir():
-            child.unlink()
-        else:
-            shutil.rmtree(child)
-        removed += 1
+        if not allowed_name(child.name) or not is_direct_storage_path(child) or not child.is_dir():
+            continue
+        if remove_direct_child_directory(directory, child):
+            removed += 1
     return removed
+
+
+def remove_direct_child_directory(parent: Path, child: Path, *, ignore_errors: bool = False) -> bool:
+    """Remove a verified direct child directory without following redirects."""
+    require_direct_storage_path(parent)
+    require_direct_storage_path(child)
+    if child.parent != parent or not child.is_dir():
+        return False
+    shutil.rmtree(child, ignore_errors=ignore_errors)
+    return True
 
 
 def localized(language: str, french: str, english: str) -> str:
@@ -40,6 +81,7 @@ def localized(language: str, french: str, english: str) -> str:
 
 
 def _read_json_file(path: Path) -> tuple[dict, bytes]:
+    require_direct_storage_path(path)
     with path.open("rb") as source:
         encoded = source.read(MAX_MANIFEST_BYTES + 1)
     if len(encoded) > MAX_MANIFEST_BYTES:
@@ -53,6 +95,7 @@ def _read_json_file(path: Path) -> tuple[dict, bytes]:
 def read_json(path: Path, *, validate: Callable[[dict], None] | None = None, recover: bool = True) -> dict:
     failure = None
     with _MANIFEST_LOCK:
+        require_direct_storage_path(path)
         candidates = (path, path.with_suffix(path.suffix + ".bak")) if recover else (path,)
         for candidate in candidates:
             try:
@@ -83,6 +126,7 @@ def write_json_atomic(path: Path, payload: dict, keep_backup: bool = True) -> No
     if len(encoded) > MAX_MANIFEST_BYTES:
         raise HTTPException(413, "The project manifest exceeds the supported size.")
     with _MANIFEST_LOCK:
+        require_direct_storage_path(path)
         temporary = _write_manifest_temp(path, encoded, ".tmp")
         try:
             if keep_backup:
@@ -92,9 +136,11 @@ def write_json_atomic(path: Path, payload: dict, keep_backup: bool = True) -> No
                     # A missing or corrupt primary must never overwrite a good backup.
                     previous = None
                 if previous is not None:
+                    backup = path.with_suffix(path.suffix + ".bak")
+                    require_direct_storage_path(backup)
                     backup_temporary = _write_manifest_temp(path, previous, ".bak.tmp")
                     try:
-                        os.replace(backup_temporary, path.with_suffix(path.suffix + ".bak"))
+                        os.replace(backup_temporary, backup)
                     finally:
                         with suppress(OSError):
                             backup_temporary.unlink(missing_ok=True)
@@ -362,14 +408,15 @@ def read_project_manifest(directory: Path, *, expected_id: str | None = None, re
 
 
 def has_manifest(path: Path) -> bool:
-    return path.is_file() or path.with_suffix(path.suffix + ".bak").is_file()
+    return is_storage_file(path) or is_storage_file(path.with_suffix(path.suffix + ".bak"))
 
 
 def folder_path(folder_id: str) -> Path:
     if not safe_id(folder_id):
         raise HTTPException(404, "Folder not found.")
+    require_direct_storage_path(LIBRARY)
     path = LIBRARY / folder_id
-    if not has_manifest(path / "folder.json"):
+    if not is_direct_storage_path(path) or not has_manifest(path / "folder.json"):
         raise HTTPException(404, "Folder not found.")
     read_folder_manifest(path)
     return path
@@ -378,9 +425,15 @@ def folder_path(folder_id: str) -> Path:
 def project_path(project_id: str) -> Path:
     if not safe_id(project_id):
         raise HTTPException(404, "Project not found.")
+    require_direct_storage_path(LIBRARY)
     for folder in LIBRARY.iterdir():
-        candidate = folder / "projects" / project_id
-        if candidate.is_dir() and has_manifest(candidate / "project.json"):
+        if not safe_id(folder.name) or not is_direct_storage_path(folder):
+            continue
+        projects = folder / "projects"
+        if not is_direct_storage_path(projects) or not projects.is_dir():
+            continue
+        candidate = projects / project_id
+        if is_direct_storage_path(candidate) and candidate.is_dir() and has_manifest(candidate / "project.json"):
             read_project_manifest(candidate)
             return candidate
     raise HTTPException(404, "Project not found.")

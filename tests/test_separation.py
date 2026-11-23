@@ -87,6 +87,54 @@ def test_cache_lease_and_clear_preserve_saved_project(client, upload_audio, save
     assert client.get(endpoint + "/vocals").content == wav_bytes
 
 
+def test_cache_clear_leaves_unknown_files_and_directories_untouched(
+    client, upload_audio, saved_project, storage, wav_bytes,
+):
+    original = storage.library / saved_project["folderId"] / "projects" / saved_project["id"] / "source.wav"
+    separated = upload_audio(mode="detailed").json()
+    for url in separated["stems"].values():
+        client.get(url)
+    unknown_job_directory = storage.jobs / "keep-this-directory"
+    unknown_job_directory.mkdir()
+    unknown_job = unknown_job_directory / "user-note.txt"
+    unknown_job.write_text("preserve", encoding="utf-8")
+    unknown_upload_directory = storage.uploads / "not-a-generated-id"
+    unknown_upload_directory.mkdir()
+    unknown_upload = unknown_upload_directory / "user-note.txt"
+    unknown_upload.write_text("preserve", encoding="utf-8")
+    loose_file = storage.jobs / "keep-this-file.txt"
+    loose_file.write_text("preserve", encoding="utf-8")
+
+    response = client.delete("/api/cache")
+
+    assert response.status_code == 200
+    assert unknown_job.read_text(encoding="utf-8") == "preserve"
+    assert unknown_upload.read_text(encoding="utf-8") == "preserve"
+    assert loose_file.read_text(encoding="utf-8") == "preserve"
+    assert original.read_bytes() == wav_bytes
+    assert not any(path.name in separation_routes.JOB_CACHE_DIRECTORIES for path in storage.jobs.iterdir())
+
+
+def test_cache_clear_never_follows_symlinked_upload_directories(
+    client, storage, tmp_path,
+):
+    outside = tmp_path / "outside-audio"
+    outside.mkdir()
+    original = outside / "keep.wav"
+    original.write_bytes(b"original audio")
+    redirected_upload = storage.uploads / uuid4().hex
+    try:
+        redirected_upload.symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Creating a Windows directory symlink is unavailable: {exc}")
+
+    response = client.delete("/api/cache")
+
+    assert response.status_code == 200
+    assert redirected_upload.is_symlink()
+    assert original.read_bytes() == b"original audio"
+
+
 def test_cancel_before_upload_keeps_existing_separation(client, upload_audio, storage, wav_bytes):
     previous = upload_audio().json()
     request_id = uuid4().hex

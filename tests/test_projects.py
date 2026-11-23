@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 
 from app import project_routes
+from app.errors import StudioError
 
 
 def project_directory(storage, project):
@@ -87,6 +88,22 @@ def test_saving_an_unavailable_job_leaves_the_library_intact(client, storage, sa
     )
     assert response.status_code == 404
     assert file_contents(storage.library) == before
+
+
+def test_project_rejects_redirected_original_without_touching_its_target(storage, saved_project, tmp_path):
+    project = project_directory(storage, saved_project)
+    outside = tmp_path / "user-original.wav"
+    outside.write_bytes(b"keep user original")
+    source = project / "source.wav"
+    source.unlink()
+    try:
+        source.symlink_to(outside)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Creating a Windows file symlink is unavailable: {exc}")
+
+    with pytest.raises(StudioError):
+        project_routes.project_audio(project, saved_project["stems"])
+    assert outside.read_bytes() == b"keep user original"
 
 
 def test_deletion_requires_exact_target_name_and_keeps_the_other_project(client, storage, saved_project):

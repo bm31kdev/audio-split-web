@@ -27,15 +27,28 @@ from .runtime import (
     acknowledge_stem_delivery, expire_stem_leases, measure_tree_bytes, probe_duration,
     run_demucs_with_progress, serialized_cache_operation, update_separation_state,
 )
-from .project_store import clear_directory_children, localized, project_path, read_json, safe_id
+from .project_store import (
+    clear_directory_children, is_storage_file, localized, project_path, read_project_manifest,
+    remove_direct_child_directory,
+    require_direct_storage_path, safe_id,
+)
 from .separation_engines import ENGINE_CONFIGS, SUPPORTED_ENGINES, normalize_engine
 
 router = APIRouter()
+JOB_CACHE_DIRECTORIES = {config["model"] for config in ENGINE_CONFIGS.values()} | {"transforms"}
+
+
+def discard_generated_directory(parent: Path, child: Path) -> None:
+    """Best-effort cleanup for a verified cache/upload child only."""
+    try:
+        remove_direct_child_directory(parent, child, ignore_errors=True)
+    except OSError:
+        pass
 
 
 def nonempty_stem(path: Path) -> bool:
     try:
-        return path.is_file() and path.stat().st_size > 0
+        return is_storage_file(path) and path.stat().st_size > 0
     except OSError:
         return False
 
@@ -51,9 +64,12 @@ async def clear_cache(lang: str = "fr"):
     expire_stem_leases()
     if pending_stem_deliveries:
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
+    # Validate both roots before scheduling any removal.
+    require_direct_storage_path(JOBS)
+    require_direct_storage_path(UPLOADS)
     removed_jobs, removed_uploads = await asyncio.gather(
-        run_in_threadpool(clear_directory_children, JOBS),
-        run_in_threadpool(clear_directory_children, UPLOADS),
+        run_in_threadpool(clear_directory_children, JOBS, JOB_CACHE_DIRECTORIES.__contains__),
+        run_in_threadpool(clear_directory_children, UPLOADS, safe_id),
     )
     job_stems.clear()
     job_sources.clear()
@@ -118,10 +134,10 @@ async def refine_separation(payload: dict):
     mode = None
     if isinstance(project_id, str) and safe_id(project_id):
         directory = project_path(project_id)
-        mode = read_json(directory / "project.json").get("mode")
+        mode = read_project_manifest(directory)["mode"]
         candidates = [
             path for path in directory.glob("source.*")
-            if path.suffix.lower() in ALLOWED and not path.is_symlink() and path.is_file()
+            if path.suffix.lower() in ALLOWED and is_storage_file(path)
         ]
         if len(candidates) == 1:
             source = candidates[0]
@@ -129,8 +145,8 @@ async def refine_separation(payload: dict):
         source = job_sources.get(job_id)
         stem_dir = job_stems.get(job_id)
         if stem_dir:
-            mode = "simple" if (stem_dir / "no_vocals.wav").is_file() else "detailed"
-    if not source or not source.is_file() or mode not in {"simple", "detailed"}:
+            mode = "simple" if is_storage_file(stem_dir / "no_vocals.wav") else "detailed"
+    if not source or not is_storage_file(source) or mode not in {"simple", "detailed"}:
         raise with_message(ErrorCode.FILE, language, "Le fichier original est introuvable. Rouvrez un projet enregistré ou réimportez le morceau.", "The original audio is unavailable. Reopen a saved project or import the song again.", status=404)
     try:
         original = source.open("rb")
@@ -167,6 +183,8 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
 
     engine_config = ENGINE_CONFIGS[engine]
     model_name = engine_config["model"]
+    require_direct_storage_path(JOBS / model_name)
+    require_direct_storage_path(UPLOADS)
     segment = engine_config["segment"]
     # A second pass uses more overlapping windows to smooth segment boundaries.
     overlap = "0.35" if refinement else engine_config["overlap"]
@@ -196,17 +214,17 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         source = source_dir / f"audio-{digest.hexdigest()}-{pipeline_key}{suffix}"
         temporary_source.rename(source)
     except BaseException:
-        shutil.rmtree(source_dir, ignore_errors=True)
+        discard_generated_directory(UPLOADS, source_dir)
         raise
 
     try:
         duration = probe_duration(source, language)
     except BaseException:
-        shutil.rmtree(source_dir, ignore_errors=True)
+        discard_generated_directory(UPLOADS, source_dir)
         raise
     if request_id in cancelled_separations:
         cancelled_separations.discard(request_id)
-        shutil.rmtree(source_dir, ignore_errors=True)
+        discard_generated_directory(UPLOADS, source_dir)
         update_separation_state(request_id, status="cancelled", progress=0)
         raise StudioError(ErrorCode.CANCELLED, language=language)
 
@@ -216,22 +234,27 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     # of RAM in one Demucs pass. Disabling random shifts keeps Fast responsive.
     # The model name is part of the cache key because quality modes differ.
     stem_dir = JOBS / model_name / source.stem
+    try:
+        require_direct_storage_path(stem_dir)
+    except StudioError:
+        discard_generated_directory(UPLOADS, source_dir)
+        raise
     cached = complete_stems(stem_dir, filenames.values())
     cache_bytes = measure_tree_bytes(JOBS) + measure_tree_bytes(UPLOADS)
     expected_output_bytes = int(duration * 44_100 * 2 * 4 * len(filenames))
     if expected_output_bytes > MAX_DECODED_STEM_BYTES:
-        shutil.rmtree(source_dir, ignore_errors=True)
+        discard_generated_directory(UPLOADS, source_dir)
         raise with_message(ErrorCode.MEMORY, language, "Ces pistes dépasseraient la mémoire prévue pour le mixeur. Choisissez un morceau plus court ou le mode simple.", "These stems would exceed the mixer's memory limit. Choose a shorter track or Simple mode.", status=413)
     if not cached:
         if cache_bytes > MAX_CACHE_BYTES:
-            shutil.rmtree(source_dir, ignore_errors=True)
+            discard_generated_directory(UPLOADS, source_dir)
             raise with_message(ErrorCode.DISK, language, "Le cache AudioSplit dépasse 10 Gio. Videz-le dans Paramètres avant de réessayer.", "The AudioSplit cache exceeds 10 GiB. Clear it in Settings before retrying.")
         if cache_bytes + expected_output_bytes > MAX_CACHE_BYTES:
-            shutil.rmtree(source_dir, ignore_errors=True)
+            discard_generated_directory(UPLOADS, source_dir)
             raise with_message(ErrorCode.DISK, language, "Cette séparation dépasserait la limite de 10 Gio du cache. Videz-le dans Paramètres.", "This separation would exceed the 10 GiB cache limit. Clear the cache in Settings.")
         free_bytes = shutil.disk_usage(JOBS).free
         if free_bytes < expected_output_bytes + MIN_FREE_DISK_BYTES:
-            shutil.rmtree(source_dir, ignore_errors=True)
+            discard_generated_directory(UPLOADS, source_dir)
             raise StudioError(ErrorCode.DISK, language=language, technical="Insufficient disk space for separation.")
     if cached:
         job_stems[job_id] = stem_dir
@@ -252,7 +275,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     async with demucs_semaphore:
         if request_id in cancelled_separations:
             cancelled_separations.discard(request_id)
-            shutil.rmtree(source_dir, ignore_errors=True)
+            discard_generated_directory(UPLOADS, source_dir)
             update_separation_state(request_id, status="cancelled", progress=0)
             raise StudioError(ErrorCode.CANCELLED, language=language)
         # Another request may have finished this exact track while this one waited.
@@ -263,32 +286,35 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             update_separation_state(request_id, status="completed", progress=100)
             return {"jobId": job_id, "cacheHit": True, "duration": duration, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
         try:
+            # Never let Demucs overwrite files from a partial output tree.
+            if stem_dir.exists():
+                discard_generated_directory(stem_dir.parent, stem_dir)
             thread_count = str(max(1, min(4, os.cpu_count() or 1)))
             runtime_env = {**os.environ, "OMP_NUM_THREADS": thread_count, "MKL_NUM_THREADS": thread_count}
             returncode, output, was_cancelled, timed_out = await run_demucs_with_progress(command, request_id, source_dir, runtime_env)
         except (OSError, MemoryError) as exc:
-            shutil.rmtree(source_dir, ignore_errors=True)
-            shutil.rmtree(stem_dir, ignore_errors=True)
+            discard_generated_directory(UPLOADS, source_dir)
+            discard_generated_directory(stem_dir.parent, stem_dir)
             code = ErrorCode.ENGINE if isinstance(exc, FileNotFoundError) else classify_exception(exc)
             raise StudioError(code, language=language, technical="The Demucs process could not run.") from exc
         if was_cancelled:
-            shutil.rmtree(source_dir, ignore_errors=True)
-            shutil.rmtree(stem_dir, ignore_errors=True)
+            discard_generated_directory(UPLOADS, source_dir)
+            discard_generated_directory(stem_dir.parent, stem_dir)
             raise StudioError(ErrorCode.CANCELLED, language=language)
         if timed_out:
-            shutil.rmtree(source_dir, ignore_errors=True)
-            shutil.rmtree(stem_dir, ignore_errors=True)
+            discard_generated_directory(UPLOADS, source_dir)
+            discard_generated_directory(stem_dir.parent, stem_dir)
             raise StudioError(ErrorCode.TIMEOUT, language=language, technical=f"Demucs separation exceeded one hour. Model: {model_name}.\n{output}")
 
     if returncode != 0:
-        shutil.rmtree(stem_dir, ignore_errors=True)
-        shutil.rmtree(source_dir, ignore_errors=True)
+        discard_generated_directory(stem_dir.parent, stem_dir)
+        discard_generated_directory(UPLOADS, source_dir)
         code = classify_tool_failure(output, ErrorCode.MODEL)
         raise StudioError(code, language=language, technical=f"Demucs {model_name}, separation {request_id}, exit {returncode}.\n{output}")
 
     if not complete_stems(stem_dir, filenames.values()):
-        shutil.rmtree(stem_dir, ignore_errors=True)
-        shutil.rmtree(source_dir, ignore_errors=True)
+        discard_generated_directory(stem_dir.parent, stem_dir)
+        discard_generated_directory(UPLOADS, source_dir)
         raise StudioError(ErrorCode.MODEL, language=language, technical=f"Demucs {model_name} did not produce all expected stems.\n{output}")
     job_stems[job_id] = stem_dir
     job_sources[job_id] = source
@@ -305,7 +331,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
 @router.get("/api/jobs/{job_id}/{stem}")
 def stem(job_id: str, stem: str, lang: str = "fr"):
     # Never use unchecked URL values as file-system paths.
-    if stem not in {"vocals", "accompaniment", "drums", "bass", "other"} or not job_id.isalnum():
+    if stem not in {"vocals", "accompaniment", "drums", "bass", "other"} or not safe_id(job_id):
         raise HTTPException(404)
     filename = "no_vocals.wav" if stem == "accompaniment" else f"{stem}.wav"
     stem_dir = job_stems.get(job_id)
@@ -315,5 +341,3 @@ def stem(job_id: str, stem: str, lang: str = "fr"):
     if not nonempty_stem(path):
         raise StudioError(ErrorCode.FILE, status=404, language=lang, technical="The cached track is missing or empty.")
     return FileResponse(path, media_type="audio/wav", filename=f"{stem}.wav", background=BackgroundTask(acknowledge_stem_delivery, job_id, stem))
-
-

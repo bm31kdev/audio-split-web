@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .config import ROOT, MAX_AUDIO_DURATION_SECONDS
 from .errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
+from .project_store import is_direct_storage_path, is_storage_file
 from .state import (
     active_processes, cache_operation_lock, cancelled_separations,
     pending_stem_deliveries, separation_states,
@@ -70,14 +71,18 @@ def acknowledge_stem_delivery(job_id: str, stem_name: str) -> None:
 
 def measure_tree_bytes(directory: Path) -> int:
     total = 0
-    if not directory.exists():
+    if not is_direct_storage_path(directory):
         return total
-    for path in directory.rglob("*"):
-        try:
-            if path.is_file() and not path.is_symlink():
-                total += path.stat().st_size
-        except OSError:
-            continue
+    for parent, directories, filenames in os.walk(directory):
+        current = Path(parent)
+        directories[:] = [name for name in directories if is_direct_storage_path(current / name)]
+        for name in filenames:
+            path = current / name
+            try:
+                if is_storage_file(path):
+                    total += path.stat().st_size
+            except OSError:
+                continue
     return total
 
 

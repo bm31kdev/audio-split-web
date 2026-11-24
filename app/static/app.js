@@ -1,4 +1,4 @@
-import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit } from './js/audio-engine.js?v=1.7.15.4';
+import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit } from './js/audio-engine.js?v=1.7.15.6';
 import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.7.15.3';
 import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.7.15.3';
 import { libraryLabels } from './js/library-text.js?v=1.7.15.3';
@@ -18,6 +18,9 @@ import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.7.15.3';
 import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
 import { createRefineModal } from './js/stem-refinement.js?v=1.7.15.4';
+import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.6';
+import { createModalSetup } from './js/features/modal-setup.js?v=1.7.15.6';
+import { createCacheActions } from './js/features/cache-actions.js?v=1.7.15.6';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -29,6 +32,11 @@ const interactionModalReady = new Promise(resolve => { resolveInteractionModalRe
 let resolveAnalysisModalReady;
 const analysisModalReady = new Promise(resolve => { resolveAnalysisModalReady = resolve; });
 const getInteractionModal = () => interactionModal ? Promise.resolve(interactionModal) : interactionModalReady;
+const { clearAudioSplitCache, confirmClearAudioSplitCache } = createCacheActions({
+  apiJson, t, status, getLanguage,
+  formatBytes: value => formatBytes(value),
+  getInteractionModal, userFacingError,
+});
 let currentJobId = null, currentSourceName = '', currentMode = 'simple', currentEngine = 'mdx', activeProjectId = null;
 let projectDirty = false, projectSaving = false, projectRevision = 0;
 let incompatibleSaveRevision = -1;
@@ -39,6 +47,82 @@ let activeSeparationRequestId = null, separationCancelRequested = false;
 let analysisRequestId = 0, currentMusicAnalysis = null, currentAnalysisStatusKey = 'analysis.waiting', currentAnalysisFile = null, analysisPromise = Promise.resolve(null);
 let currentMixTransform = { tempoRatio: 1, pitchSemitones: 0, sourceBpm: null, targetBpm: null };
 let renderedTransform = { ...currentMixTransform }, transformBusy = false;
+const musicState = {
+  get currentAnalysisStatusKey() { return currentAnalysisStatusKey; }, set currentAnalysisStatusKey(value) { currentAnalysisStatusKey = value; },
+  get currentMusicAnalysis() { return currentMusicAnalysis; }, set currentMusicAnalysis(value) { currentMusicAnalysis = value; },
+  get currentAnalysisFile() { return currentAnalysisFile; }, set currentAnalysisFile(value) { currentAnalysisFile = value; },
+  get analysisPromise() { return analysisPromise; }, set analysisPromise(value) { analysisPromise = value; },
+  get analysisRequestId() { return analysisRequestId; }, set analysisRequestId(value) { analysisRequestId = value; },
+  get currentMixTransform() { return currentMixTransform; }, set currentMixTransform(value) { currentMixTransform = value; },
+  get renderedTransform() { return renderedTransform; }, set renderedTransform(value) { renderedTransform = value; },
+  get transformBusy() { return transformBusy; }, set transformBusy(value) { transformBusy = value; },
+  get currentJobId() { return currentJobId; },
+  get activeProjectId() { return activeProjectId; },
+  get activeSeparationRequestId() { return activeSeparationRequestId; },
+  get transformModal() { return transformModal; },
+};
+const musicEditor = createMusicEditor({
+  state: musicState,
+  analysisModalReady,
+  deps: {
+    $, tracks, automationByTrack, stemInfo, t, getLanguage, StudioUiError,
+    userFacingError, reportBrowserError, analyzeAudioFile, formatDbfs,
+    formatDuration, ensureAudioContext, apiJson, MAX_DECODED_STEM_BYTES,
+    snapshotTrackControls, renderTracks, getAudioContext, drawWaveform,
+    refreshAutomation, setTransportState, seekMix, playMix, stop,
+    updateUndoButtons, status, timelineDuration, formatTime,
+  },
+});
+const {
+  setupAnalysisKeyOptions, setAnalysisStatus, updateAnalysisOrigins,
+  setTransformStatus, defaultPitchTrack, setTransformInputs, readTransformInputs,
+  sameRenderParameters, sameTransform, syncTransformUi, renderTransform,
+  previewTransform, applyTransform, showTransformError, chooseTargetKey,
+  displayMusicAnalysis, musicalKeys,
+} = musicEditor;
+const modalState = {
+  get fxModal() { return fxModal; }, set fxModal(value) { fxModal = value; },
+  get languageModal() { return languageModal; }, set languageModal(value) { languageModal = value; },
+  get settingsModal() { return settingsModal; }, set settingsModal(value) { settingsModal = value; },
+  get releaseDetailsModal() { return releaseDetailsModal; }, set releaseDetailsModal(value) { releaseDetailsModal = value; },
+  get diagnosticsModal() { return diagnosticsModal; }, set diagnosticsModal(value) { diagnosticsModal = value; },
+  get interactionModal() { return interactionModal; }, set interactionModal(value) { interactionModal = value; },
+  get keyModal() { return keyModal; }, set keyModal(value) { keyModal = value; },
+  get transformModal() { return transformModal; }, set transformModal(value) { transformModal = value; },
+  get automationEffectModal() { return automationEffectModal; }, set automationEffectModal(value) { automationEffectModal = value; },
+  get musicAnalysisModal() { return musicAnalysisModal; }, set musicAnalysisModal(value) { musicAnalysisModal = value; },
+  get shortcutsModal() { return shortcutsModal; }, set shortcutsModal(value) { shortcutsModal = value; },
+  get panCurvesModal() { return panCurvesModal; }, set panCurvesModal(value) { panCurvesModal = value; },
+  get resolveAnalysisModalReady() { return resolveAnalysisModalReady; }, get resolveInteractionModalReady() { return resolveInteractionModalReady; },
+  get currentSourceName() { return currentSourceName; }, get currentMixTransform() { return currentMixTransform; },
+  set currentMixTransform(value) { currentMixTransform = value; }, get currentJobId() { return currentJobId; },
+  get currentMusicAnalysis() { return currentMusicAnalysis; }, get activeProjectId() { return activeProjectId; },
+  get playing() { return playing; }, get paused() { return paused; }, get playheadOffset() { return playheadOffset; },
+  get tracks() { return tracks; }, get libraryData() { return libraryData; },
+  get selectedFolderId() { return selectedFolderId; }, set selectedFolderId(value) { selectedFolderId = value; },
+};
+const initializeModalComponents = createModalSetup({
+  appState: modalState,
+  deps: {
+    $, mountModalComponents, enhanceStyledDropdowns, applyTranslations, confirmClearAudioSplitCache,
+    updateAnalysisOrigins, createMusicAnalysisModal, getSavedSeparationEngine,
+    createTransformModal, createRefineModal, getRefineSource, applyRefinedStems,
+    playMix, automationByTrack, createSpatialSceneModal, transformMixTo8D,
+    resetMix8D, settings, getAudioContext, createFxModal, stemInfo,
+    getSaturationTarget, getWidthTarget, setFxModal, createPanCurveModal,
+    generateAutomationCurvePoints, refreshAutomation, markProjectDirty, status,
+    setPanCurveModal, createAutomationEffectModal, removeTrackEffect,
+    setAutomationEffectModal, createCurveResetModal, automationLanesForTrack,
+    resetTrackCurves, t, createKeyModal, musicalKeys, chooseTargetKey,
+    setTransformInputs, createLanguageModal, createShortcutsModal,
+    createSettingsModal, bindDiagnosticsButton, createReleaseDetailsModal,
+    createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
+    renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
+    bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
+    setPlaybackLabel,
+  },
+});
+
 function captureUndoState() {
   return { payload: savePayload(), currentMixTransform: { ...currentMixTransform }, renderedTransform: { ...renderedTransform } };
 }
@@ -537,346 +621,6 @@ async function exportMix() {
     button.disabled = !Object.keys(tracks).length;
   }
 }
-function bufferDuration(buffer) { return Number(buffer?.duration) || 0; }
-$('#chooseButton').onclick = () => $('#fileInput').click();
-const musicalKeys = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-function setupAnalysisKeyOptions() {
-  const select = $('#analysisKey'), current = select.value;
-  select.innerHTML = `<option value="">${t('analysis.unknown')}</option>${musicalKeys.flatMap(note => ['major', 'minor'].map(mode => `<option value="${note} ${mode}">${note} ${t(`analysis.${mode}`)}</option>`)).join('')}`;
-  if (current) select.value = current;
-}
-function setAnalysisStatus(key, state = '') {
-  currentAnalysisStatusKey = key;
-  const target = $('#analysisStatus');
-  target.textContent = t(key);
-  target.dataset.state = state;
-}
-function confidenceLabel(value) {
-  if (value >= 0.45) return t('analysis.confidenceHigh');
-  if (value >= 0.2) return t('analysis.confidenceMedium');
-  return t('analysis.confidenceLow');
-}
-function formatRate(value) { return `${(value / 1000).toFixed(value % 1000 ? 1 : 0)} kHz`; }
-function updateAnalysisOrigins() {
-  if (!currentMusicAnalysis) return;
-  const bpm = Number($('#analysisBpm').value);
-  const changedBpm = Number.isFinite(bpm) && bpm !== currentMusicAnalysis.bpm;
-  $('#analysisBpmOrigin').textContent = changedBpm ? t('analysis.corrected') : `${t('analysis.estimated')} · ${confidenceLabel(currentMusicAnalysis.confidence)}`;
-  const key = $('#analysisKey').value;
-  const changedKey = key !== (currentMusicAnalysis.key || '');
-  $('#analysisKeyOrigin').textContent = changedKey ? t('analysis.corrected') : `${t('analysis.estimated')} · ${confidenceLabel(currentMusicAnalysis.keyConfidence)}`;
-}
-function setTransformStatus(key, state = '') {
-  const target = $('#transformStatus');
-  target.textContent = key ? t(key) : '';
-  target.dataset.state = state;
-}
-function pitchableTracks(names = Object.keys(tracks)) {
-  return names.filter(name => !['vocals', 'drums'].includes(name) && Boolean(stemInfo[name]));
-}
-function defaultPitchTrack(names = Object.keys(tracks), preferred = null) {
-  const available = pitchableTracks(names);
-  if (available.includes(preferred)) return preferred;
-  return ['other', 'accompaniment', 'bass'].find(name => available.includes(name)) || available[0] || '';
-}
-function syncPitchTrackOptions(preferred = currentMixTransform.pitchTrack) {
-  const select = $('#transformPitchTrack');
-  if (!select) return '';
-  const available = pitchableTracks();
-  const selected = defaultPitchTrack(available, preferred);
-  const signature = available.join('|');
-  if (select.dataset.trackOptions !== signature) {
-    select.innerHTML = available.length
-      ? available.map(name => `<option value="${name}">${t(stemInfo[name].titleKey)}</option>`).join('')
-      : `<option value="">${t('transform.noPitchTracks')}</option>`;
-    select.dataset.trackOptions = signature;
-  }
-  select.disabled = !available.length;
-  select.value = selected;
-  return selected;
-}
-function setTransformInputs(transform) {
-  $('#transformSourceBpm').value = transform.sourceBpm ?? '';
-  $('#transformTargetBpm').value = transform.targetBpm ?? transform.sourceBpm ?? '';
-  $('#transformSemitones').value = String(transform.pitchSemitones ?? 0);
-  syncPitchTrackOptions(transform.pitchTrack);
-  $('#chooseKeyButton').textContent = `${t('transform.chooseKey')}${transform.targetKey ? ` · ${transform.targetKey}` : ''}`;
-  syncTransformUi();
-}
-function readTransformInputs() {
-  const sourceText = $('#transformSourceBpm').value.trim();
-  const targetText = $('#transformTargetBpm').value.trim();
-  const sourceBpm = sourceText ? Number(sourceText) : null;
-  const targetBpm = targetText ? Number(targetText) : sourceBpm;
-  const pitchSemitones = Number($('#transformSemitones').value);
-  if (sourceBpm !== null && (!Number.isFinite(sourceBpm) || sourceBpm < 40 || sourceBpm > 240)) throw new StudioUiError('invalid_request', t('transform.sourceBpmMissing'));
-  if (targetText && (!Number.isFinite(targetBpm) || targetBpm < 40 || targetBpm > 240)) throw new StudioUiError('invalid_request', t('transform.tempoRangeError'));
-  if (sourceBpm === null && targetBpm !== null) throw new StudioUiError('invalid_request', t('transform.sourceBpmMissing'));
-  const tempoRatio = sourceBpm !== null && targetBpm !== null ? targetBpm / sourceBpm : 1;
-  if (tempoRatio < 0.5 || tempoRatio > 2) throw new StudioUiError('invalid_request', t('transform.tempoRangeError'));
-  if (!Number.isInteger(pitchSemitones) || pitchSemitones < -12 || pitchSemitones > 12) throw new StudioUiError('invalid_request', t('transform.pitchRangeError'));
-  const sourceKey = currentMixTransform.sourceKey || (currentJobId ? $('#analysisKey').value || currentMusicAnalysis?.key : null) || null;
-  const pitchTrack = syncPitchTrackOptions($('#transformPitchTrack').value || currentMixTransform.pitchTrack);
-  return { tempoRatio, pitchSemitones, pitchTrack, sourceBpm, targetBpm, sourceKey, targetKey: currentMixTransform.targetKey || null };
-}
-function sameRenderParameters(a, b) {
-  return Math.abs(Number(a.tempoRatio || 1) - Number(b.tempoRatio || 1)) < 0.0001
-    && Number(a.pitchSemitones || 0) === Number(b.pitchSemitones || 0)
-    && (!(Number(a.pitchSemitones || 0) || Number(b.pitchSemitones || 0)) || (a.pitchTrack || '') === (b.pitchTrack || ''));
-}
-function sameTransform(a, b) {
-  return sameRenderParameters(a, b) && (a.sourceBpm ?? null) === (b.sourceBpm ?? null)
-    && (a.targetBpm ?? null) === (b.targetBpm ?? null);
-}
-function updateTransformSummary(transform) {
-  const originalBpm = transform?.sourceBpm;
-  const targetBpm = transform?.targetBpm ?? originalBpm;
-  const pitch = Number(transform?.pitchSemitones || 0);
-  const locale = getLanguage() === 'en' ? 'en-US' : 'fr-FR';
-  const formatBpm = value => Number.isFinite(value) ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value)} BPM` : `— BPM`;
-  const signedPitch = pitch > 0 ? `+${pitch}` : String(pitch);
-  const sourceTonic = transform?.sourceKey ? ` · ${transform.sourceKey}` : '';
-  const targetTonic = transform?.targetKey ? ` · ${transform.targetKey}` : '';
-  const targetTrack = Number(transform?.pitchSemitones || 0) && transform?.pitchTrack && stemInfo[transform.pitchTrack]
-    ? ` · ${t(stemInfo[transform.pitchTrack].titleKey)}` : '';
-  const baseDuration = timelineDuration() / (Number(renderedTransform.tempoRatio) || 1);
-  const resultDuration = Number.isFinite(baseDuration) ? baseDuration * (Number(transform?.tempoRatio) || 1) : 0;
-  const durationLabel = seconds => seconds > 0 ? ` · ${formatTime(seconds)}` : '';
-  $('#transformOriginalSummary').textContent = `${formatBpm(originalBpm)}${sourceTonic}${durationLabel(baseDuration)} · ${t('transform.semitonesValue', { value: 0 })}`;
-  $('#transformResultSummary').textContent = `${formatBpm(targetBpm)}${targetTonic}${targetTrack}${durationLabel(resultDuration)} · ${t('transform.semitonesValue', { value: signedPitch })}`;
-  const warning = $('#transformQualityWarning');
-  const tempoChange = Math.abs(Number(transform?.tempoRatio || 1) - 1);
-  const qualityMayDrop = Math.abs(pitch) >= 5 || tempoChange >= 0.1;
-  warning.textContent = qualityMayDrop ? t('transform.qualityWarning') : '';
-  warning.classList.toggle('hidden', !qualityMayDrop);
-}
-function syncTransformUi() {
-  const panel = $('#transformPanel');
-  if (!panel) return;
-  const available = Object.keys(tracks).length > 0 && Boolean(currentJobId || activeProjectId);
-  $('#transformOpenButton').disabled = !available;
-  if (!available) transformModal?.close();
-  syncPitchTrackOptions($('#transformPitchTrack')?.value || currentMixTransform.pitchTrack);
-  panel.classList.toggle('hidden', !available);
-  const mismatch = !sameRenderParameters(renderedTransform, currentMixTransform);
-  $('#refineOpenButton').disabled = !available || mismatch || transformBusy || Boolean(activeSeparationRequestId);
-  $('#exportButton').disabled = !Object.keys(tracks).length || mismatch;
-  try {
-    const selected = readTransformInputs();
-    updateTransformSummary(selected);
-    if (transformBusy) return;
-    if (sameTransform(selected, currentMixTransform) && !mismatch) setTransformStatus('transform.applied');
-    else if (sameTransform(selected, renderedTransform)) setTransformStatus('transform.previewReady', 'preview');
-    else setTransformStatus('transform.pending');
-  } catch (error) {
-    updateTransformSummary(null);
-    if (!transformBusy) setTransformStatus(userFacingError(error, 'transform.error'), 'error');
-  }
-}
-function decodedMemoryBytes(buffers) {
-  return Object.values(buffers).reduce((total, buffer) => total + buffer.numberOfChannels * buffer.length * 4, 0);
-}
-async function renderTransform(transform, { startPreview = false, sourceJobId } = {}) {
-  if (transformBusy) return false;
-  if (!currentJobId && !activeProjectId) throw new StudioUiError('file', t('transform.noSource'));
-  transformBusy = true;
-  updateUndoButtons();
-  setTransformStatus('transform.rendering');
-  $('#previewTransformButton').disabled = true;
-  $('#applyTransformButton').disabled = true;
-  $('#resetTransformButton').disabled = true;
-  const requestId = window.crypto?.randomUUID
-    ? window.crypto.randomUUID().replaceAll('-', '')
-    : Array.from(window.crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
-  let progressTimer;
-  const refreshProgress = async () => {
-    try {
-      const response = await fetch(`/api/transforms/progress/${requestId}`);
-      if (!response.ok) return;
-      const progress = await response.json();
-      if (progress.status === 'rendering' && progress.total) {
-        const target = $('#transformStatus');
-        target.textContent = `${t('transform.rendering')} ${progress.completed}/${progress.total}`;
-        target.dataset.state = '';
-      }
-    } catch { /* Progress is helpful but must never interrupt the render. */ }
-  };
-  try {
-    const request = { tempoRatio: transform.tempoRatio, pitchSemitones: transform.pitchSemitones, language: getLanguage(), requestId };
-    if (transform.pitchSemitones) request.pitchTargets = transform.pitchTrack ? [transform.pitchTrack] : [];
-    if (sourceJobId) request.jobId = sourceJobId;
-    else if (activeProjectId) request.projectId = activeProjectId;
-    else request.jobId = currentJobId;
-    progressTimer = window.setInterval(refreshProgress, 500);
-    void refreshProgress();
-    const result = await apiJson('/api/transforms', { method: 'POST', body: JSON.stringify(request) });
-    if (!result.cacheHit) setTransformStatus('transform.decoding');
-    const names = Object.keys(result.stems);
-    const oldMemory = decodedMemoryBytes(tracks);
-    const rendered = {};
-    for (const name of names) {
-      const response = await fetch(result.stems[name]);
-      if (!response.ok) throw new StudioUiError('file', t('transform.noSource'));
-      const bytes = await response.arrayBuffer();
-      if (oldMemory + decodedMemoryBytes(rendered) + bytes.byteLength * 2 > MAX_DECODED_STEM_BYTES) throw new StudioUiError('memory', t('transform.memoryLimit'));
-      rendered[name] = await getAudioContext().decodeAudioData(bytes);
-    }
-    const controls = snapshotTrackControls(Object.keys(tracks));
-    const currentOffset = playing && !paused && audioCtx ? Math.max(0, audioCtx.currentTime - playStartedAt) : playheadOffset;
-    const alignedOffset = currentOffset * (Number(renderedTransform.tempoRatio) || 1) / (Number(transform.tempoRatio) || 1);
-    stop();
-    Object.keys(rendered).forEach(name => {
-      const oldDuration = tracks[name]?.duration || rendered[name].duration;
-      const scale = rendered[name].duration / oldDuration;
-      const curve = automationByTrack[name];
-      if (curve?.points?.length) curve.points = curve.points.map(point => ({ ...point, time: point.time * scale }));
-      if (curve?.lanes) Object.values(curve.lanes).forEach(points => points.forEach(point => { point.time *= scale; }));
-    });
-    Object.keys(tracks).forEach(name => delete tracks[name]);
-    Object.entries(rendered).forEach(([name, buffer]) => { tracks[name] = buffer; });
-    renderedTransform = { ...transform };
-    renderTracks(names, controls);
-    seekMix(alignedOffset, false);
-    setTransportState();
-    requestAnimationFrame(() => {
-      names.forEach(name => drawWaveform(name, tracks[name]));
-      names.forEach(refreshAutomation);
-    });
-    syncTransformUi();
-    if (startPreview) {
-      setTransformStatus('transform.previewReady', 'preview');
-      await playMix();
-    }
-    return true;
-  } finally {
-    if (progressTimer) window.clearInterval(progressTimer);
-    transformBusy = false;
-    updateUndoButtons();
-    $('#previewTransformButton').disabled = false;
-    $('#applyTransformButton').disabled = false;
-    $('#resetTransformButton').disabled = false;
-    syncTransformUi();
-  }
-}
-async function previewTransform() {
-  try { await renderTransform(readTransformInputs(), { startPreview: true }); }
-  catch (error) { showTransformError(error); }
-}
-async function applyTransform() {
-  try {
-    const selected = readTransformInputs();
-    if (!sameRenderParameters(selected, renderedTransform)) await renderTransform(selected);
-    currentMixTransform = { ...selected };
-    syncTransformUi();
-    markProjectDirty();
-    status(getLanguage() === 'en' ? 'Tempo applied to all tracks; pitch shift applied only to the selected track.' : 'Tempo appliqué à toutes les pistes ; tonalité modifiée uniquement sur la piste choisie.');
-  } catch (error) { showTransformError(error); }
-}
-function showTransformError(error) {
-  console.error('Audio transform failed.', error);
-  reportBrowserError(error, 'transform');
-  const message = userFacingError(error, 'transform.error');
-  setTransformStatus(message, 'error');
-  status(message, true);
-}
-$('#transformSourceBpm').oninput = syncTransformUi;
-$('#transformTargetBpm').oninput = syncTransformUi;
-document.querySelectorAll('[data-tempo-factor]').forEach(button => button.onclick = () => {
-  const source = Number($('#transformSourceBpm').value);
-  if (!Number.isFinite(source) || source < 40 || source > 240) { setTransformStatus('transform.sourceBpmMissing', 'error'); $('#transformSourceBpm').focus(); return; }
-  $('#transformTargetBpm').value = (source * Number(button.dataset.tempoFactor)).toFixed(1).replace(/\.0$/, '');
-  syncTransformUi();
-});
-$('#transformSemitones').onchange = syncTransformUi;
-$('#transformPitchTrack').onchange = syncTransformUi;
-function normalizedKey(value) { return String(value || '').replace('♯', '#').trim(); }
-function keySemitone(value) {
-  const note = normalizedKey(value).split(/\s+/)[0];
-  const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  return notes.indexOf(note);
-}
-function chooseTargetKey(value) {
-  if (!Object.keys(tracks).some(name => !['vocals', 'drums'].includes(name))) { status(t('key.noInstrumentTracks'), true); return false; }
-  const sourceKey = currentMixTransform.sourceKey || (currentJobId ? $('#analysisKey').value || currentMusicAnalysis?.key : null);
-  const sourceMode = String(sourceKey || '').toLowerCase().endsWith('minor') ? 'minor' : 'major';
-  if (!String(value).toLowerCase().endsWith(sourceMode)) { status(t('key.modeMismatch'), true); return false; }
-  const from = keySemitone(sourceKey), to = keySemitone(value);
-  if (from < 0 || to < 0) { status(t('key.sourceMissing'), true); return false; }
-  let shift = (to - from + 12) % 12;
-  if (shift > 6) shift -= 12;
-  currentMixTransform = { ...currentMixTransform, pitchSemitones: shift, sourceKey, targetKey: value };
-  $('#transformSemitones').value = String(shift);
-  setTransformInputs(currentMixTransform);
-  void applyTransform();
-  return true;
-}
-$('#previewTransformButton').onclick = () => void previewTransform();
-$('#applyTransformButton').onclick = () => void applyTransform();
-$('#resetTransformButton').onclick = () => {
-  const sourceBpm = Number($('#transformSourceBpm').value) || null;
-  $('#transformTargetBpm').value = sourceBpm ?? '';
-  $('#transformSemitones').value = '0';
-  currentMixTransform = { ...currentMixTransform, tempoRatio: 1, pitchSemitones: 0, targetBpm: sourceBpm, targetKey: currentMixTransform.sourceKey || null };
-  setTransformInputs(currentMixTransform);
-  void applyTransform();
-};
-function displayMusicAnalysis(result) {
-  currentMusicAnalysis = result;
-  $('#analysisDuration').textContent = formatDuration(result.duration);
-  $('#analysisChannels').textContent = result.channels === 1 ? t('analysis.mono') : `${result.channels} ${t('analysis.channelsShort')}`;
-  $('#analysisSampleRate').textContent = formatRate(result.sampleRate);
-  $('#analysisBitDepth').textContent = result.bitDepth ? `${result.bitDepth} bits` : t('analysis.notAvailable');
-  $('#analysisPeak').textContent = formatDbfs(result.peakDbfs);
-  $('#analysisRms').textContent = formatDbfs(result.rmsDbfs);
-  $('#analysisMeter').textContent = result.meter ? `${result.meter} · ${confidenceLabel(result.meterConfidence)}` : '—';
-  $('#analysisBpm').value = result.bpm ?? '';
-  $('#analysisBpm').disabled = false;
-  setupAnalysisKeyOptions();
-  $('#analysisKey').value = result.key || '';
-  $('#analysisKey').disabled = false;
-  updateAnalysisOrigins();
-  setAnalysisStatus(result.confidence >= 0.2 && result.keyConfidence >= 0.05 ? 'analysis.complete' : 'analysis.lowConfidence', result.confidence >= 0.2 && result.keyConfidence >= 0.05 ? '' : 'uncertain');
-}
-$('#fileInput').onchange = async (event) => {
-  const file = event.target.files[0];
-  await analysisModalReady;
-  const requestId = ++analysisRequestId;
-  currentAnalysisFile = file || null;
-  analysisPromise = Promise.resolve(null);
-  currentMusicAnalysis = null;
-  $('#analysisBpm').value = '';
-  $('#analysisKey').value = '';
-  $('#fileName').textContent = file ? file.name : '';
-  $('#separateButton').disabled = !file;
-  $('#analysisBpm').disabled = true;
-  $('#analysisKey').disabled = true;
-  if (file) {
-    $('#analysisDuration').textContent = $('#analysisChannels').textContent = $('#analysisSampleRate').textContent = $('#analysisBitDepth').textContent = $('#analysisPeak').textContent = $('#analysisRms').textContent = $('#analysisMeter').textContent = '—';
-    setAnalysisStatus('analysis.decoding');
-    analysisPromise = (async () => {
-      try {
-        const result = await analyzeAudioFile(file, ensureAudioContext(), stage => {
-          if (requestId === analysisRequestId) setAnalysisStatus(stage === 'decoding' ? 'analysis.decoding' : 'analysis.calculating');
-        });
-        if (requestId === analysisRequestId) displayMusicAnalysis(result);
-        return result;
-      } catch (error) {
-        console.warn('Local music analysis could not complete.', error);
-        if (requestId === analysisRequestId) {
-          reportBrowserError(error, 'analysis');
-          $('#analysisBpm').disabled = false;
-          setupAnalysisKeyOptions();
-          $('#analysisKey').disabled = false;
-          setAnalysisStatus('analysis.error', 'error');
-        }
-        return null;
-      }
-    })();
-    await analysisPromise;
-  }
-  status('');
-};
-
 async function separateAudio() {
   const file = $('#fileInput').files[0];
   if (!file) return;
@@ -1009,34 +753,6 @@ $('#cancelSeparationButton').onclick = async () => {
     status(userFacingError(error, 'status.cancelError'), true);
   }
 };
-
-async function clearAudioSplitCache() {
-  const button = $('#clearCacheButton');
-  if (button) button.disabled = true;
-  try {
-    const data = await apiJson(`/api/cache?lang=${getLanguage()}`, { method: 'DELETE' });
-    const total = data.removedJobs + data.removedUploads;
-    status(t('status.cacheCleared', { count: total, plural: total > 1 ? 's' : '' }));
-  } catch (error) {
-    console.error('AudioSplit cache could not be cleared.', error);
-    status(userFacingError(error, 'status.actionError'), true);
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
-async function confirmClearAudioSplitCache() {
-  let confirmationText = t('cache.confirm').split('\n\n').slice(1).join('\n\n');
-  try {
-    const { storage = {} } = await apiJson('/api/library');
-    const details = getLanguage() === 'en'
-      ? `\n\nCurrent AudioSplit temporary data:\n• Previous separations: ${formatBytes(storage.jobBytes)}\n• Temporary imported audio copies: ${formatBytes(storage.uploadBytes)}\n• Total cache limit: ${formatBytes(storage.cacheLimitBytes)}\n\nSaved projects (${formatBytes(storage.libraryBytes)}) will be kept.`
-      : `\n\nDonnées temporaires AudioSplit actuelles :\n• Séparations déjà calculées : ${formatBytes(storage.jobBytes)}\n• Copies temporaires des musiques importées : ${formatBytes(storage.uploadBytes)}\n• Limite totale du cache : ${formatBytes(storage.cacheLimitBytes)}\n\nLes projets enregistrés (${formatBytes(storage.libraryBytes)}) seront conservés.`;
-    confirmationText += details;
-  } catch (error) { console.warn('Could not read cache size before confirmation.', error); }
-  const dialogs = await getInteractionModal();
-  if (await dialogs.confirm({ title: t('cache.clear'), description: t('interaction.cacheDescription'), message: confirmationText, preserveLines: true, danger: true, acceptLabel: t('cache.clear') })) void clearAudioSplitCache();
-}
 
 $('#separateButton').onclick = () => { void separateAudio(); };
 $('#playButton').onclick = () => { trackCutStart = null; void playMix(); };
@@ -1236,171 +952,6 @@ document.addEventListener('keydown', event => {
 });
 applyTranslations();
 setTransportState();
-// Modal HTML is loaded separately so individual dialogs can evolve independently.
-async function initializeModalComponents() {
-  try {
-    await mountModalComponents($('#modalRoot'));
-    enhanceStyledDropdowns($('#modalRoot'));
-    applyTranslations();
-    $('#analysisBpm').oninput = updateAnalysisOrigins;
-    $('#analysisKey').onchange = updateAnalysisOrigins;
-    musicAnalysisModal = createMusicAnalysisModal({
-      validate: () => {
-        const bpm = $('#analysisBpm');
-        return !bpm.value || bpm.reportValidity();
-      },
-    });
-    resolveAnalysisModalReady(musicAnalysisModal);
-    $('#clearCacheButton').onclick = () => { void confirmClearAudioSplitCache(); };
-    const separationEngineSelect = $('#separationEngineSelect');
-    separationEngineSelect.value = getSavedSeparationEngine();
-    separationEngineSelect.onchange = () => {
-      try { localStorage.setItem('audiosplit.separationEngine', separationEngineSelect.value); }
-      catch (error) { console.warn('Could not persist the separation model preference.', error); }
-    };
-    transformModal = createTransformModal($('#transformOpenButton'));
-    createRefineModal($('#refineOpenButton'), {
-      getSource: getRefineSource,
-      onApply: applyRefinedStems,
-      onAudition: async () => { if (playing && !paused) await playMix(); },
-    });
-    createSpatialSceneModal($('#spatialize8dButton'), {
-      getInitialScene: () => Object.values(automationByTrack)
-        .find(state => state.spatial3d?.enabled && state.spatial3d.waypoints?.length)?.spatial3d,
-      onApply: transformMixTo8D,
-      onReset: resetMix8D,
-      getAuditionTracks: () => ({
-        offset: playheadOffset,
-        entries: Object.entries(tracks).map(([name, buffer]) => {
-          const config = settings(name, playheadOffset);
-          return { buffer, volume: config.muted ? 0 : config.volume };
-        }),
-      }),
-      onPreviewStart: async () => {
-        if (!playing || paused) return false;
-        await playMix();
-        return paused;
-      },
-      onPreviewEnd: async () => { if (playing && paused) await playMix(); },
-    });
-    fxModal = createFxModal({
-      stemInfo,
-      getSaturationTarget,
-      getWidthTarget,
-      getActiveEffects: (name) => automationByTrack[name]?.activeEffects || [],
-    });
-    setFxModal(fxModal);
-    panCurvesModal = createPanCurveModal({
-      getTrackLabel: name => t(stemInfo[name]?.titleKey || 'stem.accompaniment'),
-      getActiveLane: name => automationByTrack[name]?.activeLane || 'pan',
-      onApply: (name, preset, lane) => {
-        const points = generateAutomationCurvePoints(name, preset, lane);
-        if (!points || !automationByTrack[name]) return false;
-        if (lane === 'pan') automationByTrack[name].points = points;
-        else { automationByTrack[name].lanes ||= {}; automationByTrack[name].lanes[lane] = points; }
-        automationByTrack[name].activeLane = lane;
-        automationByTrack[name].selected = 0;
-        refreshAutomation(name);
-        markProjectDirty();
-        status(t('panCurves.applied', { parameter: t(`automation.param.${lane}`) }));
-        return true;
-      },
-    });
-    setPanCurveModal(panCurvesModal);
-    automationEffectModal = createAutomationEffectModal({
-      getTrackLabel: name => t(stemInfo[name]?.titleKey || 'stem.accompaniment'),
-      onRemove: (name, lane) => {
-        if (removeTrackEffect(name, lane)) status(t('automation.effectRemoved'));
-      },
-    });
-    setAutomationEffectModal(automationEffectModal);
-    const curveResetModal = createCurveResetModal({
-      getTrackLabel: name => t(stemInfo[name].titleKey),
-      getLanes: automationLanesForTrack,
-      getActiveLane: name => automationByTrack[name]?.activeLane,
-      onReset: (name, lane) => {
-        if (!resetTrackCurves(name, lane)) return false;
-        status(lane === null ? t('curveReset.allDone') : t('curveReset.singleDone', { parameter: t(`automation.param.${lane}`) }));
-        return true;
-      },
-    });
-    $('#tracks').addEventListener('click', event => {
-      const button = event.target.closest('[data-track-reset]');
-      if (button) curveResetModal.open(button.dataset.trackReset, button);
-    });
-    keyModal = createKeyModal($('#chooseKeyButton'), {
-      getKeys: sourceKey => {
-        const mode = String(sourceKey || '').toLowerCase().endsWith('minor') ? 'minor' : 'major';
-        return musicalKeys.flatMap(note => ['major', 'minor'].map(keyMode => ({ value: `${note} ${keyMode}`, label: `${note} ${t(`analysis.${keyMode}`)}`, disabled: !sourceKey || keyMode !== mode })));
-      },
-      getAllKeys: () => musicalKeys.flatMap(note => ['major', 'minor'].map(mode => ({ value: `${note} ${mode}`, label: `${note} ${t(`analysis.${mode}`)}` }))),
-      getSourceKey: () => currentMixTransform.sourceKey || (currentJobId ? $('#analysisKey').value || currentMusicAnalysis?.key : null),
-      onSourceChoose: sourceKey => { currentMixTransform = { ...currentMixTransform, sourceKey, targetKey: sourceKey, pitchSemitones: 0 }; $('#transformSemitones').value = '0'; setTransformInputs(currentMixTransform); markProjectDirty(); },
-      getCurrentKey: () => currentMixTransform.targetKey,
-      onChoose: chooseTargetKey,
-    });
-    languageModal = createLanguageModal($('#languageButton'));
-    shortcutsModal = createShortcutsModal($('#shortcutsButton'));
-    settingsModal = createSettingsModal($('#settingsButton'));
-    const diagnosticsButton = $('#diagnosticsButton');
-    if (diagnosticsButton) diagnosticsModal = bindDiagnosticsButton(diagnosticsButton, $('#settingsButton'), settingsModal.close, $('#modalRoot'));
-    releaseDetailsModal = createReleaseDetailsModal($('#releaseDetailsButton'));
-    interactionModal = createInteractionModal();
-    resolveInteractionModalReady(interactionModal);
-    $('#libraryButton').textContent = getLanguage() === 'en' ? 'Projects' : 'Projets';
-    $('#projectsBackButton').onclick = () => showAppPage('home');
-    $('#projectsBackButton').onclick = () => showAppPage('home');
-    $('#projectNameInput').value = currentSourceName.replace(/\.[^.]+$/, '');
-    $('#projectNameInput').oninput = () => {
-      markProjectDirty();
-      setPlaybackLabel($('#projectNameInput').value.trim() || currentSourceName.replace(/\.[^.]+$/, ''));
-    };
-    $('#createFolderButton').onclick = async () => {
-      const input = $('#newFolderName'), name = input.value.trim();
-      if (!name) { input.focus(); return; }
-      try { const folder = await apiJson('/api/library/folders', { method: 'POST', body: JSON.stringify({ name }) }); selectedFolderId = folder.id; input.value = ''; await refreshLibrary(); }
-      catch (error) { status(userFacingError(error, 'status.actionError'), true); }
-    };
-    $('#importProjectButton').onclick = () => $('#projectArchiveInput').click();
-    $('#projectArchiveInput').onchange = async event => {
-      const file = event.target.files[0], folderId = selectedFolderId || $('#saveFolderSelect').value;
-      if (!file) return;
-      if (!folderId) { status(libraryLabels().needFolder, true); event.target.value = ''; return; }
-      const form = new FormData();
-      form.append('file', file);
-      $('#importProjectButton').disabled = true;
-      try {
-        const imported = await apiJson(`/api/library/folders/${folderId}/projects/import`, { method: 'POST', body: form });
-        selectedFolderId = folderId;
-        await refreshLibrary();
-        status(imported.renamed ? libraryLabels().importedDuplicate(imported.name) : libraryLabels().imported);
-      } catch (error) {
-        console.error('Project archive import failed.', error);
-        reportBrowserError(error, 'project');
-        status(error instanceof StudioUiError && error.message ? userFacingError(error, 'status.actionError') : libraryLabels().importError, true);
-      } finally {
-        $('#importProjectButton').disabled = false;
-        event.target.value = '';
-      }
-    };
-    $('#saveProjectButton').onclick = () => void saveCurrentProject();
-    $('#saveMixAsProjectButton').onclick = () => {
-      if (activeProjectId) void saveCurrentProject();
-      else void openProjectSavePanel();
-    };
-    $('#saveFolderSelect').onchange = event => { selectedFolderId = event.target.value || null; };
-    $('#projectSearchInput').oninput = () => renderLibrary();
-    $('#projectSortSelect').onchange = () => renderLibrary();
-    bindFxButtons();
-    try { await refreshLibrary(); } catch (error) { console.info('Local project library is not available yet.', error); }
-    showAppPage(location.hash.slice(1) || 'projects');
-  } catch (error) {
-    // A missing component should not block audio separation or mixing.
-    console.error('Modal components could not be loaded.', error);
-    reportBrowserError(error, 'startup');
-    resolveAnalysisModalReady(null);
-  }
-}
 onLanguageChange(() => {
   enhanceStyledDropdowns(document);
   $('#libraryButton').textContent = getLanguage() === 'en' ? 'Projects' : 'Projets';

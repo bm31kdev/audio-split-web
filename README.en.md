@@ -73,6 +73,16 @@ GitHub Actions runs Ruff, JavaScript syntax checks with Node.js, and the Pytest 
 
 The tests use generated WAVs and temporary directories. Demucs and FFmpeg are simulated. To run only the tests that do not require a browser, add `-m 'not browser'` to the Pytest command.
 
+## Code layout
+
+- `app/main.py` assembles the FastAPI application and serves the interface.
+- `app/api/routes/` contains project, separation, transformation, and diagnostics routes.
+- `app/api/middleware/` centralizes request size limits and local HTTP protections.
+- `app/services/` contains project storage, audio runtime, engines, temporary state, and logs.
+- `app/static/js/features/` groups the music analysis, tempo/key, and modal setup controllers.
+- `app/static/js/ui/` contains shared interface elements such as the Dynamic Island; `app/static/js/effects/` contains audio effects.
+- `tests/` contains API, audio, and browser tests.
+
 ## Contributing
 
 The server uses Python and FastAPI; Demucs handles source separation. The interface and Web Audio mixer are in `app/static/`. API routes and the local project library are split into modules under `app/`. The app does not use a database.

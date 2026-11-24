@@ -73,6 +73,16 @@ GitHub Actions lance Ruff, la vérification de la syntaxe JavaScript avec Node.j
 
 Les tests utilisent des WAV générés et des dossiers temporaires. Demucs et FFmpeg sont simulés. Pour lancer seulement les tests sans navigateur, ajoutez `-m 'not browser'` à la commande Pytest.
 
+## Organisation du code
+
+- `app/main.py` assemble l’application FastAPI et sert l’interface.
+- `app/api/routes/` regroupe les routes de projets, de séparation, de transformation et de diagnostics.
+- `app/api/middleware/` centralise les limites de requêtes et les protections HTTP locales.
+- `app/services/` contient le stockage des projets, le runtime audio, les moteurs, l’état temporaire et les journaux.
+- `app/static/js/features/` regroupe les contrôleurs d’analyse musicale, de tempo/tonalité et d’initialisation des modaux.
+- `app/static/js/ui/` contient les éléments d’interface transversaux, comme la Dynamic Island ; `app/static/js/effects/` contient les effets audio.
+- `tests/` contient les tests API, audio et navigateur.
+
 ## Pour contribuer
 
 Le serveur est écrit en Python avec FastAPI ; Demucs réalise la séparation. L’interface et le mixeur Web Audio sont dans `app/static/`. Les routes et la bibliothèque locale sont organisées en modules sous `app/`. Il n’y a pas de base de données.

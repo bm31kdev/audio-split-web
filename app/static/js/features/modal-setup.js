@@ -1,0 +1,187 @@
+export function createModalSetup({ appState, deps }) {
+  const {
+    $, mountModalComponents, enhanceStyledDropdowns, applyTranslations, confirmClearAudioSplitCache,
+    updateAnalysisOrigins, createMusicAnalysisModal, getSavedSeparationEngine,
+    createTransformModal, createRefineModal, getRefineSource, applyRefinedStems,
+    playMix, automationByTrack, createSpatialSceneModal, transformMixTo8D,
+    resetMix8D, settings, getAudioContext, createFxModal, stemInfo,
+    getSaturationTarget, getWidthTarget, setFxModal, createPanCurveModal,
+    generateAutomationCurvePoints, refreshAutomation, markProjectDirty, status,
+    setPanCurveModal, createAutomationEffectModal, removeTrackEffect,
+    setAutomationEffectModal, createCurveResetModal, automationLanesForTrack,
+    resetTrackCurves, t, createKeyModal, musicalKeys, chooseTargetKey,
+    setTransformInputs, createLanguageModal, createShortcutsModal,
+    createSettingsModal, bindDiagnosticsButton, createReleaseDetailsModal,
+    createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
+    renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
+    bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
+    setPlaybackLabel,
+  } = deps;
+// Modal HTML is loaded separately so individual dialogs can evolve independently.
+async function initializeModalComponents() {
+  try {
+    await mountModalComponents($('#modalRoot'));
+    enhanceStyledDropdowns($('#modalRoot'));
+    applyTranslations();
+    $('#analysisBpm').oninput = updateAnalysisOrigins;
+    $('#analysisKey').onchange = updateAnalysisOrigins;
+    appState.musicAnalysisModal = createMusicAnalysisModal({
+      validate: () => {
+        const bpm = $('#analysisBpm');
+        return !bpm.value || bpm.reportValidity();
+      },
+    });
+    appState.resolveAnalysisModalReady(appState.musicAnalysisModal);
+    $('#clearCacheButton').onclick = () => { void confirmClearAudioSplitCache(); };
+    const separationEngineSelect = $('#separationEngineSelect');
+    separationEngineSelect.value = getSavedSeparationEngine();
+    separationEngineSelect.onchange = () => {
+      try { localStorage.setItem('audiosplit.separationEngine', separationEngineSelect.value); }
+      catch (error) { console.warn('Could not persist the separation model preference.', error); }
+    };
+    appState.transformModal = createTransformModal($('#transformOpenButton'));
+    createRefineModal($('#refineOpenButton'), {
+      getSource: getRefineSource,
+      onApply: applyRefinedStems,
+      onAudition: async () => { if (appState.playing && !appState.paused) await playMix(); },
+    });
+    createSpatialSceneModal($('#spatialize8dButton'), {
+      getInitialScene: () => Object.values(automationByTrack)
+        .find(state => state.spatial3d?.enabled && state.spatial3d.waypoints?.length)?.spatial3d,
+      onApply: transformMixTo8D,
+      onReset: resetMix8D,
+      getAuditionTracks: () => ({
+        offset: appState.playheadOffset,
+        entries: Object.entries(appState.tracks).map(([name, buffer]) => {
+          const config = settings(name, appState.playheadOffset);
+          return { buffer, volume: config.muted ? 0 : config.volume };
+        }),
+      }),
+      onPreviewStart: async () => {
+        if (!appState.playing || appState.paused) return false;
+        await playMix();
+        return appState.paused;
+      },
+      onPreviewEnd: async () => { if (appState.playing && appState.paused) await playMix(); },
+    });
+    appState.fxModal = createFxModal({
+      stemInfo,
+      getSaturationTarget,
+      getWidthTarget,
+      getActiveEffects: (name) => automationByTrack[name]?.activeEffects || [],
+    });
+    setFxModal(appState.fxModal);
+    appState.panCurvesModal = createPanCurveModal({
+      getTrackLabel: name => t(stemInfo[name]?.titleKey || 'stem.accompaniment'),
+      getActiveLane: name => automationByTrack[name]?.activeLane || 'pan',
+      onApply: (name, preset, lane) => {
+        const points = generateAutomationCurvePoints(name, preset, lane);
+        if (!points || !automationByTrack[name]) return false;
+        if (lane === 'pan') automationByTrack[name].points = points;
+        else { automationByTrack[name].lanes ||= {}; automationByTrack[name].lanes[lane] = points; }
+        automationByTrack[name].activeLane = lane;
+        automationByTrack[name].selected = 0;
+        refreshAutomation(name);
+        markProjectDirty();
+        status(t('panCurves.applied', { parameter: t(`automation.param.${lane}`) }));
+        return true;
+      },
+    });
+    setPanCurveModal(appState.panCurvesModal);
+    appState.automationEffectModal = createAutomationEffectModal({
+      getTrackLabel: name => t(stemInfo[name]?.titleKey || 'stem.accompaniment'),
+      onRemove: (name, lane) => {
+        if (removeTrackEffect(name, lane)) status(t('automation.effectRemoved'));
+      },
+    });
+    setAutomationEffectModal(appState.automationEffectModal);
+    const curveResetModal = createCurveResetModal({
+      getTrackLabel: name => t(stemInfo[name].titleKey),
+      getLanes: automationLanesForTrack,
+      getActiveLane: name => automationByTrack[name]?.activeLane,
+      onReset: (name, lane) => {
+        if (!resetTrackCurves(name, lane)) return false;
+        status(lane === null ? t('curveReset.allDone') : t('curveReset.singleDone', { parameter: t(`automation.param.${lane}`) }));
+        return true;
+      },
+    });
+    $('#tracks').addEventListener('click', event => {
+      const button = event.target.closest('[data-track-reset]');
+      if (button) curveResetModal.open(button.dataset.trackReset, button);
+    });
+    appState.keyModal = createKeyModal($('#chooseKeyButton'), {
+      getKeys: sourceKey => {
+        const mode = String(sourceKey || '').toLowerCase().endsWith('minor') ? 'minor' : 'major';
+        return musicalKeys.flatMap(note => ['major', 'minor'].map(keyMode => ({ value: `${note} ${keyMode}`, label: `${note} ${t(`analysis.${keyMode}`)}`, disabled: !sourceKey || keyMode !== mode })));
+      },
+      getAllKeys: () => musicalKeys.flatMap(note => ['major', 'minor'].map(mode => ({ value: `${note} ${mode}`, label: `${note} ${t(`analysis.${mode}`)}` }))),
+      getSourceKey: () => appState.currentMixTransform.sourceKey || (appState.currentJobId ? $('#analysisKey').value || appState.currentMusicAnalysis?.key : null),
+      onSourceChoose: sourceKey => { appState.currentMixTransform = { ...appState.currentMixTransform, sourceKey, targetKey: sourceKey, pitchSemitones: 0 }; $('#transformSemitones').value = '0'; setTransformInputs(appState.currentMixTransform); markProjectDirty(); },
+      getCurrentKey: () => appState.currentMixTransform.targetKey,
+      onChoose: chooseTargetKey,
+    });
+    appState.languageModal = createLanguageModal($('#languageButton'));
+    appState.shortcutsModal = createShortcutsModal($('#shortcutsButton'));
+    appState.settingsModal = createSettingsModal($('#settingsButton'));
+    const diagnosticsButton = $('#diagnosticsButton');
+    if (diagnosticsButton) appState.diagnosticsModal = bindDiagnosticsButton(diagnosticsButton, $('#settingsButton'), appState.settingsModal.close, $('#modalRoot'));
+    appState.releaseDetailsModal = createReleaseDetailsModal($('#releaseDetailsButton'));
+    appState.interactionModal = createInteractionModal();
+    appState.resolveInteractionModalReady(appState.interactionModal);
+    $('#libraryButton').textContent = getLanguage() === 'en' ? 'Projects' : 'Projets';
+    $('#projectsBackButton').onclick = () => showAppPage('home');
+    $('#projectsBackButton').onclick = () => showAppPage('home');
+    $('#projectNameInput').value = appState.currentSourceName.replace(/\.[^.]+$/, '');
+    $('#projectNameInput').oninput = () => {
+      markProjectDirty();
+      setPlaybackLabel($('#projectNameInput').value.trim() || appState.currentSourceName.replace(/\.[^.]+$/, ''));
+    };
+    $('#createFolderButton').onclick = async () => {
+      const input = $('#newFolderName'), name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      try { const folder = await apiJson('/api/library/folders', { method: 'POST', body: JSON.stringify({ name }) }); appState.selectedFolderId = folder.id; input.value = ''; await refreshLibrary(); }
+      catch (error) { status(userFacingError(error, 'status.actionError'), true); }
+    };
+    $('#importProjectButton').onclick = () => $('#projectArchiveInput').click();
+    $('#projectArchiveInput').onchange = async event => {
+      const file = event.target.files[0], folderId = appState.selectedFolderId || $('#saveFolderSelect').value;
+      if (!file) return;
+      if (!folderId) { status(libraryLabels().needFolder, true); event.target.value = ''; return; }
+      const form = new FormData();
+      form.append('file', file);
+      $('#importProjectButton').disabled = true;
+      try {
+        const imported = await apiJson(`/api/library/folders/${folderId}/projects/import`, { method: 'POST', body: form });
+        appState.selectedFolderId = folderId;
+        await refreshLibrary();
+        status(imported.renamed ? libraryLabels().importedDuplicate(imported.name) : libraryLabels().imported);
+      } catch (error) {
+        console.error('Project archive import failed.', error);
+        reportBrowserError(error, 'project');
+        status(error instanceof StudioUiError && error.message ? userFacingError(error, 'status.actionError') : libraryLabels().importError, true);
+      } finally {
+        $('#importProjectButton').disabled = false;
+        event.target.value = '';
+      }
+    };
+    $('#saveProjectButton').onclick = () => void saveCurrentProject();
+    $('#saveMixAsProjectButton').onclick = () => {
+      if (appState.activeProjectId) void saveCurrentProject();
+      else void openProjectSavePanel();
+    };
+    $('#saveFolderSelect').onchange = event => { appState.selectedFolderId = event.target.value || null; };
+    $('#projectSearchInput').oninput = () => renderLibrary();
+    $('#projectSortSelect').onchange = () => renderLibrary();
+    bindFxButtons();
+    try { await refreshLibrary(); } catch (error) { console.info('Local project library is not available yet.', error); }
+    showAppPage(location.hash.slice(1) || 'projects');
+  } catch (error) {
+    // A missing component should not block audio separation or mixing.
+    console.error('Modal components could not be loaded.', error);
+    reportBrowserError(error, 'startup');
+    appState.resolveAnalysisModalReady(null);
+  }
+}
+
+  return initializeModalComponents;
+}

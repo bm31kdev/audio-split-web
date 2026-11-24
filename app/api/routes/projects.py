@@ -18,21 +18,21 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from .config import (
+from ...config import (
     ALLOWED, LIBRARY, MAX_LIBRARY_BYTES, MAX_MANIFEST_BYTES, MAX_PROJECT_ARCHIVE_BYTES, MIN_FREE_DISK_BYTES,
     JOBS, UPLOADS,
 )
-from .errors import ErrorCode, StudioError, classify_exception
-from .state import job_sources, job_stems
-from .runtime import measure_tree_bytes, remove_temp_file, serialized_cache_operation
+from ...errors import ErrorCode, StudioError, classify_exception
+from ...services.state import job_sources, job_stems
+from ...services.runtime import measure_tree_bytes, remove_temp_file, serialized_cache_operation
 
-from .project_store import (
+from ...services.project_store import (
     folder_path, has_manifest, is_direct_storage_path, is_storage_file, project_path, read_folder_manifest,
     read_project_manifest, remove_direct_child_directory, require_direct_storage_path, safe_id,
     validate_project_manifest, validate_project_state, validate_mix_transform,
     strip_transient_automation_fields, write_json_atomic,
 )
-from .separation_engines import SUPPORTED_ENGINES, normalize_engine
+from ...services.separation_engines import SUPPORTED_ENGINES, normalize_engine
 
 router = APIRouter()
 project_recovery_status = {"restored": 0, "discarded": 0}

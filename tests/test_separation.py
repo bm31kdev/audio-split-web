@@ -5,7 +5,8 @@ from uuid import uuid4
 
 import pytest
 
-from app import runtime, separation_routes, state
+from app.services import runtime, state
+from app.api.routes import separation as separation_routes
 
 
 @pytest.mark.parametrize(("upload", "expected"), [

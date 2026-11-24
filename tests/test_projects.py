@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from app import project_routes
+from app.api.routes import projects as project_routes
 from app.errors import StudioError
 
 

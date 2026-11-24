@@ -3,7 +3,9 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app import diagnostics, main, separation_routes
+from app import main
+from app.services import diagnostics
+from app.api.routes import separation as separation_routes
 
 DIAGNOSTIC_HEADERS = {"X-AudioSplit-Diagnostics": "1"}
 PERSONAL_PATH = r"C:\Users\test-person\Desktop\private mix\track.wav"

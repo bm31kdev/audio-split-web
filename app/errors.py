@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import diagnostics
+from .services import diagnostics
 
 
 class ErrorCode(StrEnum):

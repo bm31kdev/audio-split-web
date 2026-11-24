@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import pytest
 
-from app import project_routes, project_store
+from app.services import project_store
+from app.api.routes import projects as project_routes
 
 
 def interrupt_python(script, *arguments):
@@ -31,7 +32,7 @@ def test_process_exit_at_atomic_manifest_replacement(tmp_path, when):
         import os
         import sys
         from pathlib import Path
-        from app import project_store
+        from app.services import project_store
 
         manifest, when, payload = Path(sys.argv[1]), sys.argv[2], json.loads(sys.argv[3])
         replace = os.replace
@@ -105,7 +106,9 @@ def test_restart_after_a_real_process_exit_during_project_save(client, open_clie
         from uuid import UUID
 
         from fastapi.testclient import TestClient
-        from app import diagnostics, main, project_routes, project_store, state
+        from app import main
+        from app.services import diagnostics, project_store, state
+        from app.api.routes import projects as project_routes
 
         library, source, stems, logs = map(Path, sys.argv[1:5])
         job_id, folder_id, new_id, phase = sys.argv[5:]

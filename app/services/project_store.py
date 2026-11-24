@@ -14,8 +14,8 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from .config import LIBRARY, MAX_MANIFEST_BYTES
-from .errors import ErrorCode, StudioError
+from ..config import LIBRARY, MAX_MANIFEST_BYTES
+from ..errors import ErrorCode, StudioError
 from .separation_engines import SUPPORTED_ENGINES
 
 _MANIFEST_LOCK = threading.RLock()

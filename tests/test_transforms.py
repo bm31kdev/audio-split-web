@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from app import transform_routes
+from app.api.routes import transforms as transform_routes
 
 
 def test_noop_uses_saved_audio_without_calling_ffmpeg(client, saved_project, monkeypatch, wav_bytes):

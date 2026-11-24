@@ -11,8 +11,8 @@ from pathlib import Path
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from .config import ROOT, MAX_AUDIO_DURATION_SECONDS
-from .errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
+from ..config import ROOT, MAX_AUDIO_DURATION_SECONDS
+from ..errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
 from .project_store import is_direct_storage_path, is_storage_file
 from .state import (
     active_processes, cache_operation_lock, cancelled_separations,

@@ -4,8 +4,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import diagnostics
-from .errors import ErrorCode, StudioError
+from ...services import diagnostics
+from ...errors import ErrorCode, StudioError
 
 router = APIRouter(prefix="/api/diagnostics")
 

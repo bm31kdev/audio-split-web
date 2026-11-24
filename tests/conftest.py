@@ -10,7 +10,9 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app import diagnostics, main, project_routes, project_store, runtime, separation_routes, state, transform_routes
+from app import main
+from app.services import diagnostics, project_store, runtime, state
+from app.api.routes import projects as project_routes, separation as separation_routes, transforms as transform_routes
 
 
 @pytest.fixture

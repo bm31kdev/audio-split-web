@@ -11,7 +11,8 @@ import pytest
 import uvicorn
 from playwright.sync_api import expect
 
-from app import main, separation_routes
+from app import main
+from app.api.routes import separation as separation_routes
 
 pytestmark = pytest.mark.browser
 

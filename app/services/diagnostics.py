@@ -8,7 +8,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from uuid import uuid4
 
-from .config import ROOT
+from ..config import ROOT
 
 MAX_EVENT_CHARS = 16_000
 MAX_VIEW_BYTES = 96 * 1024

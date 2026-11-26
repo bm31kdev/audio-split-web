@@ -54,6 +54,7 @@ export const markProjectDirty = taskIsland.markProjectDirty;
 export const clockTime = taskIsland.clockTime;
 export const updateTaskNotice = taskIsland.updateTaskNotice;
 export const setPlaybackLabel = taskIsland.setPlaybackLabel;
+export const syncPlaybackTask = taskIsland.syncPlaybackTask;
 export const status = taskIsland.status;
 
 export function startSeparationProgressPolling(requestId) {

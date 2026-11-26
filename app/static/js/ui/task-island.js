@@ -229,5 +229,5 @@ export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, for
     });
   }
 
-  return { autosaveNotice, markProjectDirty, clockTime, updateTaskNotice, setPlaybackLabel, status };
+  return { autosaveNotice, markProjectDirty, clockTime, updateTaskNotice, setPlaybackLabel, syncPlaybackTask, status };
 }

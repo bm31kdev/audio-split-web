@@ -488,8 +488,10 @@ export function automationCoordinates(event, canvas) {
 }
 function closestAutomationPoint(event, canvas, maxDistance = 18) {
   const name = canvas.dataset.waveform, buffer = tracks[name], automation = automationByTrack[name];
+  if (!buffer || !automation || !Number.isFinite(buffer.duration) || buffer.duration <= 0) return -1;
   const lane = automation.activeLane || 'pan';
   const points = automationPointsFor(name, lane, buffer.duration);
+  if (!points?.length) return -1;
   const rect = canvas.getBoundingClientRect(), graphHeight = rect.height - 20;
   const [min, max] = automationRanges[lane] || [0, 100];
   return points.reduce((closest, point, index) => {
@@ -750,12 +752,8 @@ export function bindPlayheadSeeking() {
       event.preventDefault();
       event.stopPropagation();
       const canvas = waveContent.querySelector('[data-waveform]');
-      // When the playhead sits on a visible point, an accurate click edits
-      // that point. The rest of the line remains available for seeking.
-      if (canvas && closestAutomationPoint(event, canvas, 9) >= 0) {
-        startAutomationDrag(event, canvas);
-        return;
-      }
+      // The playhead's grab area always seeks. Curve points are edited from
+      // the waveform canvas, so overlapping the playhead can never steal its drag.
       playheadDragging = true;
       playheadWasPlaying = playing;
       draggedPlayhead = playhead;

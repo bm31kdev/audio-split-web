@@ -28,11 +28,6 @@ export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, for
   function markProjectDirty() { window.dispatchEvent(new Event('audiosplit:project-dirty')); }
   function clockTime() { return new Intl.DateTimeFormat(getLanguage() === 'en' ? 'en-US' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date()); }
 
-  const islandTasks = new Map();
-  const islandTaskTimers = new Map();
-  let islandExpanded = false;
-  let playbackLabel = '';
-  let playbackIslandTimer = null;
   const islandStateLabel = state => {
     const english = getLanguage() === 'en';
     return ({

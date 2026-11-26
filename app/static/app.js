@@ -585,7 +585,7 @@ async function exportMix() {
     // Schedule keyframed faders and processors on the same offline timeline as playback.
     for (const [name, nodes] of offlineNodes) {
       const lanes = automationByTrack[name]?.lanes || {};
-      if (lanes.volume?.length && bufferDuration(tracks[name]) > 0.02) {
+      if (lanes.volume?.length && tracks[name].duration > 0.02) {
         const trackDuration = tracks[name].duration;
         const sampleCount = Math.min(120_001, Math.max(2, Math.ceil(trackDuration * 60) + 1));
         const curve = new Float32Array(sampleCount);

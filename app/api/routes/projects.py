@@ -9,7 +9,7 @@ import tempfile
 import uuid
 import zipfile
 import zlib
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -94,6 +94,28 @@ def publish_project(staging: Path, destination: Path, metadata: dict) -> None:
     promote_staged_project(staging, destination)
 
 
+def replace_project_directory(staging: Path, destination: Path) -> None:
+    """Swap a complete project directory, keeping the old one until promotion succeeds."""
+    backup = destination.with_name(f".backup-{destination.name}")
+    require_direct_storage_path(staging)
+    require_direct_storage_path(destination)
+    require_direct_storage_path(backup)
+    if backup.exists():
+        raise FileExistsError("A previous project replacement still needs recovery.")
+    os.rename(destination, backup)
+    try:
+        os.rename(staging, destination)
+    except BaseException:
+        with suppress(OSError):
+            os.rename(backup, destination)
+        raise
+    try:
+        remove_direct_child_directory(destination.parent, backup, ignore_errors=True)
+    except OSError:
+        # Startup recovery removes the backup after validating the new project.
+        pass
+
+
 def promote_staged_project(staging: Path, destination: Path) -> None:
     require_direct_storage_path(staging)
     require_direct_storage_path(destination)
@@ -117,9 +139,48 @@ def recover_interrupted_project_writes() -> tuple[int, int]:
         projects_dir = folder_dir / "projects"
         if not is_direct_storage_path(projects_dir) or not projects_dir.is_dir():
             continue
+        for backup in projects_dir.iterdir():
+            match = re.fullmatch(r"\.backup-([0-9a-f]{32})", backup.name)
+            if match is None or not is_direct_storage_path(backup) or not backup.is_dir():
+                continue
+            project_id = match[1]
+            destination = projects_dir / project_id
+            staging = projects_dir / f".update-{project_id}"
+            try:
+                require_direct_storage_path(destination)
+                if destination.is_dir():
+                    current = read_project_manifest(destination, expected_id=project_id)
+                    project_audio(destination, current["stems"])
+                    remove_direct_child_directory(projects_dir, backup, ignore_errors=True)
+                    recovered += 1
+                    continue
+
+                # Finish a fully written replacement; otherwise put the old project back.
+                try:
+                    candidate = read_project_manifest(staging, expected_id=project_id, recover=False)
+                    project_audio(staging, candidate["stems"])
+                    os.rename(staging, destination)
+                    remove_direct_child_directory(projects_dir, backup, ignore_errors=True)
+                    recovered += 1
+                except (OSError, HTTPException):
+                    previous = read_project_manifest(backup, expected_id=project_id)
+                    project_audio(backup, previous["stems"])
+                    os.rename(backup, destination)
+                    recovered += 1
+            except (OSError, HTTPException):
+                # Keep both copies if validation or recovery fails; never guess which to delete.
+                continue
+
         for staging in projects_dir.iterdir():
-            match = re.fullmatch(r"\.(?:save|import)-([0-9a-f]{32})", staging.name)
+            match = re.fullmatch(r"\.(save|import|update)-([0-9a-f]{32})", staging.name)
             if match is None or not is_direct_storage_path(staging) or not staging.is_dir():
+                continue
+            project_id = match[2]
+            destination = projects_dir / project_id
+            if match[1] == "update":
+                if destination.is_dir() and not (projects_dir / f".backup-{project_id}").exists():
+                    remove_direct_child_directory(projects_dir, staging, ignore_errors=True)
+                    discarded += 1
                 continue
             try:
                 manifest = staging / "project.json"
@@ -131,10 +192,9 @@ def recover_interrupted_project_writes() -> tuple[int, int]:
                     shutil.rmtree(staging)
                     discarded += 1
                     continue
-                project_id = match[1]
                 metadata = read_project_manifest(staging, expected_id=project_id, recover=False)
                 project_audio(staging, metadata["stems"])
-                promote_staged_project(staging, projects_dir / project_id)
+                promote_staged_project(staging, destination)
                 recovered += 1
             except (OSError, HTTPException):
                 # On validation, collision or permission failure leave the
@@ -478,13 +538,34 @@ async def duplicate_project(project_id: str, payload: dict | None = None):
 
 
 @router.put("/api/library/projects/{project_id}")
-def update_project(project_id: str, payload: dict):
+@serialized_cache_operation
+async def update_project(project_id: str, payload: dict):
     payload = strip_transient_automation_fields(payload)
     path = project_path(project_id)
     metadata = read_project_metadata(path / "project.json")
     name = str(payload.get("name", metadata.get("name", ""))).strip()
     if not name or len(name) > 120:
         raise StudioError(ErrorCode.INVALID_REQUEST, messages=PROJECT_NAME_MESSAGE)
+    replacement_job_id = payload.get("jobId")
+    replacement = None
+    if replacement_job_id is not None:
+        if not isinstance(replacement_job_id, str) or not safe_id(replacement_job_id):
+            raise StudioError(ErrorCode.INVALID_REQUEST, technical="Invalid replacement separation identifier.")
+        source = job_sources.get(replacement_job_id)
+        stem_directory = job_stems.get(replacement_job_id)
+        if not source or not is_storage_file(source) or not stem_directory or not is_direct_storage_path(stem_directory):
+            raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
+        replacement_mode = "simple" if is_storage_file(stem_directory / STEM_FILES["accompaniment"]) else "detailed"
+        if replacement_mode != metadata["mode"]:
+            raise StudioError(ErrorCode.CONFLICT, messages=(
+                "La retouche ne correspond pas au type de séparation de ce projet.",
+                "The refinement does not match this project's separation mode.",
+            ))
+        available = ["vocals", "accompaniment"] if replacement_mode == "simple" else ["vocals", "drums", "bass", "other"]
+        replacement_stems = [stem_directory / STEM_FILES[stem] for stem in available]
+        if any(not is_storage_file(stem) or stem.stat().st_size == 0 for stem in replacement_stems):
+            raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
+        replacement = (replacement_stems, available)
     state = {
         "settings": payload.get("settings", metadata.get("settings", {})),
         "effects": payload.get("effects", metadata.get("effects", {})),
@@ -492,11 +573,39 @@ def update_project(project_id: str, payload: dict):
         "transform": validate_mix_transform(payload.get("transform", metadata.get("transform", {}))),
     }
     validate_project_state({key: state[key] for key in ("settings", "effects", "automation")})
-    metadata["name"] = name
-    metadata.update(state)
-    metadata["schemaVersion"] = 1
-    metadata["updatedAt"] = datetime.now(timezone.utc).isoformat()
-    write_json_atomic(path / "project.json", metadata)
+    updated_at = datetime.now(timezone.utc).isoformat()
+    if replacement:
+        replacement_stems, available = replacement
+        original_source, _ = project_audio(path, metadata["stems"])
+        old_size = measure_tree_bytes(path)
+        replacement_size = original_source.stat().st_size + sum(stem.stat().st_size for stem in replacement_stems)
+        if measure_tree_bytes(LIBRARY) - old_size + replacement_size > MAX_LIBRARY_BYTES:
+            raise StudioError(ErrorCode.DISK, messages=LIBRARY_LIMIT_MESSAGE)
+        if shutil.disk_usage(path.parent).free < replacement_size + MIN_FREE_DISK_BYTES:
+            raise HTTPException(507, "There is not enough free disk space to replace these project tracks.")
+        replacement_engine = payload.get("engine", "htdemucs_ft")
+        if not isinstance(replacement_engine, str) or replacement_engine not in SUPPORTED_ENGINES:
+            raise HTTPException(400, "Project separation settings are invalid.")
+        replacement_metadata = {
+            **metadata, "name": name, "stems": available,
+            "engine": normalize_engine(replacement_engine),
+            **state, "schemaVersion": 1, "updatedAt": updated_at,
+        }
+        try:
+            with staged_project(path, "update") as staging:
+                await run_in_threadpool(copy_project_audio, original_source, replacement_stems, staging)
+                write_json_atomic(staging / "project.json", replacement_metadata, keep_backup=False)
+                project_audio(staging, available)
+                await run_in_threadpool(replace_project_directory, staging, path)
+        except OSError as exc:
+            raise StudioError(classify_exception(exc), technical="Could not replace the project's separated tracks.") from exc
+        metadata = replacement_metadata
+    else:
+        metadata["name"] = name
+        metadata.update(state)
+        metadata["schemaVersion"] = 1
+        metadata["updatedAt"] = updated_at
+        write_json_atomic(path / "project.json", metadata)
     return metadata
 
 

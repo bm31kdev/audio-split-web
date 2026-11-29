@@ -408,7 +408,7 @@ async function openSavedProject(projectId) {
     setPlaybackLabel(project.name || currentSourceName);
     currentMode = project.mode || 'simple'; currentEngine = normalizeSeparationEngine(project.engine || getSavedSeparationEngine());
     document.querySelector(`input[name="splitMode"][value="${currentMode}"]`).checked = true;
-    currentJobId = null; activeProjectId = project.id; projectDirty = false;
+    currentJobId = null; activeProjectId = project.id; selectedFolderId = project.folderId || selectedFolderId; projectDirty = false;
     updateStudioProjectButton();
     $('#fileName').textContent = currentSourceName;
     $('#projectNameInput').value = project.name;
@@ -469,7 +469,8 @@ async function saveCurrentProject({ automatic = false } = {}) {
     }
     autosaveNotice('saving');
     let result;
-    if (activeProjectId) result = await apiJson(`/api/library/projects/${activeProjectId}`, { method: 'PUT', body: JSON.stringify({ name, ...payload }) });
+    const replacesProjectStems = Boolean(activeProjectId && currentJobId);
+    if (activeProjectId) result = await apiJson(`/api/library/projects/${activeProjectId}`, { method: 'PUT', body: JSON.stringify({ name, ...(replacesProjectStems ? { jobId: currentJobId, engine: currentEngine } : {}), ...payload }) });
     else {
       const folderId = $('#saveFolderSelect').value;
       if (!folderId) throw new StudioUiError('invalid_request', labels.needFolder);
@@ -477,6 +478,7 @@ async function saveCurrentProject({ automatic = false } = {}) {
       result = await apiJson(`/api/library/folders/${folderId}/projects`, { method: 'POST', body: JSON.stringify({ jobId: currentJobId, name, sourceName: currentSourceName, mode: currentMode, engine: currentEngine, ...payload }) });
       activeProjectId = result.id;
     }
+    if (replacesProjectStems || result.id) currentJobId = null;
     $('#projectNameInput').value = result.name || name;
     setPlaybackLabel(result.name || name);
     if (projectRevision === savedRevision) projectDirty = false;
@@ -761,27 +763,30 @@ $('#stopButton').onclick = () => { trackCutStart = null; stop(); };
 $('#exportButton').onclick = exportMix;
 function getRefineSource() {
   if ((!currentJobId && !activeProjectId) || transformBusy || activeSeparationRequestId) return null;
-  const base = activeProjectId ? `/api/library/projects/${activeProjectId}` : `/api/jobs/${currentJobId}`;
+  const projectIsSource = Boolean(activeProjectId && !currentJobId);
+  const base = currentJobId ? `/api/jobs/${currentJobId}` : `/api/library/projects/${activeProjectId}`;
   return {
-    projectId: activeProjectId,
-    jobId: activeProjectId ? null : currentJobId,
+    projectId: projectIsSource ? activeProjectId : null,
+    jobId: currentJobId || null,
+    saveProjectId: activeProjectId,
     audio: Object.fromEntries(Object.keys(tracks).map(name => [name, `${base}/${name}`])),
   };
 }
 
 async function applyRefinedStems(result, source) {
   const current = getRefineSource();
-  if (!current || current.projectId !== source.projectId || current.jobId !== source.jobId
+  if (!current || current.projectId !== source.projectId || current.jobId !== source.jobId || current.saveProjectId !== source.saveProjectId
       || !sameRenderParameters(renderedTransform, currentMixTransform)) throw new StudioUiError('conflict', t('refine.sourceChanged'));
   if (projectSaving || (activeProjectId && projectDirty && !(await saveCurrentProject({ automatic: true })))) {
     throw new StudioUiError('conflict', t('refine.savePending'));
   }
   if (!(await renderTransform(currentMixTransform, { sourceJobId: result.jobId }))) throw new Error(t('refine.error'));
+  const sourceProjectId = source.saveProjectId || source.projectId;
   currentJobId = result.jobId;
   currentEngine = 'htdemucs_ft';
-  activeProjectId = null;
-  if (source.projectId) {
-    const originalFolder = libraryData.folders.find(folder => folder.projects.some(project => project.id === source.projectId));
+  activeProjectId = sourceProjectId || null;
+  if (sourceProjectId) {
+    const originalFolder = libraryData.folders.find(folder => folder.projects.some(project => project.id === sourceProjectId));
     if (originalFolder) selectedFolderId = originalFolder.id;
   }
   updateStudioProjectButton();

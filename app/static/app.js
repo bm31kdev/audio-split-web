@@ -18,7 +18,7 @@ import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.7.15.3';
 import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
 import { createRefineModal } from './js/stem-refinement.js?v=1.7.15.10';
-import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.7';
+import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.8';
 import { createModalSetup } from './js/features/modal-setup.js?v=1.7.15.6';
 import { createCacheActions } from './js/features/cache-actions.js?v=1.7.15.6';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
@@ -70,7 +70,7 @@ const musicEditor = createMusicEditor({
     formatDuration, ensureAudioContext, apiJson, MAX_DECODED_STEM_BYTES,
     snapshotTrackControls, renderTracks, getAudioContext, drawWaveform,
     refreshAutomation, setTransportState, seekMix, playMix, stop,
-    updateUndoButtons, status, timelineDuration, formatTime,
+    updateUndoButtons, status, timelineDuration, formatTime, markProjectDirty,
     audioCtx, playing, paused, playStartedAt, playheadOffset,
   },
 });

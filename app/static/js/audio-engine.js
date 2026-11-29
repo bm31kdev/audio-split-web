@@ -272,7 +272,8 @@ export function updateTrackEffects(nodes, values, context, voiceLevel = 0) {
   if (nodes.effects.exciter) updateExciter(nodes.effects.exciter, values.exciter, context, true);
 }
 export function schedulePan(panner, name, cfg, startAt, offset = 0, remainingDuration = timelineDuration() - offset) {
-  if (typeof panner.pan.cancelAndHoldAtTime === 'function') panner.pan.cancelAndHoldAtTime(startAt);
+  const canHold = typeof panner.pan.cancelAndHoldAtTime === 'function';
+  if (canHold) panner.pan.cancelAndHoldAtTime(startAt);
   else panner.pan.cancelScheduledValues(startAt);
   const spatial = automationByTrack[name]?.spatial3d;
   if (spatial?.enabled && !spatial.waypoints?.length) {
@@ -283,13 +284,19 @@ export function schedulePan(panner, name, cfg, startAt, offset = 0, remainingDur
   if (!automation?.points.length) { panner.pan.setValueAtTime(cfg.pan, startAt); return; }
   const duration = Math.max(0, remainingDuration);
   if (duration < 0.01) { panner.pan.setValueAtTime(combinedPan(getAutomationPan(name, offset), cfg), startAt); return; }
-  const sampleCount = Math.min(8192, Math.max(2, Math.ceil(duration * 60) + 1));
+  // A hold event and a replacement curve at the exact same timestamp can
+  // overlap in Web Audio because of floating-point rounding.
+  const holdGap = canHold ? Math.min(0.01, duration / 2) : 0;
+  const curveStartAt = startAt + holdGap;
+  const curveOffset = offset + holdGap;
+  const curveDuration = duration - holdGap;
+  const sampleCount = Math.min(8192, Math.max(2, Math.ceil(curveDuration * 60) + 1));
   const curve = new Float32Array(sampleCount);
   for (let index = 0; index < sampleCount; index += 1) {
-    const time = offset + duration * index / (sampleCount - 1);
+    const time = curveOffset + curveDuration * index / (sampleCount - 1);
     curve[index] = combinedPan(getAutomationPan(name, time), cfg);
   }
-  panner.pan.setValueCurveAtTime(curve, startAt, duration);
+  panner.pan.setValueCurveAtTime(curve, curveStartAt, curveDuration);
 }
 export function drawWaveform(name, buffer) {
   // The waveform is drawn only on load/resize; the playhead is a lightweight CSS overlay.

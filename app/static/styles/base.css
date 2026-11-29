@@ -1,5 +1,16 @@
 
 /* Global tokens are shared by the shell, mixer, and modal components. */
+/* Keep native wheel and touch scrolling while hiding scrollbar chrome everywhere. */
+* {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 :root {
   --bg: #0b0c0f;
   --card: #14161c;

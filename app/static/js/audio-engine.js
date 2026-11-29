@@ -355,6 +355,15 @@ export function bindTrackTimelineZoom() {
   }
   observer.disconnect();
   tracksRoot.querySelectorAll('.wave-area').forEach(area => observer.observe(area));
+  tracksRoot.querySelectorAll('.wave-area').forEach(area => {
+    if (area.dataset.wheelPanBound) return;
+    area.dataset.wheelPanBound = 'true';
+    area.addEventListener('wheel', event => {
+      if (event.ctrlKey || area.scrollWidth <= area.clientWidth) return;
+      area.scrollLeft += Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      event.preventDefault();
+    }, { passive: false });
+  });
   tracksRoot.querySelectorAll('[data-track]').forEach(updatePinnedControls);
   tracksRoot.onwheel = event => {
     if (!event.ctrlKey) return;

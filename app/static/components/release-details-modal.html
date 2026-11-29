@@ -12,10 +12,20 @@
       </button>
     </header>
     <div class="release-details-content">
-      <p data-i18n="releaseDetails.text1">Dans le modal 8D, placez jusqu’à trois sources. Réglez le gain, le contraste gauche/droite et la vitesse du passage entre les points. La réinitialisation désactive le 8D sur toutes les pistes et efface le trajet.</p>
-      <p data-i18n="releaseDetails.text2">La Retouche IA utilise HTDemucs FT. Comparez chaque piste avant et après le traitement, puis appliquez le résultat au mix.</p>
-      <p data-i18n="releaseDetails.text3">La Dynamic Island affiche la progression de la retouche. Vous pouvez continuer à mixer pendant le calcul et rouvrir le résultat depuis la bulle.</p>
-      <p data-i18n="releaseDetails.text4">Le bouton de réinitialisation d’une piste permet de choisir une courbe précise ou toutes les courbes.</p>
+      <section class="release-details-section">
+        <h3 data-i18n="releaseDetails.featuresHeading">Nouvelles fonctionnalités</h3>
+        <p data-i18n="releaseDetails.features1">La spatialisation 8D permet de placer jusqu’à trois sources autour de l’auditeur sur un schéma 3D. Réglez la distance, la hauteur, l’intensité, le contraste gauche/droite et la vitesse du mouvement ; l’effet associe panoramique, écho et réverbération.</p>
+        <p data-i18n="releaseDetails.features2">La Retouche IA locale avec HTDemucs FT cherche à réduire les fuites et les artefacts après séparation. Comparez chaque piste avant et après, puis appliquez le résultat au mix. La progression apparaît dans la Dynamic Island et le traitement continue en arrière-plan.</p>
+        <p data-i18n="releaseDetails.features3">Sur les processeurs d’au moins quatre cœurs logiques, la retouche traite deux segments CPU en parallèle, sans changer le modèle ni ses réglages audio. La Dynamic Island regroupe aussi lecture et tâches du studio, avec une seconde action accessible quand plusieurs opérations sont en cours.</p>
+        <p data-i18n="releaseDetails.features4">Les courbes sont modifiables sur le temps et la valeur, avec zoom indépendant par piste. La réinitialisation permet d’effacer une courbe précise ou toutes les courbes d’une piste. Les raccourcis R, Ctrl+Z et Ctrl+Y accélèrent la coupure et l’édition.</p>
+      </section>
+      <section class="release-details-section release-details-fixes">
+        <h3 data-i18n="releaseDetails.fixesHeading">Correctifs de bugs</h3>
+        <p data-i18n="releaseDetails.fixes1">Les pistes, les courbes et la barre de lecture partagent maintenant le même état audio. Cela corrige les points inactifs ou désynchronisés après un chargement, une transformation ou un zoom.</p>
+        <p data-i18n="releaseDetails.fixes2">Le glissement de la barre de lecture ne se confond plus avec celui d’un point. Les coordonnées ignorent les pistes déchargées et la planification du panoramique évite le chevauchement d’événements audio.</p>
+        <p data-i18n="releaseDetails.fixes3">Les erreurs de références manquantes dans la transformation tempo/tonalité, le suivi de sauvegarde et l’export WAV ont été corrigées. Les modules du lecteur et des pistes partagent désormais une seule instance du moteur audio.</p>
+        <p data-i18n="releaseDetails.fixes4">La synchronisation de la Dynamic Island et les actions de réinitialisation ont été fiabilisées pour éviter les erreurs lors du changement de piste ou d’état de lecture.</p>
+      </section>
     </div>
   </section>
 </div>

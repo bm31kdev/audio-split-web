@@ -1,5 +1,6 @@
 const TAU = Math.PI * 2;
 export const ORBIT_SECONDS = 10;
+export const MAX_SPATIAL_WAYPOINTS = 5;
 export const MIN_SPATIAL_SPEED = 0.5;
 export const MAX_SPATIAL_SPEED = 4;
 export const MIN_SPATIAL_INTENSITY = 0.6;
@@ -16,6 +17,8 @@ export const DEFAULT_SPATIAL_WAYPOINTS = [
   { x: -0.36, y: 0.055, z: -0.085 },
   { x: 0.36, y: -0.055, z: -0.085 },
   { x: 0.24, y: 0.59, z: -0.37 },
+  { x: -0.35, y: 0.24, z: 0.42 },
+  { x: 0.35, y: -0.24, z: 0.42 },
 ];
 const curveStarts = new WeakMap();
 

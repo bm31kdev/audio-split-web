@@ -51,6 +51,8 @@
 }
 
 .spatial-scene { display: block; width: 100%; height: clamp(168px, 30dvh, 270px); touch-action: none; cursor: grab; }
+.spatial-track-target { display: grid; gap: 7px; min-width: 0; }
+.spatial-track-target .styled-select { width: 100%; }
 .spatial-scene.is-top-view { cursor: default; }
 .spatial-scene.is-dragging, .spatial-scene.is-dragging .spatial-source-point { cursor: grabbing; }
 .spatial-grid-disc { fill: url(#spatialFloorGlow); }

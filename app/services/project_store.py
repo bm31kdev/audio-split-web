@@ -243,7 +243,7 @@ def validate_project_state(payload: dict) -> None:
                     raise HTTPException(400, "Project contains invalid spatial audio settings.")
             waypoints = spatial.get("waypoints")
             if waypoints is not None:
-                if not isinstance(waypoints, list) or not 1 <= len(waypoints) <= 3:
+                if not isinstance(waypoints, list) or not 1 <= len(waypoints) <= 5:
                     raise HTTPException(400, "Project contains invalid spatial audio waypoints.")
                 for waypoint in waypoints:
                     if not isinstance(waypoint, dict) or set(waypoint) != {"x", "y", "z"}:

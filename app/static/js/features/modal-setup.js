@@ -46,13 +46,18 @@ async function initializeModalComponents() {
       onAudition: async () => { if (appState.playing && !appState.paused) await playMix(); },
     });
     createSpatialSceneModal($('#spatialize8dButton'), {
-      getInitialScene: () => Object.values(automationByTrack)
-        .find(state => state.spatial3d?.enabled && state.spatial3d.waypoints?.length)?.spatial3d,
+      getInitialScene: (targetTrack) => targetTrack === 'all'
+        ? Object.values(automationByTrack).find(state => state.spatial3d?.enabled && state.spatial3d.waypoints?.length)?.spatial3d
+        : automationByTrack[targetTrack]?.spatial3d,
+      getTrackOptions: () => Object.keys(appState.tracks).map(name => ({
+        name,
+        label: t(stemInfo[name]?.titleKey || 'stem.accompaniment'),
+      })),
       onApply: transformMixTo8D,
       onReset: resetMix8D,
-      getAuditionTracks: () => ({
+      getAuditionTracks: (targetTrack) => ({
         offset: appState.playheadOffset,
-        entries: Object.entries(appState.tracks).map(([name, buffer]) => {
+        entries: Object.entries(appState.tracks).filter(([name]) => targetTrack === 'all' || name === targetTrack).map(([name, buffer]) => {
           const config = settings(name, appState.playheadOffset);
           return { buffer, volume: config.muted ? 0 : config.volume };
         }),

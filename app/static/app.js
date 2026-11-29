@@ -1,10 +1,10 @@
-import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit } from './js/audio-engine.js?v=1.7.15.10';
-import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.7.15.3';
-import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.7.15.3';
+import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit } from './js/audio-engine.js?v=1.7.15.11';
+import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.7.15.4';
+import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.7.15.4';
 import { libraryLabels } from './js/library-text.js?v=1.7.15.3';
 import { mountButtonComponent } from './js/button-component.js?v=1.7.15';
-import { snapshotTrackControls, savePayload, renderTracks, resetTrackCurves } from './js/track-state.js?v=1.7.15.10';
-import { reportBrowserError, StudioUiError, userFacingError } from './js/ui-errors.js?v=1.7.15.3';
+import { snapshotTrackControls, savePayload, renderTracks, resetTrackCurves } from './js/track-state.js?v=1.7.15.11';
+import { reportBrowserError, StudioUiError, userFacingError } from './js/ui-errors.js?v=1.7.15.4';
 import { bindDiagnosticsButton } from './js/diagnostics-modal.js?v=1.7.15.10';
 import { lucideIcon } from './js/lucide.js?v=1.7.15';
 import { scheduleOfflineDeEsser } from './js/effects/de-esser.js?v=1.7.15';
@@ -14,12 +14,12 @@ import { analyzeAudioFile, formatDbfs, formatDuration } from './js/music-analysi
 import { enhanceStyledDropdowns } from './js/styled-dropdowns.js?v=1.7.15';
 import { getShortcutAction } from './js/keyboard-shortcuts.js?v=1.7.15';
 import { createUndoHistory } from './js/undo-history.js?v=1.7.15';
-import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.7.15.3';
-import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15';
+import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.7.15.4';
+import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15.3';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
 import { createRefineModal } from './js/stem-refinement.js?v=1.7.15.10';
 import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.9';
-import { createModalSetup } from './js/features/modal-setup.js?v=1.7.15.6';
+import { createModalSetup } from './js/features/modal-setup.js?v=1.7.15.7';
 import { createCacheActions } from './js/features/cache-actions.js?v=1.7.15.6';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
@@ -399,7 +399,7 @@ async function openSavedProject(projectId) {
       const curve = project.automation?.[name] || { points: [{ time: 0, pan: 0 }, { time: buffer.duration, pan: 0 }], selected: 0 };
       const ratio = Number(currentMixTransform.tempoRatio) || 1;
       // Saved automation points use the transformed timeline; restore source time before rendering it again.
-      const automationScale = time => time * ratio;
+      const automationScale = time => time / ratio;
       automationByTrack[name] = { ...curve, points: curve.points.map(point => ({ ...point, time: automationScale(point.time) })), lanes: Object.fromEntries(Object.entries(curve.lanes || {}).map(([parameter, points]) => [parameter, points.map(point => ({ ...point, time: automationScale(point.time) }))])) };
     });
     renderedTransform = { ...currentMixTransform, tempoRatio: 1, pitchSemitones: 0 };
@@ -790,9 +790,10 @@ async function applyRefinedStems(result, source) {
   status(t('refine.applied'));
 }
 
-async function transformMixTo8D({ waypoints, ...settings }) {
+async function transformMixTo8D({ targetTrack = 'all', waypoints, ...settings }) {
   const button = $('#spatialize8dButton');
-  const names = Object.keys(tracks);
+  const loadedNames = Object.keys(tracks);
+  const names = targetTrack === 'all' ? loadedNames : loadedNames.includes(targetTrack) ? [targetTrack] : [];
   if (!names.length) { status(t('spatial.noTracks'), true); return false; }
   if (transformBusy) { status(t('spatial.waitForTransform'), true); return false; }
 
@@ -833,9 +834,10 @@ async function transformMixTo8D({ waypoints, ...settings }) {
   }
 }
 
-async function resetMix8D() {
+async function resetMix8D(targetTrack = 'all') {
   if (transformBusy) { status(t('spatial.waitForTransform'), true); return false; }
-  const names = Object.keys(tracks).filter(name => automationByTrack[name]?.spatial3d);
+  const names = (targetTrack === 'all' ? Object.keys(tracks) : [targetTrack])
+    .filter(name => tracks[name] && automationByTrack[name]?.spatial3d);
   if (names.length) {
     for (const name of names) delete automationByTrack[name].spatial3d;
     markProjectDirty();

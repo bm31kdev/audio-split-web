@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=1.7.15.3';
+import { t } from './i18n.js?v=1.7.15.4';
 
 export class StudioUiError extends Error {
   constructor(code, message = '', { reference, fromServer = false } = {}) {
@@ -17,6 +17,9 @@ export function decodeApiResponse(body, status) {
   if (ok) return data;
   if (typeof data?.error?.code === 'string' && typeof data.detail === 'string') {
     throw new StudioUiError(data.error.code, data.detail, { reference: data.error.reference, fromServer: true });
+  }
+  if (typeof data?.detail === 'string') {
+    throw new StudioUiError(status === 400 ? 'invalid_request' : 'unexpected', data.detail, { fromServer: true });
   }
   throw new StudioUiError('unexpected');
 }

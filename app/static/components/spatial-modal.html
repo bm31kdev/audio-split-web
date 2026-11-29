@@ -5,7 +5,7 @@
       <div>
         <p class="eyebrow" data-i18n="spatial.modalEyebrow">SCÈNE BINAURALE</p>
         <h2 id="spatialTitle" data-i18n="spatial.modalTitle">Votre espace 8D</h2>
-        <p data-i18n="spatial.modalDescription">Placez jusqu’à trois positions. Le son se déplacera entre elles autour de l’auditeur.</p>
+        <p data-i18n="spatial.modalDescription">Placez jusqu’à cinq positions et choisissez les pistes concernées.</p>
       </div>
       <button type="button" class="changelog-close spatial-close" data-button-variant="modal" data-modal-close data-i18n-title="close" data-i18n-aria-label="close" aria-label="Fermer">
         <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
@@ -46,6 +46,12 @@
         </div>
       </div>
       <div class="spatial-controls">
+        <label class="spatial-track-target" for="spatialTargetTrack">
+          <span class="eyebrow" data-i18n="spatial.targetLabel">APPLIQUER À</span>
+          <select id="spatialTargetTrack" class="styled-select" aria-label="Pistes concernées">
+            <option value="all" data-i18n="spatial.allTracks">Toutes les pistes</option>
+          </select>
+        </label>
         <div class="spatial-waypoint-heading">
           <span class="eyebrow" data-i18n="spatial.sourcePositions">POSITIONS DU SON</span>
           <button type="button" id="spatialAddPoint" class="spatial-add-point" data-button-variant="secondary">

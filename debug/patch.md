@@ -36,14 +36,39 @@ Je conserve l’identifiant, le nom et le dossier du projet d’origine pendant 
 
 ---
 
+### PATCH RÉSOLU N°2 — Le zoom reste centré sous le pointeur
+
+**Statut :** résolu dans le code ; interaction navigateur à confirmer
+
+**Date : 29 novembre 2026**
+
+**Zone :** zoom horizontal indépendant des pistes
+
+#### Diagnostic
+
+Le zoom Ctrl + molette changeait la largeur de la piste sans ajuster son défilement horizontal. Le point visé par le pointeur se retrouvait donc décalé et l’utilisateur devait recentrer manuellement la courbe.
+
+#### Correctif appliqué
+
+Je mémorise la position horizontale du pointeur dans la zone audio avant le zoom, puis je recalcule le défilement après le changement de largeur pour garder le même instant sous le pointeur. Le calcul reste indépendant pour chaque piste. Au retour au zoom normal, je retire aussi la largeur forcée.
+
+#### Fichiers modifiés
+
+- `app/static/js/audio-engine.js` — ancrage du zoom sur le pointeur.
+- `app/static/app.js` — rechargement de la version corrigée du module.
+- `app/static/js/diagnostics-modal.js` — alignement de la référence du module partagé.
+- `app/static/js/stem-refinement.js` — alignement de la référence du module partagé.
+- `app/static/js/track-state.js` — alignement de la référence du module partagé.
+- `app/static/index.html` — rechargement du client corrigé.
+
+#### Vérifications
+
+- `node --check` sur `audio-engine.js`, `app.js`, `diagnostics-modal.js`, `stem-refinement.js` et `track-state.js` : réussi.
+- `git diff --check` : réussi.
+- Interaction réelle Ctrl + molette dans le navigateur : pas encore exécutée.
+
+---
+
 ## Patchs non résolus
 
-### PATCH NON RÉSOLU N°1 — Centrage du zoom de courbe
-
-**Statut :** à traiter
-
-**Urgence :** mineure
-
-**Signalé le :** 29 novembre 2026
-
-Le zoom de courbe devrait se centrer sur la position du pointeur. Ce comportement n’a pas été corrigé ni vérifié dans le patch résolu ci-dessus.
+Aucun patch non résolu actuellement répertorié.

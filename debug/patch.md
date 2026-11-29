@@ -1,7 +1,13 @@
 
-# AudioSplit Studio — Rapports de patch
+# AudioSplit Studio — Suivi des patchs
 
-## PATCH N°1 — Le projet est conservé après une retouche IA
+Les numéros sont indépendants : les patchs résolus et non résolus ont chacun leur propre ordre chronologique.
+
+## Patchs résolus
+
+### PATCH RÉSOLU N°1 — Le projet est conservé après une retouche IA
+
+**Statut :** résolu dans le code ; vérifications navigateur à compléter
 
 **Date : 29 novembre 2026**
 
@@ -30,8 +36,14 @@ Je conserve l’identifiant, le nom et le dossier du projet d’origine pendant 
 
 ---
 
-## Signalement conservé pour un prochain patch
+## Patchs non résolus
 
-**Date : 29 novembre 2026**
+### PATCH NON RÉSOLU N°1 — Centrage du zoom de courbe
 
-Le zoom de courbe devrait se centrer sur la position du pointeur. Je garde ce point séparé du correctif de sauvegarde et ne le marque pas comme résolu.
+**Statut :** à traiter
+
+**Urgence :** mineure
+
+**Signalé le :** 29 novembre 2026
+
+Le zoom de courbe devrait se centrer sur la position du pointeur. Ce comportement n’a pas été corrigé ni vérifié dans le patch résolu ci-dessus.

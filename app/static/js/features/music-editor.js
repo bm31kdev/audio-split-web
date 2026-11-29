@@ -7,6 +7,7 @@ export function createMusicEditor({ state: appState, analysisModalReady, deps })
     getAudioContext, drawWaveform, refreshAutomation, setTransportState,
     seekMix, playMix, stop, updateUndoButtons, status, timelineDuration,
     formatTime, audioCtx, playing, paused, playStartedAt, playheadOffset,
+    markProjectDirty,
   } = deps;
 function bufferDuration(buffer) { return Number(buffer?.duration) || 0; }
 $('#chooseButton').onclick = () => $('#fileInput').click();

@@ -4,6 +4,16 @@
 
 [Lire la version anglaise](README.en.md)
 
+## Aperçu de l’application
+
+### Accueil
+
+![Page d’accueil d’AudioSplit Studio](logo/photo_readme/home-page-AUDIOsplit.png)
+
+### Studio
+
+![Vue Studio avec les pistes séparées](logo/photo_readme/studiopageaudiosplit.png)
+
 ## Démarrer
 
 Téléchargez le dépôt, ouvrez PowerShell dans le dossier du projet et lancez :

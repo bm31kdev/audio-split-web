@@ -4,6 +4,16 @@
 
 [Lire la version française](README.md)
 
+## App preview
+
+### Home
+
+![AudioSplit Studio home page](logo/photo_readme/home-page-AUDIOsplit.png)
+
+### Studio
+
+![Studio view with separated tracks](logo/photo_readme/studiopageaudiosplit.png)
+
 ## Get started
 
 Download the repository, open PowerShell in the project folder, and run:

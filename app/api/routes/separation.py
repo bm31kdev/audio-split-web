@@ -264,9 +264,14 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         return {"jobId": job_id, "cacheHit": True, "duration": duration, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
 
     # Use the current virtual-environment Python to avoid calling a global Demucs.
+    cpu_count = max(1, os.cpu_count() or 1)
+    # Retouch runs HTDemucs FT on CPU. Process two independent chunks in
+    # parallel on quad-core machines while dividing OpenMP threads between
+    # them; this preserves the model and its overlap while using idle cores.
+    cpu_workers = 2 if refinement and cpu_count >= 4 else 1
     command = [
         sys.executable, "-m", "demucs", "--name", model_name, "--device", "cpu",
-        "--segment", segment, "--overlap", overlap, "--shifts", "0", "--jobs", "1", "--out", str(JOBS),
+        "--segment", segment, "--overlap", overlap, "--shifts", "0", "--jobs", str(cpu_workers), "--out", str(JOBS),
     ]
     if mode == "simple":
         command.extend(["--two-stems", "vocals"])
@@ -289,7 +294,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             # Never let Demucs overwrite files from a partial output tree.
             if stem_dir.exists():
                 discard_generated_directory(stem_dir.parent, stem_dir)
-            thread_count = str(max(1, min(4, os.cpu_count() or 1)))
+            thread_count = str(max(1, min(4, cpu_count // cpu_workers)))
             runtime_env = {**os.environ, "OMP_NUM_THREADS": thread_count, "MKL_NUM_THREADS": thread_count}
             returncode, output, was_cancelled, timed_out = await run_demucs_with_progress(command, request_id, source_dir, runtime_env)
         except (OSError, MemoryError) as exc:

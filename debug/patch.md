@@ -69,6 +69,41 @@ Je mémorise la position horizontale du pointeur dans la zone audio avant le zoo
 
 ---
 
+### PATCH RÉSOLU N°3 — Correctifs 1.7 détaillés avec leurs commits
+
+**Statut :** résolu dans le code ; modal non vérifié dans un navigateur
+
+**Date : 30 novembre 2026**
+
+**Zone :** notes de version françaises et anglaises
+
+#### Diagnostic
+
+La section « Correctifs de bugs » regroupait plusieurs problèmes dans quatre paragraphes généraux. Les lecteurs ne pouvaient pas identifier chaque correction ni retrouver le commit qui l’avait apportée.
+
+#### Correctif appliqué
+
+J’ai remplacé ces résumés par une liste de 21 correctifs séparés, chacun relié à son commit GitHub. J’ai aussi traduit chaque entrée en anglais, actualisé les clés de cache du modal, des traductions et de la feuille de style, et corrigé la description 8D de secours pour indiquer la limite actuelle de cinq positions.
+
+#### Fichiers modifiés
+
+- app/static/components/release-details-modal.html — liste des correctifs et liens de commit.
+- app/static/js/i18n.js — textes détaillés en français et en anglais.
+- app/static/styles/modals.css — présentation de la liste et de ses liens.
+- app/static/app.js — nouvelle clé de cache du client et de ses modules partagés.
+- app/static/js/modal-manager.js, audio-engine.js, diagnostics-modal.js, library-text.js, spatial-scene.js, stem-refinement.js, track-state.js, ui-errors.js et ui/task-island.js — chargement cohérent des traductions et du moteur audio.
+- app/static/index.html — nouvelle clé de cache du client et des styles.
+- debug/patch.md — suivi du patch.
+
+#### Vérifications
+
+- Syntaxe JavaScript de i18n.js et modal-manager.js : réussie.
+- Présence des 21 commits liés dans l’historique local : vérifiée.
+- git diff --check : réussi.
+- Ouverture des liens sur GitHub : les commits ne sont pas encore poussés.
+
+---
+
 ## Patchs non résolus
 
 Aucun patch non résolu actuellement répertorié.

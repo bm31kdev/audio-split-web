@@ -201,6 +201,34 @@ J’ai réécrit les deux guides autour du parcours réel : Accueil pour importe
 
 ---
 
+### PATCH RÉSOLU N°7 — Liens GitHub des nouveautés récentes
+
+**Statut :** résolu dans le modal ; liens ouverts vers GitHub
+
+**Date : 30 novembre 2026**
+
+**Zone :** références de commits dans les nouveautés 1.7
+
+#### Correctif appliqué
+
+J’ai remplacé les mentions de commits « locaux » par des liens GitHub au même format que le reste du modal, puis retiré le libellé associé. Les hashes `743ad3a` et `5a42e08` restent identiques aux commits concernés.
+
+#### Fichiers modifiés
+
+- `app/static/components/release-details-modal.html` — liens des deux commits.
+- `app/static/js/i18n.js` et modules consommateurs — libellé bilingue et clés de cache mises à jour.
+- `app/static/styles/modals.css` — apparence cohérente avec les autres liens de commit.
+- `app/static/index.html` — invalidation du cache client.
+- `debug/patch.md` — suivi du patch.
+
+#### Vérifications
+
+- Présence des liens GitHub et absence de libellés « local » dans le modal : vérifiées.
+- Syntaxe JavaScript et `git diff --check` : à exécuter.
+- Ouverture réelle des commits depuis GitHub : pas vérifiée ; les commits sont locaux et ne sont pas poussés par ce patch.
+
+---
+
 ## Patchs non résolus
 
 Aucun patch non résolu actuellement répertorié.

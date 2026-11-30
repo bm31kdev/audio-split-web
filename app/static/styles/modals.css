@@ -297,11 +297,10 @@
 .release-details-fixes { margin-top: 3px; padding-top: 15px; border-top: 1px solid #343943; }
 .release-fix-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .release-fix-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 9px 11px; color: #c2c7d0; background: #17191e; border: 1px solid #30343d; border-radius: 9px; font-size: 12px; line-height: 1.6; }
-.release-fix-list a { color: var(--lime); font: 10px Consolas, 'Courier New', monospace; text-decoration: none; white-space: nowrap; }
-.release-fix-list code, .release-commit-note code { color: var(--lime); font: 10px Consolas, 'Courier New', monospace; white-space: nowrap; }
+.release-fix-list a, .release-commit-note a { color: var(--lime); font: 10px Consolas, 'Courier New', monospace; text-decoration: none; white-space: nowrap; }
 .release-commit-note { display: flex; align-items: center; gap: 7px; }
-.release-fix-list a:hover { color: #edffb2; text-decoration: underline; }
-.release-fix-list a:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; border-radius: 3px; }
+.release-fix-list a:hover, .release-commit-note a:hover { color: #edffb2; text-decoration: underline; }
+.release-fix-list a:focus-visible, .release-commit-note a:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; border-radius: 3px; }
 
 .shortcuts-modal-content { min-height: 0; padding: 18px 26px 25px; overflow: auto; overscroll-behavior: contain; }
 .shortcuts-modal-content .shortcuts-list { grid-template-columns: 1fr; gap: 8px; margin: 0; }

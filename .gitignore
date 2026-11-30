@@ -7,5 +7,4 @@ data/
 .env
 CAHIERDECHARGE.md
 
-debug/*
-!debug/patch.md
+debug/

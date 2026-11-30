@@ -87,7 +87,7 @@ Depuis la racine du dépôt, compilez le setup :
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" .\packaging\windows\AudioSplitStudio.iss
 ```
 
-Le fichier produit se trouve dans `dist\windows\AudioSplitStudioSetup-1.7.exe`. Il installe AudioSplit Studio dans le profil Windows, puis le raccourci lance le serveur local et ouvre l’application dans le navigateur. Au premier lancement, une connexion Internet est nécessaire pour installer Python 3.11, FFmpeg et les dépendances audio ; les poids Demucs sont téléchargés lors de la première séparation. L’installateur ne les embarque pas. Les projets restent dans le dossier `data` et ne sont pas supprimés par la désinstallation.
+Le fichier produit se trouve à la racine du dépôt : `AudioSplitStudioSetup-1.7.exe`. Il installe AudioSplit Studio dans le profil Windows, puis le raccourci lance le serveur local et ouvre l’application dans le navigateur. Au premier lancement, une connexion Internet est nécessaire pour installer Python 3.11, FFmpeg et les dépendances audio ; les poids Demucs sont téléchargés lors de la première séparation. L’installateur ne les embarque pas. Les projets restent dans le dossier `data` et ne sont pas supprimés par la désinstallation.
 
 ## Licence
 

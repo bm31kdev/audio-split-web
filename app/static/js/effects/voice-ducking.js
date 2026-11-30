@@ -2,7 +2,7 @@
 
 function targetGain(level, amount) {
   const activity = Math.min(1, level * 3.2);
-  return 1 - activity * (Math.max(0, Math.min(100, amount)) / 100) * 0.5;
+  return 1 - activity * (Math.max(0, Math.min(200, amount)) / 200);
 }
 
 export function createVoiceDucker(context, input) {

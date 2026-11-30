@@ -1,22 +1,22 @@
-import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.15';
-import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.15';
-import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.15';
+import { createBassSaturation, updateBassSaturation } from './effects/bass-saturation.js?v=1.7.15.20';
+import { createBassBoost, updateBassBoost } from './effects/bass-boost.js?v=1.7.15.20';
+import { createCompressor, updateCompressor } from './effects/compressor.js?v=1.7.15.20';
 import { createThreeBandEq, updateThreeBandEq } from './effects/three-band-eq.js?v=1.7.15';
-import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.15';
-import { createDelay, updateDelay } from './effects/delay.js?v=1.7.15';
-import { createFilters, updateFilters } from './effects/filters.js?v=1.7.15';
+import { createReverb, updateReverb } from './effects/reverb.js?v=1.7.15.20';
+import { createDelay, updateDelay } from './effects/delay.js?v=1.7.15.20';
+import { createFilters, updateFilters } from './effects/filters.js?v=1.7.15.20';
 import { createStereoWidth, updateStereoWidth } from './effects/stereo-width.js?v=1.7.15';
-import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.15';
-import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.15';
-import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.15';
-import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.15';
-import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.15';
-import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.15';
-import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.15';
-import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.15';
-import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.15';
+import { createChorus, updateChorus } from './effects/chorus.js?v=1.7.15.20';
+import { createFlanger, updateFlanger } from './effects/flanger.js?v=1.7.15.20';
+import { createPhaser, updatePhaser } from './effects/phaser.js?v=1.7.15.20';
+import { createTremolo, updateTremolo } from './effects/tremolo.js?v=1.7.15.20';
+import { createBitcrusher, updateBitcrusher } from './effects/bitcrusher.js?v=1.7.15.20';
+import { createNoiseGate, scheduleOfflineNoiseGate, updateNoiseGate } from './effects/noise-gate.js?v=1.7.15.20';
+import { createDeEsser, scheduleOfflineDeEsser, updateDeEsser } from './effects/de-esser.js?v=1.7.15.20';
+import { createLimiter, updateLimiter } from './effects/limiter.js?v=1.7.15.20';
+import { createExciter, updateExciter } from './effects/exciter.js?v=1.7.15.20';
 import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.15';
-import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.15';
+import { createVoiceDucker, createVoiceMeter, readVoiceLevel, scheduleOfflineVoiceDucking, updateVoiceDucking } from './effects/voice-ducking.js?v=1.7.15.20';
 import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15.18';
 import { decodeApiResponse, reportBrowserError, StudioUiError, userFacingError } from './ui-errors.js?v=1.7.15.18';
 import { lucideIcon } from './lucide.js?v=1.7.15';
@@ -426,11 +426,11 @@ export function setTransportState(state = 'stopped') {
   syncPlaybackTask(state);
 }
 const automationRanges = {
-  pan: [-100, 100], volume: [0, 150], saturation: [0, 100], bassBoost: [0, 100], compressor: [0, 100],
-  eqLow: [-12, 12], eqMid: [-12, 12], eqHigh: [-12, 12], reverb: [0, 100], delay: [0, 100],
-  highPass: [0, 100], lowPass: [0, 100], width: [0, 200], ducking: [0, 100], chorus: [0, 100],
-  flanger: [0, 100], phaser: [0, 100], tremolo: [0, 100], bitcrusher: [0, 100], gate: [0, 100],
-  deEsser: [0, 100], limiter: [0, 100], exciter: [0, 100],
+  pan: [-100, 100], volume: [0, 200], saturation: [0, 200], bassBoost: [0, 200], compressor: [0, 200],
+  eqLow: [-12, 12], eqMid: [-12, 12], eqHigh: [-12, 12], reverb: [0, 200], delay: [0, 200],
+  highPass: [0, 200], lowPass: [0, 200], width: [0, 200], ducking: [0, 200], chorus: [0, 200],
+  flanger: [0, 200], phaser: [0, 200], tremolo: [0, 200], bitcrusher: [0, 200], gate: [0, 200],
+  deEsser: [0, 200], limiter: [0, 200], exciter: [0, 200],
 };
 export function generateAutomationCurvePoints(name, preset, lane = 'pan') {
   const duration = tracks[name]?.duration;

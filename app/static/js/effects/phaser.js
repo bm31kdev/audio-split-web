@@ -1,6 +1,6 @@
 // Four swept all-pass filters create a classic phase-shift movement.
 export function updatePhaser(effect, amount, context, smooth = false) {
-  const depth = Math.max(0, Math.min(100, amount)) / 100, at = context.currentTime;
+  const depth = Math.max(0, Math.min(200, amount)) / 100, at = context.currentTime;
   const apply = (parameter, value) => smooth ? parameter.setTargetAtTime(value, at, 0.02) : parameter.setValueAtTime(value, at);
   apply(effect.wet.gain, depth * 0.7); apply(effect.modulation.gain, depth * 1400);
 }

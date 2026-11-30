@@ -1,6 +1,6 @@
 // An oscillator modulates gain for rhythmic volume movement.
 export function updateTremolo(effect, amount, context, smooth = false) {
-  const depth = Math.max(0, Math.min(100, amount)) / 100, at = context.currentTime;
+  const depth = Math.max(0, Math.min(200, amount)) / 100, at = context.currentTime;
   const apply = (parameter, value) => smooth ? parameter.setTargetAtTime(value, at, 0.02) : parameter.setValueAtTime(value, at);
   apply(effect.base.gain, 1 - depth * 0.45); apply(effect.modulation.gain, depth * 0.45);
 }

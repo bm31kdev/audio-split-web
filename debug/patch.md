@@ -135,6 +135,42 @@ J’ai ajouté « Lisser les pistes » à côté de « Retouche IA ». Le bouton
 
 ---
 
+### PATCH RÉSOLU N°5 — Plage des courbes portée à 200
+
+**Statut :** résolu dans le code ; redémarrage et vérification dans le navigateur requis
+
+**Date : 30 novembre 2026**
+
+**Zone :** courbes de volume, effets et sauvegarde des projets
+
+#### Diagnostic
+
+La sauvegarde du projet répondait avec une erreur 400 dès qu’un point de courbe dépassait l’ancienne limite. Le journal technique précisait « out-of-range parameter automation point » ; l’interface ne montrait qu’un message générique. Les scripts déjà chargés dans le navigateur affichaient des clés de cache plus anciennes que celles du correctif.
+
+#### Correctif appliqué
+
+J’ai aligné les courbes de volume et de tous les effets exprimés en pourcentage sur une plage de 0 à 200, côté moteur audio, modal et validation serveur. L’égaliseur garde sa plage en décibels et le panoramique sa plage gauche/droite. Les valeurs supérieures à 200 restent rejetées sans modifier le projet. J’ai aussi invalidé la clé de cache du client principal pour qu’il recharge les modules corrigés.
+
+#### Fichiers modifiés
+
+- `app/static/js/audio-engine.js` et `app/static/js/modal-manager.js` — plages de saisie et de génération des courbes.
+- `app/static/js/effects/` — traitement des niveaux étendus à 200 ; retour du flanger borné pour éviter une rétroaction excessive.
+- `app/services/project_store.py` — validation serveur des points jusqu’à 200.
+- `app/static/app.js`, `app/static/index.html` et modules liés — clés de cache actualisées.
+- `tests/test_projects.py` — acceptation de 200 et rejet de valeurs supérieures sans altérer les données.
+- `debug/patch.md` — suivi du correctif.
+
+#### Vérifications
+
+- `tests/test_projects.py` : 18 réussis, 1 ignoré (Windows n’autorise pas le lien symbolique sans privilège).
+- Ruff sur `project_store.py` et `test_projects.py` : réussi.
+- Syntaxe JavaScript de `audio-engine.js`, `modal-manager.js`, `bass-boost.js` et `bass-saturation.js` : réussie.
+- `git diff --check` : réussi.
+- Le serveur déjà démarré doit être relancé ; le navigateur doit recharger la page pour utiliser la nouvelle validation.
+- Écoute réelle des effets à 200 : pas encore vérifiée.
+
+---
+
 ## Patchs non résolus
 
 Aucun patch non résolu actuellement répertorié.

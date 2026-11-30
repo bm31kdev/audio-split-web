@@ -292,7 +292,7 @@ def validate_project_state(payload: dict) -> None:
         for parameter, lane_points in lanes.items():
             if not isinstance(lane_points, list) or len(lane_points) > 10_000:
                 raise HTTPException(400, "Project contains too many parameter automation points.")
-            low, high = (0, 150) if parameter == "volume" else (-12, 12) if parameter in {"eqLow", "eqMid", "eqHigh"} else (0, 200) if parameter == "width" else (0, 100)
+            low, high = (-12, 12) if parameter in {"eqLow", "eqMid", "eqHigh"} else (0, 200)
             previous_time = None
             for point in lane_points:
                 if not isinstance(point, dict) or set(point) != {"time", "value"} or isinstance(point.get("time"), bool) or isinstance(point.get("value"), bool):

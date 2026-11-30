@@ -1,10 +1,12 @@
-// High-pass and low-pass filters are mapped to friendly 0–100 controls.
+// Filter curves preserve their original 0–100 range and extend it smoothly to 200.
 
 const exponential = (min, max, amount) => min * ((max / min) ** (amount / 100));
 
 export function updateFilters(effect, values, context, smooth = false) {
-  const highFrequency = exponential(20, 1000, values.highPass);
-  const lowFrequency = exponential(20000, 300, values.lowPass);
+  const highPass = Math.max(0, Math.min(200, Number(values.highPass) || 0));
+  const lowPass = Math.max(0, Math.min(200, Number(values.lowPass) || 0));
+  const highFrequency = highPass <= 100 ? exponential(20, 1000, highPass) : exponential(1000, 5000, highPass - 100);
+  const lowFrequency = lowPass <= 100 ? exponential(20000, 300, lowPass) : exponential(300, 40, lowPass - 100);
   const at = context.currentTime;
   const apply = (parameter, value) => smooth ? parameter.setTargetAtTime(value, at, 0.012) : parameter.setValueAtTime(value, at);
   apply(effect.highPass.frequency, highFrequency);

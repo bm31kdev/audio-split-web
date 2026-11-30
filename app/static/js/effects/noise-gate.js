@@ -1,7 +1,7 @@
 // A detector controls a gain envelope so quiet gaps are lowered without
 // applying a hard, sample-by-sample waveshaper to the audio.
 function gateGain(level, amount) {
-  const depth = Math.max(0, Math.min(100, amount)) / 100;
+  const depth = Math.max(0, Math.min(200, amount)) / 100;
   if (depth === 0) return 1;
   const threshold = 0.008 + depth * 0.045;
   if (level <= threshold * 0.35) return 0.08;

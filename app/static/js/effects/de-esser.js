@@ -1,6 +1,6 @@
 // A high-frequency detector only lowers the shelf when sibilance is present.
 export function updateDeEsser(effect, amount, context, smooth = false) {
-  const depth = Math.max(0, Math.min(100, amount)) / 100;
+  const depth = Math.max(0, Math.min(200, amount)) / 100;
   effect.analyser.getFloatTimeDomainData(effect.samples);
   const squareSum = effect.samples.reduce((sum, sample) => sum + sample * sample, 0);
   const level = Math.sqrt(squareSum / effect.samples.length);
@@ -22,7 +22,7 @@ export function createDeEsser(context, input, amount) {
 // Offline rendering has no animation frames, so estimate the same high-band
 // envelope from the source and schedule shelf reduction before rendering.
 export function scheduleOfflineDeEsser(effect, buffer, amount) {
-  const channel = buffer.getChannelData(0), depth = Math.max(0, Math.min(100, amount)) / 100;
+  const channel = buffer.getChannelData(0), depth = Math.max(0, Math.min(200, amount)) / 100;
   const sampleRate = buffer.sampleRate, windowSize = Math.max(1, Math.floor(sampleRate * 0.02));
   const rc = 1 / (2 * Math.PI * 4800), alpha = rc / (rc + 1 / sampleRate);
   let low = 0;

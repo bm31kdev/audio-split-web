@@ -16,7 +16,7 @@ function createImpulse(context) {
 }
 
 export function updateReverb(effect, amount, context, smooth = false) {
-  const wetLevel = (Math.max(0, Math.min(100, amount)) / 100) * 0.45;
+  const wetLevel = (Math.max(0, Math.min(200, amount)) / 100) * 0.45;
   if (smooth) effect.wet.gain.setTargetAtTime(wetLevel, context.currentTime, 0.012);
   else effect.wet.gain.setValueAtTime(wetLevel, context.currentTime);
 }

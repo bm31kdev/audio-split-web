@@ -194,8 +194,8 @@ export function createAutomationModal({ stemInfo, getAutomation, getPlayhead, ge
   let draggedPoint = null;
   let selectedTime = null;
   const ranges = {
-    volume: [0, 150], saturation: [0, 100], bassBoost: [0, 100], compressor: [0, 100], eqLow: [-12, 12], eqMid: [-12, 12], eqHigh: [-12, 12],
-    reverb: [0, 100], delay: [0, 100], highPass: [0, 100], lowPass: [0, 100], width: [0, 200], ducking: [0, 100], chorus: [0, 100], flanger: [0, 100], phaser: [0, 100], tremolo: [0, 100], bitcrusher: [0, 100], gate: [0, 100], deEsser: [0, 100], limiter: [0, 100], exciter: [0, 100],
+    volume: [0, 200], saturation: [0, 200], bassBoost: [0, 200], compressor: [0, 200], eqLow: [-12, 12], eqMid: [-12, 12], eqHigh: [-12, 12],
+    reverb: [0, 200], delay: [0, 200], highPass: [0, 200], lowPass: [0, 200], width: [0, 200], ducking: [0, 200], chorus: [0, 200], flanger: [0, 200], phaser: [0, 200], tremolo: [0, 200], bitcrusher: [0, 200], gate: [0, 200], deEsser: [0, 200], limiter: [0, 200], exciter: [0, 200],
   };
   const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
   const render = () => {

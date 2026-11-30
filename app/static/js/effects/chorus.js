@@ -1,6 +1,6 @@
 // A lightly modulated short delay adds a wider, doubled tone.
 export function updateChorus(effect, amount, context, smooth = false) {
-  const depth = Math.max(0, Math.min(100, amount)) / 100;
+  const depth = Math.max(0, Math.min(200, amount)) / 100;
   const at = context.currentTime;
   const apply = (parameter, value) => smooth ? parameter.setTargetAtTime(value, at, 0.02) : parameter.setValueAtTime(value, at);
   apply(effect.wet.gain, depth * 0.45);

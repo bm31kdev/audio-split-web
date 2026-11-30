@@ -63,6 +63,34 @@ def test_save_and_reload_preserves_automation_and_tempo(client, saved_project, w
     assert "spatial3d" not in client.get(endpoint).json()["automation"]["vocals"]
 
 
+def test_automation_curves_accept_values_up_to_200(client, saved_project):
+    endpoint = f"/api/library/projects/{saved_project['id']}"
+    percentage_lanes = {
+        "volume", "saturation", "bassBoost", "compressor", "reverb", "delay",
+        "highPass", "lowPass", "width", "ducking", "chorus", "flanger", "phaser",
+        "tremolo", "bitcrusher", "gate", "deEsser", "limiter", "exciter",
+    }
+    lanes = {name: [{"time": 0, "value": 200}] for name in percentage_lanes}
+    lanes.update({"eqLow": [{"time": 0, "value": -12}], "eqMid": [{"time": 0, "value": 12}], "eqHigh": [{"time": 0, "value": 0}]})
+
+    response = client.put(endpoint, json={"automation": {"vocals": {"points": [], "lanes": lanes}}})
+
+    assert response.status_code == 200, response.text
+    assert client.get(endpoint).json()["automation"]["vocals"]["lanes"] == lanes
+
+
+def test_automation_curve_rejects_values_above_200_without_changing_project(client, storage, saved_project):
+    endpoint = f"/api/library/projects/{saved_project['id']}"
+    before = file_contents(storage.library)
+
+    response = client.put(endpoint, json={"automation": {"vocals": {
+        "points": [], "lanes": {"bassBoost": [{"time": 0, "value": 200.1}]},
+    }}})
+
+    assert response.status_code == 400
+    assert file_contents(storage.library) == before
+
+
 @pytest.mark.parametrize("invalid", [
     {"name": " "},
     {"settings": {"vocals": {"volume": 200}}},

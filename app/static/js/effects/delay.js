@@ -1,7 +1,7 @@
 // Delay is a tempo-neutral short echo with feedback held below runaway levels.
 
 export function updateDelay(effect, amount, context, smooth = false) {
-  const wetLevel = (Math.max(0, Math.min(100, amount)) / 100) * 0.42;
+  const wetLevel = (Math.max(0, Math.min(200, amount)) / 100) * 0.42;
   if (smooth) effect.wet.gain.setTargetAtTime(wetLevel, context.currentTime, 0.012);
   else effect.wet.gain.setValueAtTime(wetLevel, context.currentTime);
 }

@@ -1,7 +1,7 @@
 // Compressor stabilizes loud peaks while leaving a zero amount transparent.
 
 export function updateCompressor(effect, amount, context, smooth = false) {
-  const intensity = Math.max(0, Math.min(100, amount));
+  const intensity = Math.max(0, Math.min(200, amount));
   const at = context.currentTime;
   const apply = (parameter, value) => smooth ? parameter.setTargetAtTime(value, at, 0.012) : parameter.setValueAtTime(value, at);
   apply(effect.node.threshold, -Math.max(0, intensity * 0.42));

@@ -87,7 +87,7 @@ From the repository root, compile the setup:
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" .\packaging\windows\AudioSplitStudio.iss
 ```
 
-The output is at the repository root: `AudioSplitStudioSetup-1.7.exe`. It installs AudioSplit Studio in the Windows user profile; its shortcut starts the local server and opens the app in the browser. The first launch needs an internet connection to install Python 3.11, FFmpeg, and the audio dependencies. Demucs model weights download on first separation. The installer does not bundle them. Projects stay in the `data` folder and are preserved when the app is uninstalled.
+The output is at the repository root: `AudioSplitStudioSetup-v1.7.exe`. It installs AudioSplit Studio in the Windows user profile; its shortcut starts the local server and opens the app in the browser. The first launch needs an internet connection to install Python 3.11, FFmpeg, and the audio dependencies. Demucs model weights download on first separation. The installer does not bundle them. Projects stay in the `data` folder and are preserved when the app is uninstalled.
 
 ## License
 

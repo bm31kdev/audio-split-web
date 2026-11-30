@@ -1,3 +1,5 @@
+import { createAnimatedModal } from '../modal-manager.js?v=1.7.15.19';
+
 export function createModalSetup({ appState, deps }) {
   const {
     $, mountModalComponents, enhanceStyledDropdowns, applyTranslations, confirmClearAudioSplitCache,
@@ -45,6 +47,8 @@ async function initializeModalComponents() {
       onApply: applyRefinedStems,
       onAudition: async () => { if (appState.playing && !appState.paused) await playMix(); },
     });
+    const smoothTracksModal = createAnimatedModal($('#smoothTracksModal'), '.smooth-tracks-close', $('#smoothTracksButton'));
+    $('#smoothTracksButton').onclick = smoothTracksModal.show;
     createSpatialSceneModal($('#spatialize8dButton'), {
       getInitialScene: (targetTrack) => targetTrack === 'all'
         ? Object.values(automationByTrack).find(state => state.spatial3d?.enabled && state.spatial3d.waypoints?.length)?.spatial3d

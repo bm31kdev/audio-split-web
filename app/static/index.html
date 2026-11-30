@@ -10,10 +10,10 @@
   <!-- Styles are separated by responsibility: shell, mixer, and modal components. -->
   <link rel="stylesheet" href="/static/styles/base.css?v=1.7.15.2">
   <link rel="stylesheet" href="/static/styles/mixer.css?v=1.7.15">
-  <link rel="stylesheet" href="/static/styles/modals.css?v=1.7.15.18">
+  <link rel="stylesheet" href="/static/styles/modals.css?v=1.7.15.19">
   <link rel="stylesheet" href="/static/styles/buttons.css?v=1.7.15">
   <link rel="stylesheet" href="/static/styles/music-analysis.css?v=1.7.15">
-  <link rel="stylesheet" href="/static/styles/transform.css?v=1.7.15">
+  <link rel="stylesheet" href="/static/styles/transform.css?v=1.7.15.19">
   <link rel="stylesheet" href="/static/styles/spatial.css?v=1.7.15.2">
 </head>
 <body>
@@ -78,6 +78,7 @@
       <div class="mixer-bottom-bar" role="group" aria-label="Outils du mix" data-i18n-aria-label="mixer.toolsGroup">
         <button type="button" id="transformOpenButton" data-button-variant="primary" class="transform-open" data-i18n="transform.open">Tempo et tonalité</button>
         <button type="button" id="refineOpenButton" data-button-variant="secondary" data-i18n="refine.open" disabled>Retouche IA</button>
+        <button type="button" id="smoothTracksButton" data-button-variant="secondary" data-i18n="smooth.open">Lisser les pistes</button>
         <button type="button" id="spatialize8dButton" data-button-variant="secondary" class="spatialize-8d-button" data-i18n="spatial.action" data-i18n-title="spatial.description" data-i18n-aria-label="spatial.action">Transformer en 8D</button>
         <button type="button" data-button-variant="secondary" id="saveMixAsProjectButton" class="save-mix-project"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Enregistrer dans Projets</span></button>
         <button data-button-variant="secondary" id="exportButton" class="export" disabled><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg><span data-i18n="export">Exporter le mixage WAV stéréo</span></button>
@@ -127,6 +128,6 @@
   <div id="buttonComponentRoot" hidden></div>
 
   <!-- app.js is an ES module so it can import the audio and modal modules. -->
-  <script type="module" src="/static/app.js?v=1.7.15.18"></script>
+  <script type="module" src="/static/app.js?v=1.7.15.19"></script>
 </body>
 </html>

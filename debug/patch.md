@@ -104,6 +104,37 @@ J’ai remplacé ces résumés par une liste de 21 correctifs séparés, chacun 
 
 ---
 
+### PATCH RÉSOLU N°4 — Ajout du bouton « Lisser les pistes »
+
+**Statut :** résolu dans le code ; modal non vérifié dans un navigateur
+
+**Date : 30 novembre 2026**
+
+**Zone :** barre d’outils du mix et annonce de fonctionnalité
+
+#### Correctif appliqué
+
+J’ai ajouté « Lisser les pistes » à côté de « Retouche IA ». Le bouton ouvre un modal animé dans le style du studio, avec un aperçu décoratif flouté et l’état « En cours de développement ». Les textes sont traduits en français et en anglais ; le modal ne lance pas de traitement audio.
+
+#### Fichiers modifiés
+
+- app/static/index.html — bouton et invalidation du cache client.
+- app/static/components/smooth-tracks-modal.html — nouveau modal d’annonce.
+- app/static/js/modal-manager.js — chargement et insertion du composant.
+- app/static/js/features/modal-setup.js — ouverture et fermeture accessibles.
+- app/static/js/i18n.js — textes français et anglais.
+- app/static/styles/transform.css — aperçu flouté et présentation responsive.
+- debug/patch.md — suivi du patch.
+
+#### Vérifications
+
+- Syntaxe JavaScript : à vérifier.
+- Présence du bouton, du composant et des traductions : à vérifier.
+- git diff --check : à vérifier.
+- Ouverture du modal dans un navigateur : pas encore exécutée.
+
+---
+
 ## Patchs non résolus
 
 Aucun patch non résolu actuellement répertorié.

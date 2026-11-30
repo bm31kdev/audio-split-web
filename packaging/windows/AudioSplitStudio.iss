@@ -40,13 +40,14 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDesc
 Source: "..\..\install-and-run.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\requirements.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\requirements-windows-py311.lock"; DestDir: "{app}"; Flags: ignoreversion
+Source: "first-run-ui.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "__pycache__\*,*.pyc,*.pyo"
 Source: "..\..\logo\audiosplit.ico"; DestDir: "{app}\logo"; Flags: ignoreversion
 Source: "..\..\logo\logov2snas fond !.png"; DestDir: "{app}\logo"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#ProductName}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-and-run.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\logo\audiosplit.ico"
-Name: "{autodesktop}\{#ProductName}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-and-run.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\logo\audiosplit.ico"; Tasks: desktopicon
+Name: "{autoprograms}\{#ProductName}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -ExecutionPolicy Bypass -File ""{app}\first-run-ui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\logo\audiosplit.ico"
+Name: "{autodesktop}\{#ProductName}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -ExecutionPolicy Bypass -File ""{app}\first-run-ui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\logo\audiosplit.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-and-run.ps1"""; WorkingDir: "{app}"; Description: "Lancer AudioSplit Studio"; Flags: postinstall nowait skipifsilent
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -ExecutionPolicy Bypass -File ""{app}\first-run-ui.ps1"""; WorkingDir: "{app}"; Description: "Lancer AudioSplit Studio"; Flags: postinstall nowait skipifsilent

@@ -1,9 +1,9 @@
-<#
+﻿<#
   AudioSplit Studio v1.4.0 - Windows installation and one-command startup.
   Execution: powershell -ExecutionPolicy Bypass -File .\install-and-run.ps1
 #>
 [CmdletBinding()]
-param([switch]$SkipServer)
+param([switch]$SkipServer, [string]$ProgressFile)
 
 $ErrorActionPreference = 'Stop'
 $workspace = $PSScriptRoot
@@ -12,6 +12,13 @@ $requirementsPath = Join-Path $workspace 'requirements.txt'
 $requirementsLockPath = Join-Path $workspace 'requirements-windows-py311.lock'
 $requirementsStamp = Join-Path $workspace '.venv\.audiosplit-requirements.sha256'
 $runtimeStamp = Join-Path $workspace '.venv\.audiosplit-runtime.sha256'
+
+function Set-SetupStage([string]$stage) {
+    if (-not $ProgressFile) { return }
+    [System.IO.File]::WriteAllText($ProgressFile, $stage, [System.Text.UTF8Encoding]::new($false))
+}
+
+Set-SetupStage 'checking-runtime'
 
 function Install-WingetPackage([string]$id) {
     Write-Host "Installation de $id..." -ForegroundColor Cyan
@@ -75,6 +82,7 @@ Enable-FFmpeg
 
 $createdVenv = $false
 if (-not (Test-Path -LiteralPath $venvPython)) {
+    Set-SetupStage 'creating-environment'
     Write-Host 'Creating Python environment...' -ForegroundColor Cyan
     & $python311 -m venv (Join-Path $workspace '.venv')
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python environment.' }
@@ -90,6 +98,7 @@ if (-not $needsDependencyInstall) {
 }
 
 function Install-AudioSplitDependencies {
+    Set-SetupStage 'installing-dependencies'
     Write-Host 'Installing / verifying dependencies...' -ForegroundColor Cyan
     & $venvPython -m pip install --require-hashes -r $requirementsLockPath
     if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed.' }
@@ -99,6 +108,7 @@ function Install-AudioSplitDependencies {
 if ($needsDependencyInstall) { Install-AudioSplitDependencies }
 
 Write-Host 'Validating installation...' -ForegroundColor Cyan
+Set-SetupStage 'validating-installation'
 $packageCheck = "import importlib.util, sys; required = ('demucs', 'fastapi', 'multipart', 'soundfile', 'torch', 'torchaudio', 'torchcodec', 'uvicorn'); missing = [name for name in required if importlib.util.find_spec(name) is None]; print('Missing packages: ' + ', '.join(missing)) if missing else None; sys.exit(bool(missing))"
 & $venvPython -c $packageCheck
 $validationExitCode = $LASTEXITCODE
@@ -125,6 +135,7 @@ if (-not $runtimeAlreadyValidated -and (Test-Path -LiteralPath $runtimeStamp)) {
 if ($runtimeAlreadyValidated) {
     Write-Host 'Python audio : OK (quick check)' -ForegroundColor Green
 } else {
+    Set-SetupStage 'validating-audio'
     Write-Host 'First PyTorch startup check: loading the audio engine can take a little while...' -ForegroundColor Yellow
     & $venvPython -c "import demucs, fastapi, multipart, soundfile, torch, torchaudio, torchcodec, uvicorn; print('Python audio : OK')"
     $validationExitCode = $LASTEXITCODE
@@ -140,7 +151,7 @@ if ($runtimeAlreadyValidated) {
 
 Write-Host ''
 Write-Host 'Installation complete: OK' -ForegroundColor Green
-if ($SkipServer) { Write-Host 'Validation mode: server not started.'; exit 0 }
+if ($SkipServer) { Set-SetupStage 'ready'; Write-Host 'Validation mode: server not started.'; exit 0 }
 
 function Test-AudioSplitServer([int]$port) {
     try {
@@ -180,6 +191,7 @@ function Get-AudioSplitLaunchUrl([string]$url) {
 }
 
 $endpoint = Find-AudioSplitEndpoint
+Set-SetupStage "starting-server:$($endpoint.Port)"
 $serverPort = $endpoint.Port
 if ($endpoint.Reuse) {
     Write-Host 'AudioSplit Studio is already running; opening the existing instance.' -ForegroundColor Yellow

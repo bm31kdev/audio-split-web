@@ -100,7 +100,8 @@ if (-not $needsDependencyInstall) {
 function Install-AudioSplitDependencies {
     Set-SetupStage 'installing-dependencies'
     Write-Host 'Installing / verifying dependencies...' -ForegroundColor Cyan
-    & $venvPython -m pip install --require-hashes -r $requirementsLockPath
+    $env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
+    & $venvPython -m pip install --disable-pip-version-check --prefer-binary --require-hashes -r $requirementsLockPath
     if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed.' }
     [System.IO.File]::WriteAllText($requirementsStamp, $requirementsHash)
 }

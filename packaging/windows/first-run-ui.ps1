@@ -16,10 +16,16 @@ $text = if ($isEnglish) {
         Preparing = 'Preparing Python and FFmpeg…'; Environment = 'Creating the audio environment…';
         Dependencies = 'Installing audio components. This can take a while…';
         Validating = 'Checking the audio engine…'; Starting = 'Starting the local studio…';
+        EstimateChecking = 'First setup: about 5–15 minutes, depending on your PC and connection.';
+        EstimateEnvironment = 'Estimated time remaining: about 4–12 minutes.';
+        EstimateDependencies = 'Estimated time remaining: about 3–12 minutes, depending on your connection.';
+        EstimateValidating = 'Estimated time remaining: about 1 minute.';
+        EstimateAudio = 'Estimated time remaining: about 30 seconds to 2 minutes.';
+        EstimateStarting = 'Estimated time remaining: a few seconds.';
         Ready = 'AudioSplit Studio is ready'; ReadyDetail = 'Opening the studio in your browser.';
         Cancelled = 'Setup cancelled'; CancelledDetail = 'Run the shortcut again to continue setup.';
         Failed = 'AudioSplit Studio could not start'; FailedDetail = 'Open the local setup log for details.';
-        OpenLog = 'Open setup logs'; Footer = 'Your audio files and projects stay on this computer.'
+        OpenLog = 'Open setup logs'
     }
 } else {
     @{
@@ -28,10 +34,16 @@ $text = if ($isEnglish) {
         Preparing = 'Préparation de Python et FFmpeg…'; Environment = "Création de l'environnement audio…";
         Dependencies = 'Installation des composants audio. Cela peut prendre un moment…';
         Validating = 'Vérification du moteur audio…'; Starting = 'Démarrage du studio local…';
+        EstimateChecking = 'Premier lancement : environ 5 à 15 min selon le PC et la connexion.';
+        EstimateEnvironment = 'Temps restant estimé : environ 4 à 12 min.';
+        EstimateDependencies = 'Temps restant estimé : environ 3 à 12 min selon la connexion.';
+        EstimateValidating = 'Temps restant estimé : environ 1 min.';
+        EstimateAudio = 'Temps restant estimé : environ 30 s à 2 min.';
+        EstimateStarting = 'Temps restant estimé : quelques secondes.';
         Ready = 'AudioSplit Studio est prêt'; ReadyDetail = 'Ouverture du studio dans le navigateur.';
         Cancelled = 'Installation annulée'; CancelledDetail = 'Relance le raccourci pour reprendre l''installation.';
         Failed = 'AudioSplit Studio n''a pas pu démarrer'; FailedDetail = 'Ouvre le journal local pour voir les détails.';
-        OpenLog = 'Ouvrir les journaux'; Footer = 'Tes fichiers audio et projets restent sur cet ordinateur.'
+        OpenLog = 'Ouvrir les journaux'
     }
 }
 
@@ -87,9 +99,9 @@ $progress.MarqueeAnimationSpeed = 24
 $form.Controls.Add($progress)
 
 $footer = [System.Windows.Forms.Label]::new()
-$footer.Text = $text.Footer
+$footer.Text = $text.EstimateChecking
 $footer.Location = [System.Drawing.Point]::new(28, 157)
-$footer.Size = [System.Drawing.Size]::new(340, 22)
+$footer.Size = [System.Drawing.Size]::new(464, 22)
 $footer.ForeColor = [System.Drawing.Color]::FromArgb(156, 162, 174)
 $form.Controls.Add($footer)
 
@@ -153,13 +165,15 @@ function Update-StatusFromStage([string]$stage) {
     if ([string]::IsNullOrWhiteSpace($stage) -or $stage -eq $script:lastStage) { return }
     $script:lastStage = $stage
     switch -Regex ($stage) {
-        '^checking-runtime$' { $status.Text = $text.Preparing; break }
-        '^creating-environment$' { $status.Text = $text.Environment; break }
-        '^installing-dependencies$' { $status.Text = $text.Dependencies; break }
-        '^validating-(installation|audio)$' { $status.Text = $text.Validating; break }
+        '^checking-runtime$' { $status.Text = $text.Preparing; $footer.Text = $text.EstimateChecking; break }
+        '^creating-environment$' { $status.Text = $text.Environment; $footer.Text = $text.EstimateEnvironment; break }
+        '^installing-dependencies$' { $status.Text = $text.Dependencies; $footer.Text = $text.EstimateDependencies; break }
+        '^validating-installation$' { $status.Text = $text.Validating; $footer.Text = $text.EstimateValidating; break }
+        '^validating-audio$' { $status.Text = $text.Validating; $footer.Text = $text.EstimateAudio; break }
         '^starting-server:(\d+)$' {
             $script:probePort = [int]$Matches[1]
             $status.Text = $text.Starting
+            $footer.Text = $text.EstimateStarting
             break
         }
     }

@@ -73,6 +73,22 @@ Pour lancer les vérifications depuis PowerShell :
 
 GitHub Actions exécute Ruff et vérifie la syntaxe JavaScript lors des push et des pull requests.
 
+## Créer l’installateur Windows
+
+L’installateur est construit avec Inno Setup 6. Installez le compilateur une seule fois avec WinGet :
+
+```powershell
+winget install --id JRSoftware.InnoSetup --exact --accept-package-agreements --accept-source-agreements
+```
+
+Depuis la racine du dépôt, compilez le setup :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" .\packaging\windows\AudioSplitStudio.iss
+```
+
+Le fichier produit se trouve dans `dist\windows\AudioSplitStudioSetup-1.7.exe`. Il installe AudioSplit Studio dans le profil Windows, puis le raccourci lance le serveur local et ouvre l’application dans le navigateur. Au premier lancement, une connexion Internet est nécessaire pour installer Python 3.11, FFmpeg et les dépendances audio ; les poids Demucs sont téléchargés lors de la première séparation. L’installateur ne les embarque pas. Les projets restent dans le dossier `data` et ne sont pas supprimés par la désinstallation.
+
 ## Licence
 
 Le code AudioSplit Studio est publié sous licence [MIT](LICENSE). Les dépendances tierces restent soumises à leurs licences respectives.

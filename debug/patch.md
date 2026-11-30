@@ -171,6 +171,36 @@ J’ai aligné les courbes de volume et de tous les effets exprimés en pourcent
 
 ---
 
+### PATCH RÉSOLU N°6 — Réécriture des guides et notes de version
+
+**Statut :** contenu actualisé en français et en anglais ; affichage navigateur à vérifier
+
+**Date : 30 novembre 2026**
+
+**Zone :** README et modal des nouveautés
+
+#### Correctif appliqué
+
+J’ai réécrit les deux guides autour du parcours réel : Accueil pour importer et séparer, Projets pour classer et retrouver les sauvegardes locales, Studio pour écouter et façonner le mix. J’ai ajouté une capture et une explication pour chacune des trois pages, simplifié le démarrage Windows, documenté les limites et distingué les données persistantes du cache temporaire. J’ai complété le modal 1.7 avec les courbes jusqu’à 200, l’annonce « Lisser les pistes » clairement signalée comme non fonctionnelle pour l’instant, ainsi que les commits locaux correspondants. Les traductions et les clés de cache ont été alignées.
+
+#### Fichiers modifiés
+
+- `README.md` et `README.en.md` — guides complets et bilingues avec les trois captures.
+- `app/static/components/release-details-modal.html` et `app/static/js/i18n.js` — fonctionnalités et correctifs 1.7 en français et en anglais.
+- `app/static/styles/modals.css` — présentation des références de commits locales.
+- `app/static/index.html`, `app/static/app.js` et modules JavaScript concernés — invalidation cohérente du cache des traductions et du modal.
+- `debug/patch.md` — suivi du patch.
+
+#### Vérifications
+
+- Syntaxe JavaScript de i18n, modal-manager, app.js, moteur audio, états de piste, scène 8D, retouche, diagnostics, erreurs et Dynamic Island : réussie.
+- Présence des quatre nouvelles clés dans les textes français et anglais : vérifiée.
+- Présence des trois captures référencées par les README : vérifiée.
+- `git diff --check` : réussi.
+- Affichage du modal dans le navigateur : pas encore exécuté.
+
+---
+
 ## Patchs non résolus
 
 Aucun patch non résolu actuellement répertorié.

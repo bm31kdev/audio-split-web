@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=1.7.15.18';
+import { t } from './i18n.js?v=1.7.15.22';
 
 export class StudioUiError extends Error {
   constructor(code, message = '', { reference, fromServer = false } = {}) {

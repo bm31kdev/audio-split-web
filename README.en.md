@@ -1,104 +1,80 @@
 # AudioSplit Studio
 
-**Separate a song, shape every stem, and export a stereo mix — right on your PC.**
+**Split a song into stems, shape the mix, and export a stereo WAV.** AudioSplit Studio runs locally on Windows: your files and projects stay on your computer.
 
-[Lire la version française](README.md)
+[Lire le guide en français](README.md) · [GitHub repository](https://github.com/bm31kdev/audio-split)
 
-## App preview
+## The three pages
 
-### Home
+### Home — import and separate
 
 ![AudioSplit Studio home page](logo/photo_readme/home-page-AUDIOsplit.png)
 
-### Studio
+Choose an MP3, WAV, FLAC, M4A, or OGG file, then select a separation mode: **Vocals + accompaniment** or **Vocals, drums, bass, and instruments**. Choose the model and manage its download in **Settings**. After separation, the music analysis can suggest the BPM and key for you to review before applying.
 
-![Studio view with separated tracks](logo/photo_readme/studiopageaudiosplit.png)
+### Projects — organize and reopen your work
 
-## Get started
+![AudioSplit Studio Projects page](logo/photo_readme/projectpage-audiosplit.png)
 
-Download the repository, open PowerShell in the project folder, and run:
+The **Projects** page is your local library. Create folders, save separations and their settings, then reopen a project in Studio. You can also search, sort, rename, delete, import, or export a project. After the first save, changes to the active project are saved automatically every 10 seconds.
+
+### Studio — listen and shape the mix
+
+![Separated tracks in Studio](logo/photo_readme/studiopageaudiosplit.png)
+
+Each track has playback, volume, pan, mute, and Solo controls. Automation curves control volume and effects over time; their percentage values go up to **200**. EQ stays in decibels and pan stays in left/right values. Each track’s **Fx** button opens the effects available for that track.
+
+Studio also includes tempo, single-track key transposition, 8D spatialization (up to five positions), AI track refinement, undo/redo, and stereo WAV export. Press **R** twice during playback to create a temporary volume dip on the track under the pointer. 8D is best heard with headphones.
+
+## Install and launch on Windows
+
+You need Windows, PowerShell, and `winget` (included with **App Installer**). An Internet connection is required for setup and the first download of a model.
+
+1. Download or clone the repository, then open PowerShell in the `audio-split` folder.
+2. Run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-and-run.ps1
 ```
 
-On the first run, the script installs Python 3.11, FFmpeg, and the required packages if needed, then opens AudioSplit Studio in your browser. It prints the local address it uses. Keep the PowerShell window open while the app is running; press `Ctrl+C` to stop the server.
+On the first run, the script installs or checks Python 3.11 and FFmpeg, creates the virtual environment, and installs the project’s pinned dependencies. It then validates the audio engine and opens the app in your browser. The selected model’s weights may download separately the first time you use it.
 
-Run the same command next time. It checks the existing setup and skips reinstalling dependencies when nothing has changed. If the usual port is busy, it selects an available port from 8000 to 8010.
+For later launches, run the same command. The script checks the setup and reuses an existing instance if one is already running. Keep the PowerShell window open while using the app; press **Ctrl+C** to stop the server. If the launcher reports an outdated instance, stop it in its PowerShell window and run the command again.
 
-> The automatic launcher is for Windows and uses `winget`. If `winget` is unavailable, install **App Installer** from the Microsoft Store. Internet access is needed for setup and the first Demucs model download.
+## Storage and limits
 
-## Make a mix
+AudioSplit Studio has no database and does not send music to a cloud service. Working files are kept in `data/`:
 
-1. On **Home**, choose a separation mode and import an MP3, WAV, FLAC, M4A, or OGG file.
-2. Start local processing. Simple mode produces vocals and accompaniment; detailed mode also separates drums, bass, and other instruments.
-3. In **Studio**, listen to the stems and adjust each track’s volume, pan, mute, or Solo. Changes are heard immediately.
-4. Export the result as a stereo WAV file.
+- `data/library/` stores saved projects, their sources, and separated tracks.
+- `data/jobs/` and `data/uploads/` store temporary separations and audio copies.
+- `data/logs/` stores local technical logs.
 
-Use the curves to automate volume, pan, and effects over time: add or drag points with the mouse. Each track’s **Fx** button opens the effects available for that track, such as EQ, compression, reverb, delay, or bass processing. These settings are included in playback, projects, and exports.
+**Clear AudioSplit cache** removes temporary data; it does not delete the project library. Current limits are **512 MiB** and **15 minutes** per audio file, **10 GiB** for the temporary cache, and **20 GiB** for the project library. Exports are 16-bit PCM stereo WAV files.
 
-AudioSplit also analyzes a song’s tempo and key. In Studio, preview and apply tempo or key changes to the mix. Vocals and separately split drums are preserved during transposition.
+Demucs models currently run on the CPU. Detailed separation and audio rendering can take time and require substantial memory. Downloaded models stay in the local cache for later use.
 
-Use the globe button in the top-right corner to switch the app between English and French.
+## Troubleshooting
 
-## Projects and files
+- **`winget` is not found:** install *App Installer* from the Microsoft Store, reopen PowerShell, and run the setup script again.
+- **A port is already in use:** the launcher searches ports 8000 to 8010. Stop an older instance if prompted.
+- **A save or separation fails:** open **Settings → Technical logs**. The local log contains technical details; personal paths are hidden by default when sharing.
+- **You just updated the code:** stop the server with `Ctrl+C`, run the setup script again, then hard-refresh the page with `Ctrl+F5`.
 
-In **Projects**, create folders and save separations as projects. A project keeps the stems and mix settings; after the first save, changes are saved automatically every 10 seconds.
+## Development and tests
 
-Everything stays on this computer, with no database and no upload of your music to an online service:
+The server uses Python, FastAPI, and Demucs. The interface, mixer, and effects are in `app/static/`. HTTP routes are in `app/api/routes/`, HTTP protections in `app/api/middleware/`, and local storage in `app/services/`.
 
-- Projects are in `data/library/` and remain available after restarting the app.
-- Generated separations and temporary audio copies are in `data/jobs/` and `data/uploads/`.
-- **Clear AudioSplit cache** removes temporary data, not the project library.
-
-## Good to know
-
-- Demucs currently runs on the CPU. The first separation downloads model weights; later runs may reuse the local cache.
-- Files can be up to **512 MiB** and **15 minutes** long. Detailed separation and export can require substantial memory; the app blocks renders that exceed its safety limits.
-- The temporary cache is limited to **10 GiB** and the project library to **20 GiB**.
-- Exports are 16-bit PCM stereo WAV files.
-
-## If startup fails
-
-Run the setup command above again: it checks the environment and can repair dependencies. If PowerShell cannot find `winget`, install **App Installer**. If every port from 8000 to 8010 is occupied, close the other AudioSplit instance or the application using those ports, then try again.
-
-## Technical logs
-
-Open **Settings → Technical logs** to review or download recent server and browser errors. If an error shows a reference, look for it in the log. **Hide personal file paths** is enabled by default and applies to the preview and the download. Review the file before sharing it.
-
-Logs are stored locally in `data/logs/`. AudioSplit rotates log files to limit their size. Clearing the audio cache keeps the logs.
-
-## Automated tests
-
-From PowerShell, use the AudioSplit virtual environment with Python 3.11.
+Run the checks from PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m playwright install chromium --only-shell
-.\.venv\Scripts\python.exe -m ruff check app tests
-.\.venv\Scripts\python.exe -m pytest
+\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+\.venv\Scripts\python.exe -m playwright install chromium --only-shell
+\.venv\Scripts\python.exe -m ruff check app tests
+\.venv\Scripts\python.exe -m pytest
 ```
 
-GitHub Actions runs Ruff, JavaScript syntax checks with Node.js, and the Pytest suite on every push and pull request. The Chromium tests cover WAV import, playback, stereo export, and saving and reopening a project.
-
-The tests use generated WAVs and temporary directories. Demucs and FFmpeg are simulated. To run only the tests that do not require a browser, add `-m 'not browser'` to the Pytest command.
-
-## Code layout
-
-- `app/main.py` assembles the FastAPI application and serves the interface.
-- `app/api/routes/` contains project, separation, transformation, and diagnostics routes.
-- `app/api/middleware/` centralizes request size limits and local HTTP protections.
-- `app/services/` contains project storage, audio runtime, engines, temporary state, and logs.
-- `app/static/js/features/` groups the music analysis, tempo/key, and modal setup controllers.
-- `app/static/js/ui/` contains shared interface elements such as the Dynamic Island; `app/static/js/effects/` contains audio effects.
-- `tests/` contains API, audio, and browser tests.
-
-## Contributing
-
-The server uses Python and FastAPI; Demucs handles source separation. The interface and Web Audio mixer are in `app/static/`. API routes and the local project library are split into modules under `app/`. The app does not use a database.
-
-The Windows launcher uses Python 3.11 and `requirements-windows-py311.lock` for pinned dependencies. Direct dependencies are listed in `requirements.txt`.
+GitHub Actions runs Ruff, checks JavaScript syntax, and runs Pytest on pushes and pull requests. Tests use generated audio files and temporary folders; they do not need real music files or Demucs downloads.
 
 ## License
 
-The project code is licensed under [MIT](LICENSE). Third-party dependencies retain their respective licenses.
+AudioSplit Studio code is licensed under [MIT](LICENSE). Third-party dependencies keep their respective licenses.

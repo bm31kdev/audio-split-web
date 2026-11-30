@@ -76,6 +76,9 @@ const messages = {
     'releaseDetails.features2': 'La Retouche IA locale avec HTDemucs FT cherche à réduire les fuites et les artefacts après séparation. Comparez chaque piste avant et après, puis appliquez le résultat au mix. La progression apparaît dans la Dynamic Island et le traitement continue en arrière-plan.',
     'releaseDetails.features3': 'Sur les processeurs d’au moins quatre cœurs logiques, la retouche traite deux segments CPU en parallèle, sans changer le modèle ni ses réglages audio. La Dynamic Island regroupe aussi lecture et tâches du studio, avec une seconde action accessible quand plusieurs opérations sont en cours.',
     'releaseDetails.features4': 'Les courbes sont modifiables sur le temps et la valeur, avec zoom indépendant par piste. La réinitialisation permet d’effacer une courbe précise ou toutes les courbes d’une piste. Les raccourcis R, Ctrl+Z et Ctrl+Y accélèrent la coupure et l’édition.',
+    'releaseDetails.features5': 'Les courbes de volume et d’effets vont maintenant jusqu’à 200. Le Boost basse renforce les graves sans utiliser de saturation.',
+    'releaseDetails.features6': '« Lisser les pistes » est une annonce de développement : son bouton ouvre un aperçu, mais ne lance pas encore de traitement audio.',
+    'releaseDetails.localCommit': 'Commit local de l’annonce :',
     'releaseDetails.fixesHeading': 'Correctifs de bugs',
     'releaseDetails.fixes1': 'Une déclaration dupliquée bloquait le démarrage de la Dynamic Island.',
     'releaseDetails.fixes2': 'La lecture et la pause synchronisent correctement l’action de lecture dans la Dynamic Island.',
@@ -98,6 +101,7 @@ const messages = {
     'releaseDetails.fixes19': 'Une retouche IA met à jour le projet source au lieu de créer un doublon.',
     'releaseDetails.fixes20': 'Le zoom horizontal de chaque piste reste centré sur la position du pointeur.',
     'releaseDetails.fixes21': 'Les barres de défilement visibles sont masquées tout en conservant le défilement à la molette.',
+    'releaseDetails.fixes22': 'La sauvegarde des projets accepte les courbes à 200 et refuse les valeurs hors plage sans modifier les données enregistrées.',
 
     'library.recovered': '{count} projet(s) en cours de sauvegarde ont été récupérés après le redémarrage.', 'library.cleaned': '{count} sauvegarde(s) incomplète(s) ont été écartées ; les projets enregistrés restent intacts.',
 
@@ -199,6 +203,9 @@ const messages = {
     'releaseDetails.features2': 'Local AI Refinement with HTDemucs FT aims to reduce bleed and artifacts after separation. Compare each stem before and after, then apply the result to the mix. Progress appears in the Dynamic Island while processing continues in the background.',
     'releaseDetails.features3': 'On CPUs with at least four logical cores, refinement processes two CPU segments in parallel without changing the model or its audio settings. The Dynamic Island also groups playback and studio tasks, with a second action available while multiple operations run.',
     'releaseDetails.features4': 'Edit automation curves across time and value, with independent zoom for each track. Reset a single curve or every curve on a track. R, Ctrl+Z, and Ctrl+Y speed up cutting and editing.',
+    'releaseDetails.features5': 'Volume and effect automation curves now go up to 200. Bass Boost strengthens low frequencies without adding saturation.',
+    'releaseDetails.features6': '“Smooth tracks” is a development preview: its button opens an announcement, but does not process audio yet.',
+    'releaseDetails.localCommit': 'Local commit for the preview:',
     'releaseDetails.fixesHeading': 'Bug fixes',
     'releaseDetails.fixes1': 'A duplicate declaration could prevent the Dynamic Island from starting.',
     'releaseDetails.fixes2': 'Play and pause now keep the Dynamic Island playback action in sync.',
@@ -221,6 +228,7 @@ const messages = {
     'releaseDetails.fixes19': 'AI refinement updates the source project instead of creating a duplicate.',
     'releaseDetails.fixes20': 'Each track’s horizontal zoom remains centered on the pointer position.',
     'releaseDetails.fixes21': 'Visible scrollbars are hidden while mouse-wheel scrolling remains available.',
+    'releaseDetails.fixes22': 'Project saving accepts curves up to 200 and rejects out-of-range values without changing saved data.',
 
     'library.recovered': '{count} interrupted project save(s) were recovered after restart.', 'library.cleaned': '{count} incomplete temporary save(s) were removed; saved projects are unchanged.',
 

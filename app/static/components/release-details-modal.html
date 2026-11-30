@@ -18,6 +18,9 @@
         <p data-i18n="releaseDetails.features2">La Retouche IA locale avec HTDemucs FT cherche à réduire les fuites et les artefacts après séparation. Comparez chaque piste avant et après, puis appliquez le résultat au mix. La progression apparaît dans la Dynamic Island et le traitement continue en arrière-plan.</p>
         <p data-i18n="releaseDetails.features3">Sur les processeurs d’au moins quatre cœurs logiques, la retouche traite deux segments CPU en parallèle, sans changer le modèle ni ses réglages audio. La Dynamic Island regroupe aussi lecture et tâches du studio, avec une seconde action accessible quand plusieurs opérations sont en cours.</p>
         <p data-i18n="releaseDetails.features4">Les courbes sont modifiables sur le temps et la valeur, avec zoom indépendant par piste. La réinitialisation permet d’effacer une courbe précise ou toutes les courbes d’une piste. Les raccourcis R, Ctrl+Z et Ctrl+Y accélèrent la coupure et l’édition.</p>
+        <p data-i18n="releaseDetails.features5">Les courbes de volume et d’effets vont maintenant jusqu’à 200. Le Boost basse renforce les graves sans utiliser de saturation.</p>
+        <p data-i18n="releaseDetails.features6">« Lisser les pistes » est une annonce de développement : son bouton ouvre un aperçu, mais ne lance pas encore de traitement audio.</p>
+        <p class="release-commit-note"><span data-i18n="releaseDetails.localCommit">Commit local de l’annonce :</span> <code>743ad3a</code></p>
       </section>
       <section class="release-details-section release-details-fixes">
         <h3 data-i18n="releaseDetails.fixesHeading">Correctifs de bugs</h3>
@@ -43,6 +46,7 @@
           <li><span data-i18n="releaseDetails.fixes19">Une retouche IA sauvegarde les pistes dans le projet source au lieu de créer un projet doublon.</span><a href="https://github.com/bm31kdev/audio-split/commit/a6b4aac59eed3177266dd7d23bbc1026e72fb60e" target="_blank" rel="noopener noreferrer">a6b4aac</a></li>
           <li><span data-i18n="releaseDetails.fixes20">Le zoom horizontal de chaque piste reste centré sur la position du pointeur.</span><a href="https://github.com/bm31kdev/audio-split/commit/f24293039b88fcbb1c7f2a58a14513b1822fc16e" target="_blank" rel="noopener noreferrer">f242930</a></li>
           <li><span data-i18n="releaseDetails.fixes21">Les barres de défilement visibles ont été masquées tout en conservant le défilement à la molette.</span><a href="https://github.com/bm31kdev/audio-split/commit/6f85bb7b03f55a3cdf0a8d11b2b9e55367c355f8" target="_blank" rel="noopener noreferrer">6f85bb7</a></li>
+          <li><span data-i18n="releaseDetails.fixes22">La sauvegarde des projets accepte les courbes à 200 et refuse les valeurs hors plage sans modifier les données enregistrées.</span><code>5a42e08 · local</code></li>
         </ul>
       </section>
     </div>

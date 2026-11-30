@@ -30,6 +30,8 @@ Le Studio comprend aussi le tempo, la transposition de tonalité sur une seule p
 
 Il faut Windows, PowerShell et `winget` (fourni par **App Installer**). Une connexion Internet est nécessaire à l’installation et au premier téléchargement d’un modèle.
 
+Pour installer l’application sans cloner le dépôt, téléchargez **AudioSplitStudioSetup-v1.7.exe** depuis la [release v1.7](https://github.com/bm31kdev/audio-split/releases/tag/v1.7), puis lancez-le. Le premier démarrage prépare l’environnement audio automatiquement ; comptez environ **5 à 15 minutes** selon le PC et la connexion.
+
 1. Téléchargez ou clonez le dépôt, puis ouvrez PowerShell dans le dossier `audio-split`.
 2. Lancez la commande :
 
@@ -72,22 +74,6 @@ Pour lancer les vérifications depuis PowerShell :
 ```
 
 GitHub Actions exécute Ruff et vérifie la syntaxe JavaScript lors des push et des pull requests.
-
-## Créer l’installateur Windows
-
-L’installateur est construit avec Inno Setup 6. Installez le compilateur une seule fois avec WinGet :
-
-```powershell
-winget install --id JRSoftware.InnoSetup --exact --accept-package-agreements --accept-source-agreements
-```
-
-Depuis la racine du dépôt, compilez le setup :
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" .\packaging\windows\AudioSplitStudio.iss
-```
-
-Le fichier produit se trouve à la racine du dépôt : `AudioSplitStudioSetup-v1.7.exe`. Il installe AudioSplit Studio dans le profil Windows, puis le raccourci lance le serveur local et ouvre l’application dans le navigateur. Au premier lancement, une connexion Internet est nécessaire pour installer Python 3.11, FFmpeg et les dépendances audio ; les poids Demucs sont téléchargés lors de la première séparation. L’installateur ne les embarque pas. Les projets restent dans le dossier `data` et ne sont pas supprimés par la désinstallation.
 
 ## Licence
 

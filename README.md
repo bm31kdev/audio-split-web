@@ -60,7 +60,7 @@ Les modèles Demucs tournent sur le processeur dans la configuration actuelle. L
 - **Une erreur de sauvegarde ou de séparation apparaît :** ouvrez **Paramètres → Journaux techniques**. Le journal donne le détail local ; l’option de masquage des chemins personnels est activée par défaut lors du partage.
 - **Une mise à jour du code vient d’être appliquée :** arrêtez le serveur avec `Ctrl+C`, relancez le script, puis actualisez la page avec `Ctrl+F5`.
 
-## Développement et tests
+## Vérifications du code
 
 Le serveur utilise Python, FastAPI et Demucs. L’interface, le mixeur et les effets sont dans `app/static/`. Les routes HTTP se trouvent dans `app/api/routes/`, les protections HTTP dans `app/api/middleware/` et le stockage local dans `app/services/`.
 
@@ -68,12 +68,10 @@ Pour lancer les vérifications depuis PowerShell :
 
 ```powershell
 \.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-\.venv\Scripts\python.exe -m playwright install chromium --only-shell
-\.venv\Scripts\python.exe -m ruff check app tests
-\.venv\Scripts\python.exe -m pytest
+\.venv\Scripts\python.exe -m ruff check app
 ```
 
-GitHub Actions exécute Ruff, vérifie la syntaxe JavaScript et lance Pytest sur les push et pull requests. Les tests utilisent des fichiers audio générés et des dossiers temporaires ; ils ne nécessitent pas de vrais morceaux ni de téléchargement Demucs.
+GitHub Actions exécute Ruff et vérifie la syntaxe JavaScript lors des push et des pull requests.
 
 ## Licence
 

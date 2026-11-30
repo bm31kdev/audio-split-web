@@ -60,7 +60,7 @@ Demucs models currently run on the CPU. Detailed separation and audio rendering 
 - **A save or separation fails:** open **Settings → Technical logs**. The local log contains technical details; personal paths are hidden by default when sharing.
 - **You just updated the code:** stop the server with `Ctrl+C`, run the setup script again, then hard-refresh the page with `Ctrl+F5`.
 
-## Development and tests
+## Code checks
 
 The server uses Python, FastAPI, and Demucs. The interface, mixer, and effects are in `app/static/`. HTTP routes are in `app/api/routes/`, HTTP protections in `app/api/middleware/`, and local storage in `app/services/`.
 
@@ -68,12 +68,10 @@ Run the checks from PowerShell:
 
 ```powershell
 \.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-\.venv\Scripts\python.exe -m playwright install chromium --only-shell
-\.venv\Scripts\python.exe -m ruff check app tests
-\.venv\Scripts\python.exe -m pytest
+\.venv\Scripts\python.exe -m ruff check app
 ```
 
-GitHub Actions runs Ruff, checks JavaScript syntax, and runs Pytest on pushes and pull requests. Tests use generated audio files and temporary folders; they do not need real music files or Demucs downloads.
+GitHub Actions runs Ruff and checks JavaScript syntax on pushes and pull requests.
 
 ## License
 

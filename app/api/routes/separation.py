@@ -225,6 +225,8 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         raise upload_limit
 
     engine_config = ENGINE_CONFIGS[engine]
+    if device not in engine_config["devices"] or mode not in engine_config["tracksByMode"]:
+        raise with_message(ErrorCode.INVALID_REQUEST, language, "Ce moteur ne prend pas en charge ces réglages.", "This engine does not support these settings.", status=400)
     model_name = engine_config["model"]
     require_direct_storage_path(JOBS / model_name)
     require_direct_storage_path(UPLOADS)

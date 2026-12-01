@@ -42,14 +42,27 @@ class EngineRegistry:
     """Store model settings and aliases behind one extensible lookup API."""
 
     def __init__(self) -> None:
-        self._configs: dict[str, dict[str, str]] = {}
+        self._configs: dict[str, dict[str, object]] = {}
         self._aliases: dict[str, str] = {}
 
-    def register(self, engine_id: str, config: Mapping[str, str]) -> None:
+    def register(self, engine_id: str, config: Mapping[str, object]) -> None:
         if not engine_id or engine_id in self._configs or engine_id in self._aliases:
             raise ValueError(f"Invalid or duplicate separation engine ID: {engine_id!r}")
-        if not config.get("model"):
+        required = {"model", "segment", "overlap", "label", "devices", "tracksByMode", "parameters"}
+        if required - config.keys():
+            raise ValueError(f"Engine config is missing metadata: {sorted(required - config.keys())}")
+        if not isinstance(config["model"], str) or not config["model"]:
             raise ValueError("An engine config must identify its model.")
+        devices = config["devices"]
+        tracks = config["tracksByMode"]
+        if not isinstance(devices, tuple) or not devices or any(device not in {"cpu", "cuda"} for device in devices):
+            raise ValueError("Engine config must declare supported CPU/CUDA devices.")
+        if not isinstance(tracks, Mapping) or not tracks or any(not isinstance(names, tuple) or not names for names in tracks.values()):
+            raise ValueError("Engine config must declare available tracks for each mode.")
+        if not isinstance(config["label"], Mapping) or not {"fr", "en"}.issubset(config["label"]):
+            raise ValueError("Engine config must include French and English labels.")
+        if not isinstance(config["parameters"], Mapping):
+            raise ValueError("Engine config must declare its processing parameters.")
         self._configs[engine_id] = dict(config)
 
     def register_alias(self, alias: str, engine_id: str) -> None:
@@ -62,7 +75,7 @@ class EngineRegistry:
     def normalize(self, engine_id: str) -> str:
         return self._aliases.get(engine_id, engine_id)
 
-    def get(self, engine_id: str) -> dict[str, str]:
+    def get(self, engine_id: str) -> dict[str, object]:
         canonical = self.normalize(engine_id)
         try:
             return self._configs[canonical]
@@ -70,7 +83,7 @@ class EngineRegistry:
             raise KeyError(f"Unknown separation engine: {engine_id!r}") from exc
 
     @property
-    def configs(self) -> dict[str, dict[str, str]]:
+    def configs(self) -> dict[str, dict[str, object]]:
         return self._configs
 
     @property
@@ -82,19 +95,34 @@ class EngineRegistry:
         return frozenset((*self._configs, *self._aliases))
 
 
+def _demucs_config(model: str, segment: str, overlap: str, french: str, english: str) -> dict[str, object]:
+    return {
+        "model": model,
+        "segment": segment,
+        "overlap": overlap,
+        "label": {"fr": french, "en": english},
+        "devices": ("cpu", "cuda"),
+        "tracksByMode": {
+            "simple": ("vocals", "accompaniment"),
+            "detailed": ("vocals", "drums", "bass", "other"),
+        },
+        "parameters": {"segment": segment, "overlap": overlap, "shifts": "0", "jobs": "1"},
+    }
+
+
 ENGINE_REGISTRY = EngineRegistry()
 for _engine_id, _config in {
-    "mdx": {"model": "mdx", "segment": "4", "overlap": "0.1"},
+    "mdx": _demucs_config("mdx", "4", "0.1", "MDX · rapide sur CPU", "MDX · fast on CPU"),
     # Shorter windows trade a little separation quality for faster CPU runs.
-    "mdx_fast": {"model": "mdx", "segment": "2", "overlap": "0.05"},
-    "mdx_extra": {"model": "mdx_extra", "segment": "4", "overlap": "0.1"},
-    "mdx_extra_fast": {"model": "mdx_extra", "segment": "2", "overlap": "0.05"},
-    "htdemucs": {"model": "htdemucs", "segment": "6", "overlap": "0.15"},
-    "htdemucs_fast": {"model": "htdemucs", "segment": "4", "overlap": "0.05"},
-    "htdemucs_ft": {"model": "htdemucs_ft", "segment": "6", "overlap": "0.15"},
+    "mdx_fast": _demucs_config("mdx", "2", "0.05", "MDX rapide · fenêtres courtes", "MDX Fast · short segments"),
+    "mdx_extra": _demucs_config("mdx_extra", "4", "0.1", "MDX Extra · modèle alternatif", "MDX Extra · alternate model"),
+    "mdx_extra_fast": _demucs_config("mdx_extra", "2", "0.05", "MDX Extra rapide · fenêtres courtes", "MDX Extra Fast · short segments"),
+    "htdemucs": _demucs_config("htdemucs", "6", "0.15", "HTDemucs · polyvalent", "HTDemucs · versatile"),
+    "htdemucs_fast": _demucs_config("htdemucs", "4", "0.05", "HTDemucs rapide · fenêtres courtes", "HTDemucs Fast · short segments"),
+    "htdemucs_ft": _demucs_config("htdemucs_ft", "6", "0.15", "HTDemucs FT · plus précis, plus lent", "HTDemucs FT · higher precision, slower"),
     # Official alternate checkpoint; unlike the quantized MDX models, it does
     # not require DiffQ at runtime.
-    "hdemucs_mmi": {"model": "hdemucs_mmi", "segment": "6", "overlap": "0.1"},
+    "hdemucs_mmi": _demucs_config("hdemucs_mmi", "6", "0.1", "HDemucs MMI · modèle alternatif", "HDemucs MMI · alternate model"),
 }.items():
     ENGINE_REGISTRY.register(_engine_id, _config)
 

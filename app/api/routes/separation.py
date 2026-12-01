@@ -33,7 +33,7 @@ from ...services.project_store import (
     remove_direct_child_directory,
     require_direct_storage_path, safe_id,
 )
-from ...services.separation_engines import ENGINE_CONFIGS, SUPPORTED_ENGINES, normalize_engine
+from ...services.separation_engines import DEMUCS_ENGINE, ENGINE_CONFIGS, SUPPORTED_ENGINES, normalize_engine
 
 router = APIRouter()
 JOB_CACHE_DIRECTORIES = {config["model"] for config in ENGINE_CONFIGS.values()} | {"transforms"}
@@ -312,13 +312,10 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     # parallel on quad-core machines while dividing OpenMP threads between
     # them; this preserves the model and its overlap while using idle cores.
     cpu_workers = 2 if refinement and cpu_count >= 4 else 1
-    command = [
-        sys.executable, "-m", "demucs", "--name", model_name, "--device", device,
-        "--segment", segment, "--overlap", overlap, "--shifts", "0", "--jobs", str(cpu_workers), "--out", str(JOBS),
-    ]
-    if mode == "simple":
-        command.extend(["--two-stems", "vocals"])
-    command.append(str(source))
+    command = DEMUCS_ENGINE.build_command(
+        python=sys.executable, model=model_name, segment=segment, overlap=overlap,
+        device=device, jobs=cpu_workers, output=JOBS, source=source, mode=mode,
+    )
     update_separation_state(request_id, status="queued", progress=0)
     async with demucs_semaphore:
         if request_id in cancelled_separations:

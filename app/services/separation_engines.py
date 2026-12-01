@@ -3,6 +3,39 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
+from typing import Protocol, runtime_checkable
+
+
+@runtime_checkable
+class SeparationEngine(Protocol):
+    """Common contract for a local audio-separation backend."""
+
+    def build_command(
+        self, *, python: str, model: str, segment: str, overlap: str,
+        device: str, jobs: int, output: Path, source: Path, mode: str,
+    ) -> list[str]: ...
+
+
+class DemucsSeparationEngine:
+    """Demucs implementation of the common separation-engine contract."""
+
+    def build_command(
+        self, *, python: str, model: str, segment: str, overlap: str,
+        device: str, jobs: int, output: Path, source: Path, mode: str,
+    ) -> list[str]:
+        command = [
+            python, "-m", "demucs", "--name", model, "--device", device,
+            "--segment", segment, "--overlap", overlap, "--shifts", "0",
+            "--jobs", str(jobs), "--out", str(output),
+        ]
+        if mode == "simple":
+            command.extend(["--two-stems", "vocals"])
+        command.append(str(source))
+        return command
+
+
+DEMUCS_ENGINE: SeparationEngine = DemucsSeparationEngine()
 
 
 class EngineRegistry:

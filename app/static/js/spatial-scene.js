@@ -1,7 +1,7 @@
 import { createSpatialAudition, DEFAULT_SPATIAL_STYLE, DEFAULT_SPATIAL_WAYPOINTS, hasSpatialStyle, limitSpatialPoint, MAX_SPATIAL_WAYPOINTS, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.15.4';
 import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.15';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15.25';
-import { bindModalAccessibility } from './modal-manager.js?v=1.7.15.18';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.8.1';
+import { bindModalAccessibility } from './modal-manager.js?v=1.8.1';
 
 const AXES = {
   front: { x: 0, y: 0, z: -1.20 }, back: { x: 0, y: 0, z: 1.20 },
@@ -88,10 +88,17 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
   function paint() {
     const route = points.length > 1
       ? Array.from({ length: 97 }, (_, index) => spatialPointAt(points, index / 96, style.transition, bends)) : [];
-    const { front, rear } = splitSpatialPath(route, view);
-    frontPath.setAttribute('d', front);
+    const routePath = route.map((point, index) => {
+      const projected = projectSpatial(point, view);
+      return `${index ? 'L' : 'M'}${projected.x.toFixed(1)},${projected.y.toFixed(1)}`;
+    }).join(' ');
+    const { rear } = splitSpatialPath(route, view);
+    // Keep the entire route as the stable base stroke. The rear segment is
+    // only a depth cue; splitting the primary line at camera-plane crossings
+    // could leave a bent path looking empty while the user is dragging it.
+    frontPath.setAttribute('d', routePath);
     rearPath.setAttribute('d', rear);
-    routeHit.setAttribute('d', points.length > 1 ? [front, rear].filter(Boolean).join(' ') : '');
+    routeHit.setAttribute('d', routePath);
     routeHit.setAttribute('aria-disabled', String(points.length < 2));
     [...layer.children].forEach((node, index) => {
       const point = points[index], position = projectSpatial(point, view);
@@ -360,7 +367,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
         closestDistance = distance;
       }
     }
-    const segment = Math.min(points.length - 1, Math.floor(closestProgress * points.length));
+    const segment = Math.min(points.length - 1, Math.floor((closestProgress % 1) * points.length));
     return { point: closest, segment };
   }
 
@@ -394,7 +401,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
         id: event.pointerId,
         curveSegment: waypoint.segment,
         start: unprojectSpatial(position.x, position.y, 0, view),
-        base: { ...bends[waypoint.segment] },
+        base: { ...(bends[waypoint.segment] || { x: 0, y: 0, z: 0 }) },
       };
       updatedPoint();
     } else {

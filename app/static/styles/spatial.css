@@ -72,7 +72,7 @@
 .spatial-depth-label[data-axis="front"] { fill: #dcfa95; }
 .spatial-depth-label[data-axis="back"] { fill: #b6c6d8; }
 .spatial-path { fill: none; stroke: #d7ff54bc; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
-.spatial-path-rear { stroke: #b6d292; stroke-dasharray: 4 5; }
+.spatial-path-rear { stroke: #b6d292; stroke-dasharray: 4 5; opacity: .8; }
 .spatial-route-hit { fill: none; stroke: transparent; stroke-width: 24; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; cursor: grab; }
 .spatial-route-hit:focus-visible { stroke: #d7ff5438; stroke-width: 14; outline: none; }
 .spatial-scene.is-dragging .spatial-route-hit { cursor: grabbing; }

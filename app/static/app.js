@@ -14,7 +14,7 @@ import { analyzeAudioFile, formatDbfs, formatDuration } from './js/music-analysi
 import { enhanceStyledDropdowns } from './js/styled-dropdowns.js?v=1.7.15';
 import { getShortcutAction } from './js/keyboard-shortcuts.js?v=1.7.15';
 import { createUndoHistory } from './js/undo-history.js?v=1.7.15';
-import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.7.15.20';
+import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.8.2';
 import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15.4';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
 import { createRefineModal } from './js/stem-refinement.js?v=1.8.1';

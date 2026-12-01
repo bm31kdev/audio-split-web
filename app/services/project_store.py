@@ -167,7 +167,7 @@ def _write_manifest_temp(path: Path, encoded: bytes, suffix: str) -> Path:
 
 def validate_project_state(payload: dict) -> None:
     """Reject malformed or oversized mixer state before it reaches a manifest."""
-    allowed_tracks = {"vocals", "accompaniment", "drums", "bass", "other"}
+    allowed_tracks = {"vocals", "accompaniment", "drums", "bass", "guitar", "piano", "other"}
     try:
         serialized_size = len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8"))
     except (TypeError, ValueError):
@@ -396,9 +396,13 @@ def validate_project_manifest(payload: dict, project_dir: Path, folder_id: str) 
     if not isinstance(source_name, str) or len(source_name) > 1024:
         raise HTTPException(500, "Local project metadata has an invalid source filename.")
     mode, engine, stems = payload.get("mode"), payload.get("engine"), payload.get("stems")
-    if not isinstance(mode, str) or mode not in {"simple", "detailed"} or not isinstance(engine, str) or engine not in SUPPORTED_ENGINES:
+    if not isinstance(mode, str) or mode not in {"simple", "detailed", "six_stems"} or not isinstance(engine, str) or engine not in SUPPORTED_ENGINES:
         raise HTTPException(500, "Local project metadata has invalid separation settings.")
-    expected_stems = {"vocals", "accompaniment"} if mode == "simple" else {"vocals", "drums", "bass", "other"}
+    expected_stems = {
+        "simple": {"vocals", "accompaniment"},
+        "detailed": {"vocals", "drums", "bass", "other"},
+        "six_stems": {"vocals", "drums", "bass", "guitar", "piano", "other"},
+    }[mode]
     if not isinstance(stems, list) or any(not isinstance(stem, str) for stem in stems) or len(stems) != len(expected_stems) or set(stems) != expected_stems:
         raise HTTPException(500, "Local project metadata has an invalid stem list.")
     for field in ("createdAt", "updatedAt"):

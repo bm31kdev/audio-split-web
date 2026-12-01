@@ -165,6 +165,7 @@ def list_separation_engines():
         "engines": [
             {"id": engine_id, "label": config["label"]}
             for engine_id, config in ENGINE_REGISTRY.configs.items()
+            if config.get("selectable", True)
         ],
     }
 
@@ -227,6 +228,9 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     if engine not in SUPPORTED_ENGINES:
         raise with_message(ErrorCode.MODEL, language, "Ce modèle est indisponible. Choisissez un modèle dans Paramètres.", "This model is unavailable. Select a model in Settings.", status=400)
     engine = normalize_engine(engine)
+    engine_config = ENGINE_CONFIGS[engine]
+    if not engine_config.get("selectable", True):
+        raise with_message(ErrorCode.MODEL, language, "Ce modèle n’est pas encore disponible dans l’application.", "This model is not available in the application yet.", status=400)
     try:
         device, device_name = await run_in_threadpool(resolve_compute_device, device, language)
     except StudioError:
@@ -235,7 +239,6 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     if file.size is not None and file.size > MAX_UPLOAD_BYTES:
         raise upload_limit
 
-    engine_config = ENGINE_CONFIGS[engine]
     if device not in engine_config["devices"] or mode not in engine_config["tracksByMode"]:
         raise with_message(ErrorCode.INVALID_REQUEST, language, "Ce moteur ne prend pas en charge ces réglages.", "This engine does not support these settings.", status=400)
     model_name = engine_config["model"]

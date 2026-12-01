@@ -1,8 +1,8 @@
-import { createAnimatedModal } from '../modal-manager.js?v=1.8.3';
+import { createAnimatedModal } from '../modal-manager.js?v=1.8.4';
 
 export function createModalSetup({ appState, deps }) {
   const {
-    $, mountModalComponents, enhanceStyledDropdowns, applyTranslations, confirmClearAudioSplitCache,
+    $, mountModalComponents, enhanceStyledDropdowns, applyTranslations, onLanguageChange, confirmClearAudioSplitCache,
     updateAnalysisOrigins, createMusicAnalysisModal, getSavedSeparationEngine,
     createTransformModal, createRefineModal, getRefineSource, applyRefinedStems,
     playMix, automationByTrack, createSpatialSceneModal, transformMixTo8D,
@@ -23,6 +23,33 @@ export function createModalSetup({ appState, deps }) {
 async function initializeModalComponents() {
   try {
     await mountModalComponents($('#modalRoot'));
+    const separationEngineSelect = $('#separationEngineSelect');
+    try {
+      const catalog = await apiJson('/api/separation/engines');
+      const engines = Array.isArray(catalog.engines) ? catalog.engines : [];
+      separationEngineSelect.replaceChildren(...engines.map(engine => {
+        const option = document.createElement('option');
+        option.value = engine.id;
+        option.dataset.labelFr = engine.label?.fr || engine.id;
+        option.dataset.labelEn = engine.label?.en || engine.id;
+        option.textContent = option.dataset[getLanguage() === 'en' ? 'labelEn' : 'labelFr'];
+        return option;
+      }));
+      const preferred = getSavedSeparationEngine();
+      separationEngineSelect.value = engines.some(engine => engine.id === preferred) ? preferred : (engines[0]?.id || '');
+      separationEngineSelect.disabled = engines.length === 0;
+      if (!engines.length) throw new Error('The local separation engine catalog is empty.');
+    } catch (error) {
+      console.warn('Separation engine catalog could not be loaded.', error);
+      separationEngineSelect.replaceChildren(new Option(t('engine.catalogUnavailable'), ''));
+      separationEngineSelect.disabled = true;
+    }
+    onLanguageChange(language => {
+      Array.from(separationEngineSelect.options).forEach(option => {
+        option.textContent = option.dataset[language === 'en' ? 'labelEn' : 'labelFr'] || option.textContent;
+      });
+      enhanceStyledDropdowns($('#modalRoot'));
+    });
     enhanceStyledDropdowns($('#modalRoot'));
     applyTranslations();
     $('#analysisBpm').oninput = updateAnalysisOrigins;
@@ -35,8 +62,6 @@ async function initializeModalComponents() {
     });
     appState.resolveAnalysisModalReady(appState.musicAnalysisModal);
     $('#clearCacheButton').onclick = () => { void confirmClearAudioSplitCache(); };
-    const separationEngineSelect = $('#separationEngineSelect');
-    separationEngineSelect.value = getSavedSeparationEngine();
     separationEngineSelect.onchange = () => {
       try { localStorage.setItem('audiosplit.separationEngine', separationEngineSelect.value); }
       catch (error) { console.warn('Could not persist the separation model preference.', error); }
@@ -205,3 +230,4 @@ async function initializeModalComponents() {
 
   return initializeModalComponents;
 }
+

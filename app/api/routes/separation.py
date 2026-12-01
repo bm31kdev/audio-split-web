@@ -33,7 +33,7 @@ from ...services.project_store import (
     remove_direct_child_directory,
     require_direct_storage_path, safe_id,
 )
-from ...services.separation_engines import DEMUCS_ENGINE, ENGINE_CONFIGS, SUPPORTED_ENGINES, normalize_engine
+from ...services.separation_engines import DEMUCS_ENGINE, ENGINE_CONFIGS, ENGINE_REGISTRY, SUPPORTED_ENGINES, normalize_engine
 
 router = APIRouter()
 JOB_CACHE_DIRECTORIES = {config["model"] for config in ENGINE_CONFIGS.values()} | {"transforms"}
@@ -156,6 +156,17 @@ def cancel_separation(request_id: str, lang: str = "fr"):
             pass
     update_separation_state(request_id, status="canceling", progress=state.get("progress", 0))
     return {"accepted": True}
+
+
+@router.get("/api/separation/engines")
+def list_separation_engines():
+    """Return the model catalog for the settings UI without duplicating it there."""
+    return {
+        "engines": [
+            {"id": engine_id, "label": config["label"]}
+            for engine_id, config in ENGINE_REGISTRY.configs.items()
+        ],
+    }
 
 
 @router.post("/api/separate")

@@ -25,6 +25,10 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; color: var(--text); font-family: Segoe UI, Arial, sans-serif; background: radial-gradient(ellipse 70% 45% at 50% -10%, #24292b 0%, var(--bg) 66%); }
 main { width: min(100%, 1380px); margin: auto; padding: 30px 32px 76px; }
+.site-footer { display: flex; width: min(100%, 1380px); align-items: center; justify-content: space-between; gap: 16px; margin: 0 auto; padding: 18px 32px 24px; color: var(--muted); border-top: 1px solid var(--line); font-size: 12px; }
+.site-footer a { display: inline-flex; min-height: 36px; align-items: center; gap: 9px; padding: 0 12px; color: var(--lime); border: 1px solid #3d4a2d; border-radius: 9px; text-decoration: none; transition: background .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.site-footer a:hover { background: #242a1b; border-color: var(--lime); box-shadow: 0 0 15px #d7ff5422; }
+.site-footer svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
 h1, h2, h3, p { margin: 0; }
 
 /* Header and hero form the persistent application shell. */
@@ -214,6 +218,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 @media (max-width: 540px) {
   main { padding: 30px 16px 136px; }
+  .site-footer { padding: 16px; }
   .local { display: none; }
   header.app-header { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 10px; padding-bottom: 16px; }
   .brand-lockup { gap: 9px; }

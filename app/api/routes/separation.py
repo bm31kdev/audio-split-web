@@ -40,10 +40,14 @@ JOB_CACHE_DIRECTORIES = {config["model"] for config in ENGINE_CONFIGS.values()} 
 
 
 def discard_generated_directory(parent: Path, child: Path) -> None:
-    """Best-effort cleanup for a verified cache/upload child only."""
+    """Best-effort cleanup limited to generated jobs and upload storage."""
     try:
+        candidate = child.absolute()
+        managed_roots = (JOBS.absolute(), UPLOADS.absolute())
+        if not any(candidate != root and candidate.is_relative_to(root) for root in managed_roots):
+            return
         remove_direct_child_directory(parent, child, ignore_errors=True)
-    except OSError:
+    except (OSError, RuntimeError):
         pass
 
 

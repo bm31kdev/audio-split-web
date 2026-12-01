@@ -183,9 +183,13 @@ async def refine_separation(payload: dict):
     project_id, job_id = payload.get("projectId"), payload.get("jobId")
     source = None
     mode = None
+    engine = "htdemucs_ft"
     if isinstance(project_id, str) and safe_id(project_id):
         directory = project_path(project_id)
-        mode = read_project_manifest(directory)["mode"]
+        manifest = read_project_manifest(directory)
+        mode = manifest["mode"]
+        if mode == "six_stems":
+            engine = "htdemucs_6s"
         candidates = [
             path for path in directory.glob("source.*")
             if path.suffix.lower() in ALLOWED and is_storage_file(path)
@@ -196,8 +200,14 @@ async def refine_separation(payload: dict):
         source = job_sources.get(job_id)
         stem_dir = job_stems.get(job_id)
         if stem_dir:
-            mode = "simple" if is_storage_file(stem_dir / "no_vocals.wav") else "detailed"
-    if not source or not is_storage_file(source) or mode not in {"simple", "detailed"}:
+            mode = (
+                "simple" if is_storage_file(stem_dir / "no_vocals.wav")
+                else "six_stems" if all(is_storage_file(stem_dir / f"{name}.wav") for name in ("guitar", "piano"))
+                else "detailed"
+            )
+            if mode == "six_stems":
+                engine = "htdemucs_6s"
+    if not source or not is_storage_file(source) or mode not in {"simple", "detailed", "six_stems"}:
         raise with_message(ErrorCode.FILE, language, "Le fichier original est introuvable. Rouvrez un projet enregistré ou réimportez le morceau.", "The original audio is unavailable. Reopen a saved project or import the song again.", status=404)
     try:
         original = source.open("rb")
@@ -207,7 +217,7 @@ async def refine_separation(payload: dict):
         raise StudioError(classify_exception(exc), language=language) from exc
     with original:
         file = UploadFile(original, filename=source.name, size=source.stat().st_size)
-        return await separate_source(file, mode, "htdemucs_ft", language, payload.get("requestId"), device=payload.get("device", "auto"), refinement=True)
+        return await separate_source(file, mode, engine, language, payload.get("requestId"), device=payload.get("device", "auto"), refinement=True)
 
 
 async def separate_source(file: UploadFile, mode: str, engine: str, language: str, request_id: str | None, *, device: str = "auto", refinement: bool = False):

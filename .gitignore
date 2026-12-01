@@ -6,6 +6,7 @@ __pycache__/
 data/
 dist/
 /AudioSplitStudioSetup-*.exe
+/local-builds/
 .env
 CAHIERDECHARGE.md
 

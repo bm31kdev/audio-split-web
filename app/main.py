@@ -40,7 +40,7 @@ async def application_lifespan(_app: FastAPI):
         diagnostics.journal.close()
 
 
-app = FastAPI(title="AudioSplit Studio", version="1.7.15", lifespan=application_lifespan)
+app = FastAPI(title="AudioSplit Studio", version="1.8.0", lifespan=application_lifespan)
 app.add_exception_handler(StarletteHTTPException, handle_http_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.add_exception_handler(OSError, handle_unexpected_error)

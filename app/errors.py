@@ -76,6 +76,19 @@ def with_message(code: ErrorCode, language: str, french: str, english: str, *, s
     return StudioError(code, status=status, language=language, messages=(french, english))
 
 
+def is_cuda_out_of_memory(output: str) -> bool:
+    """Detect CUDA allocation failures in a Demucs/PyTorch process log."""
+    text = "\n".join(
+        line for line in output.lower().splitlines()
+        if not line.lstrip().startswith(("downloading:", "separating track"))
+    )
+    return bool(re.search(
+        r"(?:cuda|cudnn|cublas).{0,100}(?:out of memory|outofmemoryerror|allocation failed)"
+        r"|(?:out of memory|outofmemoryerror).{0,100}(?:cuda|gpu)",
+        text,
+    ))
+
+
 def classify_tool_failure(output: str, fallback: ErrorCode) -> ErrorCode:
     """Classify an audio tool's output without using the exit code as a guess."""
     # Treat the final failure as evidence. Progress and downloaded paths can

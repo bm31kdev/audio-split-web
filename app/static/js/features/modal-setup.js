@@ -1,4 +1,4 @@
-import { createAnimatedModal } from '../modal-manager.js?v=1.8.1';
+import { createAnimatedModal } from '../modal-manager.js?v=1.8.3';
 
 export function createModalSetup({ appState, deps }) {
   const {

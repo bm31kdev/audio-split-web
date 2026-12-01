@@ -1,6 +1,6 @@
 import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit } from './js/audio-engine.js?v=1.7.15.21';
-import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.8.1';
-import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.8.1';
+import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.8.3';
+import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.8.3';
 import { libraryLabels } from './js/library-text.js?v=1.7.15.18';
 import { mountButtonComponent } from './js/button-component.js?v=1.7.15';
 import { snapshotTrackControls, savePayload, renderTracks, resetTrackCurves } from './js/track-state.js?v=1.7.15.22';
@@ -14,12 +14,12 @@ import { analyzeAudioFile, formatDbfs, formatDuration } from './js/music-analysi
 import { enhanceStyledDropdowns } from './js/styled-dropdowns.js?v=1.7.15';
 import { getShortcutAction } from './js/keyboard-shortcuts.js?v=1.7.15';
 import { createUndoHistory } from './js/undo-history.js?v=1.7.15';
-import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.8.2';
+import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.8.3';
 import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15.4';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
-import { createRefineModal } from './js/stem-refinement.js?v=1.8.1';
+import { createRefineModal } from './js/stem-refinement.js?v=1.8.3';
 import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.9';
-import { createModalSetup } from './js/features/modal-setup.js?v=1.8.1';
+import { createModalSetup } from './js/features/modal-setup.js?v=1.8.3';
 import { createCacheActions } from './js/features/cache-actions.js?v=1.7.15.6';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));

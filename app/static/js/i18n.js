@@ -6,6 +6,7 @@ const messages = {
 
   fr: {
     'status.finishedOnDevice': 'Séparation terminée · périphérique utilisé : {device}.', 'status.cachedOnDevice': 'Résultat chargé depuis le cache · calcul précédent : {device}.',
+    'releaseDetails.gpuFix': 'Le périphérique CPU ou GPU NVIDIA est sélectionnable. Le mode automatique détecte CUDA avec PyTorch et indique le périphérique réellement utilisé.', 'releaseDetails.gpuCommit': 'Commit ef81d60 · GitHub', 'releaseDetails.pathFix': 'Le tracé 8D reste visible pendant le déplacement des courbes ; le repère pointillé signale le passage à l’arrière.', 'releaseDetails.pathCommit': 'Commit 006cbb6 · GitHub',
     'errors.memory': 'Mémoire insuffisante dans le navigateur. Fermez d’autres onglets ou utilisez un morceau plus court.',
     'errors.file': 'Ce fichier audio ne peut pas être lu. Vérifiez son format et réessayez.',
     'errors.network': 'La connexion au serveur local a été interrompue. Vérifiez qu’AudioSplit Studio est lancé, puis réessayez.',
@@ -109,6 +110,7 @@ const messages = {
 
   en: {
     'status.finishedOnDevice': 'Separation complete · device used: {device}.', 'status.cachedOnDevice': 'Loaded from cache · original computation used: {device}.',
+    'releaseDetails.gpuFix': 'Choose CPU or an NVIDIA GPU. Automatic mode checks CUDA through PyTorch and reports the device actually used.', 'releaseDetails.gpuCommit': 'Commit ef81d60 · GitHub', 'releaseDetails.pathFix': 'The 8D path stays visible while you reshape it; a dashed line marks its rear section.', 'releaseDetails.pathCommit': 'Commit 006cbb6 · GitHub',
     'errors.memory': 'The browser ran out of memory. Close other tabs or use a shorter track.',
     'errors.file': 'This audio file cannot be read. Check its format and try again.',
     'errors.network': 'The connection to the local server was interrupted. Make sure AudioSplit Studio is running, then try again.',

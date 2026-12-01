@@ -1,4 +1,4 @@
-import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.8.1';
+import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js?v=1.8.3';
 import { effectCatalog, effectIsAvailable } from './effects/catalog.js?v=1.7.15';
 import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
 import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js?v=1.7.15';

@@ -27,7 +27,7 @@ from ...services.state import job_stems
 
 router = APIRouter()
 TRANSFORM_ROOT = JOBS / "transforms"
-STEM_FILES = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
+STEM_FILES = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "guitar": "guitar.wav", "piano": "piano.wav", "other": "other.wav"}
 MAX_OUTPUT_BYTES = MAX_DECODED_STEM_BYTES
 MAX_TRANSFORM_CACHE_BYTES = 3 * 1024**3
 progress_lock = threading.Lock()

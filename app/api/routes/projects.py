@@ -634,7 +634,7 @@ async def delete_project(project_id: str, payload: dict):
 
 @router.get("/api/library/projects/{project_id}/{stem}")
 def saved_stem(project_id: str, stem: str):
-    if stem not in {"vocals", "accompaniment", "drums", "bass", "other"}:
+    if stem not in {"vocals", "accompaniment", "drums", "bass", "guitar", "piano", "other"}:
         raise HTTPException(404, "Track not found.")
     filename = "no_vocals.wav" if stem == "accompaniment" else f"{stem}.wav"
     path = project_path(project_id) / "stems" / filename

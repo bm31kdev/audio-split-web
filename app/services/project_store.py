@@ -16,7 +16,7 @@ from fastapi import HTTPException
 
 from ..config import LIBRARY, MAX_MANIFEST_BYTES
 from ..errors import ErrorCode, StudioError
-from .separation_engines import SUPPORTED_ENGINES
+from .separation_engines import SUPPORTED_ENGINES, normalize_engine
 
 _MANIFEST_LOCK = threading.RLock()
 
@@ -420,8 +420,13 @@ def read_folder_manifest(folder: Path) -> dict:
 
 def read_project_manifest(directory: Path, *, expected_id: str | None = None, recover: bool = True) -> dict:
     project_id = Path(expected_id) if expected_id is not None else directory
-    return read_json(directory / "project.json", recover=recover,
-                     validate=lambda payload: validate_project_manifest(payload, project_id, directory.parent.parent.name))
+    manifest = read_json(
+        directory / "project.json", recover=recover,
+        validate=lambda payload: validate_project_manifest(payload, project_id, directory.parent.parent.name),
+    )
+    # Old Fast/Studio projects keep loading while the app uses canonical IDs internally.
+    manifest["engine"] = normalize_engine(manifest["engine"])
+    return manifest
 
 
 def has_manifest(path: Path) -> bool:

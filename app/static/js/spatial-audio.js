@@ -58,7 +58,7 @@ function direction(point) {
   };
 }
 
-export function spatialPointAt(points, progress, transition = 0) {
+export function spatialPointAt(points, progress, transition = 0, bends = []) {
   if (points.length === 1) return points[0];
   const scaled = ((progress % 1 + 1) % 1) * points.length;
   const index = Math.floor(scaled);
@@ -77,7 +77,16 @@ export function spatialPointAt(points, progress, transition = 0) {
   const elevation = start.elevation + (end.elevation - start.elevation) * easing;
   const radius = start.radius + (end.radius - start.radius) * easing;
   const floor = radius * Math.cos(elevation);
-  return { x: Math.sin(azimuth) * floor, y: Math.sin(elevation) * radius, z: -Math.cos(azimuth) * floor };
+  const curve = bends[index] || { x: 0, y: 0, z: 0 };
+  const influence = Math.sin(Math.PI * easing);
+  const result = {
+    x: Math.sin(azimuth) * floor + curve.x * influence,
+    y: Math.sin(elevation) * radius + curve.y * influence,
+    z: -Math.cos(azimuth) * floor + curve.z * influence,
+  };
+  const resultRadius = Math.hypot(result.x, result.y, result.z);
+  const scale = resultRadius > 1 ? 1 / resultRadius : 1;
+  return { x: result.x * scale, y: result.y * scale, z: result.z * scale };
 }
 
 export function createBinauralPanner(context, input, state) {
@@ -241,6 +250,7 @@ export function scheduleBinauralOrbit(graph, state, startAt, offset, duration, p
   if (!graph || !state?.enabled || duration <= 0) return;
   const phase = Math.max(0, Math.min(1, Number(state.phase) || 0));
   const points = state.waypoints?.map(limitSpatialPoint);
+  const bends = state.bends;
   const speed = spatialSpeed(state.speed);
   const intensity = spatialIntensity(state.intensity);
   const { stereoFocus, transition, gainDb } = spatialStyle(state);
@@ -257,7 +267,7 @@ export function scheduleBinauralOrbit(graph, state, startAt, offset, duration, p
     const progress = time * speed / ORBIT_SECONDS + phase;
     let values;
     if (points?.length) {
-      values = spatialValues(spatialPointAt(points, progress, transition), intensity, gain, stereoFocus);
+      values = spatialValues(spatialPointAt(points, progress, transition, bends), intensity, gain, stereoFocus);
     } else {
       // Retain the original orbit for projects saved before waypoint editing.
       const angle = TAU * progress;

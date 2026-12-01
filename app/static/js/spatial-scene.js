@@ -1,6 +1,6 @@
-import { createSpatialAudition, DEFAULT_SPATIAL_STYLE, DEFAULT_SPATIAL_WAYPOINTS, hasSpatialStyle, limitSpatialPoint, MAX_SPATIAL_WAYPOINTS, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.15.3';
+import { createSpatialAudition, DEFAULT_SPATIAL_STYLE, DEFAULT_SPATIAL_WAYPOINTS, hasSpatialStyle, limitSpatialPoint, MAX_SPATIAL_WAYPOINTS, ORBIT_SECONDS, spatialDistance, spatialIntensity, spatialPointAt, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.15.4';
 import { DEFAULT_SPATIAL_VIEW, TOP_SPATIAL_VIEW, drawSpatialGrid, drawSpatialListener, projectSpatial, splitSpatialPath, unprojectSpatial } from './spatial-view.js?v=1.7.15';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15.23';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15.24';
 import { bindModalAccessibility } from './modal-manager.js?v=1.7.15.18';
 
 const AXES = {
@@ -28,6 +28,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
   const find = selector => modal.querySelector(selector);
   const scene = find('#spatialScene'), grid = find('#spatialGrid'), listener = find('#spatialListener');
   const frontPath = find('#spatialFrontPath'), rearPath = find('#spatialRearPath');
+  const routeHit = find('#spatialRouteHit');
   const layer = find('#spatialPointLayer'), playDot = find('#spatialPlayDot');
   const list = find('#spatialWaypointList'), add = find('#spatialAddPoint'), apply = find('#spatialApplyButton');
   const targetSelect = find('#spatialTargetTrack');
@@ -43,7 +44,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
   const reset = find('#spatialResetButton');
   const emptyScene = find('#spatialEmptyScene'), pointSettings = find('.spatial-point-settings'), motionSettings = find('.spatial-motion');
   let view = { ...DEFAULT_SPATIAL_VIEW }, topView = false;
-  let points = [], selected = 0, drag, targetTrack = 'all';
+  let points = [], bends = [], selected = 0, drag, targetTrack = 'all';
   let speed = spatialSpeed(), intensity = spatialIntensity(), style = DEFAULT_SPATIAL_STYLE;
   let closeTimer, opened = false, applying = false, previewStarting = false;
   let previewContext, audition, previewFrame, resumeMix = false, listenToSelectedUntil = 0;
@@ -86,10 +87,12 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
   };
   function paint() {
     const route = points.length > 1
-      ? Array.from({ length: 97 }, (_, index) => spatialPointAt(points, index / 96)) : [];
+      ? Array.from({ length: 97 }, (_, index) => spatialPointAt(points, index / 96, style.transition, bends)) : [];
     const { front, rear } = splitSpatialPath(route, view);
     frontPath.setAttribute('d', front);
     rearPath.setAttribute('d', rear);
+    routeHit.setAttribute('d', points.length > 1 ? [front, rear].filter(Boolean).join(' ') : '');
+    routeHit.setAttribute('aria-disabled', String(points.length < 2));
     [...layer.children].forEach((node, index) => {
       const point = points[index], position = projectSpatial(point, view);
       const ground = projectSpatial({ ...point, y: 0 }, view);
@@ -204,7 +207,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
     previewPhase = (previewPhase + Math.max(0, now - previewTime) * speed / ORBIT_SECONDS) % 1;
     previewTime = now;
     const position = drag?.point !== undefined || performance.now() < listenToSelectedUntil
-      ? points[selected] : spatialPointAt(points, previewPhase, style.transition);
+      ? points[selected] : spatialPointAt(points, previewPhase, style.transition, bends);
     audition.setPosition(position, auditionSettings());
     const projected = projectSpatial(position, view);
     playDot.setAttribute('cx', projected.x);
@@ -271,6 +274,14 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
     previewError.hidden = true;
     listenToSelectedUntil = 0;
     points = (saved?.waypoints || []).slice(0, MAX_SPATIAL_WAYPOINTS).map(limitSpatialPoint);
+    bends = points.map((_, index) => {
+      const bend = saved?.bends?.[index];
+      return bend ? {
+        x: clamp(Number(bend.x) || 0, -0.7, 0.7),
+        y: clamp(Number(bend.y) || 0, -0.7, 0.7),
+        z: clamp(Number(bend.z) || 0, -0.7, 0.7),
+      } : { x: 0, y: 0, z: 0 };
+    });
     speed = saved ? spatialSpeed(saved.speed) : 1.5;
     intensity = spatialIntensity(saved?.intensity);
     style = hasSpatialStyle(saved) ? spatialStyle(saved) : DEFAULT_SPATIAL_STYLE;
@@ -336,18 +347,60 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
   });
 
   const local = event => new DOMPoint(event.clientX, event.clientY).matrixTransform(scene.getScreenCTM().inverse());
+  function closestRoutePosition(position) {
+    let closest, closestProgress = 0, closestDistance = Infinity;
+    for (let sample = 0; sample <= 96; sample += 1) {
+      const progress = sample / 96;
+      const candidate = spatialPointAt(points, progress, style.transition, bends);
+      const projected = projectSpatial(candidate, view);
+      const distance = (projected.x - position.x) ** 2 + (projected.y - position.y) ** 2;
+      if (distance < closestDistance) {
+        closest = candidate;
+        closestProgress = progress;
+        closestDistance = distance;
+      }
+    }
+    const segment = Math.min(points.length - 1, Math.floor(closestProgress * points.length));
+    return { point: closest, segment };
+  }
+
+  routeHit.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) || points.length < 2) return;
+    event.preventDefault();
+    const segment = Math.min(points.length - 1, Number(routeHit.dataset.segment) || 0);
+    const current = bends[segment] || { x: 0, y: 0, z: 0 };
+    const step = event.shiftKey ? 0.12 : 0.04;
+    const axis = event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? 'x' : 'y';
+    const sign = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 1;
+    bends[segment] = { ...current, [axis]: clamp(current[axis] + sign * step, -0.7, 0.7) };
+    updatedPoint();
+  });
+
   scene.addEventListener('pointerdown', event => {
     if (event.button !== 0 || drag) return;
     const position = local(event);
     const point = event.target.closest('[data-point]');
-    if (!point && topView) return;
     if (point) {
       selected = Number(point.dataset.point);
       const projected = projectSpatial(points[selected], view);
       drag = { id: event.pointerId, point: selected, x: position.x - projected.x, y: position.y - projected.y };
       pointFocus(selected);
       updatedPoint();
-    } else drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ...view };
+    } else if (event.target.closest('#spatialRouteHit')) {
+      if (points.length < 2) return;
+      const waypoint = closestRoutePosition(position);
+      routeHit.dataset.segment = waypoint.segment;
+      drag = {
+        id: event.pointerId,
+        curveSegment: waypoint.segment,
+        start: unprojectSpatial(position.x, position.y, 0, view),
+        base: { ...bends[waypoint.segment] },
+      };
+      updatedPoint();
+    } else {
+      if (topView) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ...view };
+    }
     scene.setPointerCapture(event.pointerId);
     scene.classList.add('is-dragging');
     event.preventDefault();
@@ -356,7 +409,18 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
     if (drag?.id !== event.pointerId) return;
     if (drag.point !== undefined) {
       const position = local(event);
-      points[selected] = unprojectSpatial(position.x - drag.x, position.y - drag.y, points[selected].y, view);
+      const pointIndex = drag.point;
+      points[pointIndex] = unprojectSpatial(position.x - drag.x, position.y - drag.y, points[pointIndex].y, view);
+      updatedPoint();
+    } else if (drag.curveSegment !== undefined) {
+      const position = local(event);
+      const current = unprojectSpatial(position.x, position.y, 0, view);
+      const segment = drag.curveSegment;
+      bends[segment] = {
+        x: clamp(drag.base.x + (current.x - drag.start.x) * 1.8, -0.7, 0.7),
+        y: clamp(drag.base.y + (current.y - drag.start.y) * 1.8, -0.7, 0.7),
+        z: clamp(drag.base.z + (current.z - drag.start.z) * 1.8, -0.7, 0.7),
+      };
       updatedPoint();
     } else {
       view.yaw = drag.yaw + (event.clientX - drag.x) * 0.012;
@@ -404,6 +468,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
       const value = input.valueAsNumber;
       style = spatialStyle({ ...style, [key]: key === 'gainDb' ? value : value / 100 });
       refreshSettings();
+      paint();
     });
   }
 
@@ -433,7 +498,7 @@ export function createSpatialSceneModal(trigger, { getInitialScene, getTrackOpti
     stopPreview(false);
     setBusy(true);
     try {
-      const settings = { targetTrack, waypoints: points.map(point => ({ ...point })), speed, ...auditionSettings() };
+      const settings = { targetTrack, waypoints: points.map(point => ({ ...point })), bends: bends.map(point => ({ ...point })), speed, ...auditionSettings() };
       if (await onApply(settings) !== false) {
         setBusy(false);
         close();

@@ -1,7 +1,7 @@
 import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, effectsByTrack, stemInfo, icon, speakerIcon, updateOutputs, markProjectDirty, updateLiveMix, bindAutomation, bindPlayheadSeeking, bindFxButtons, bindTrackTimelineZoom, setTrackTargets, refreshAutomation } from './audio-engine.js?v=1.7.15.20';
-import { t } from './i18n.js?v=1.7.15.23';
+import { t } from './i18n.js?v=1.7.15.24';
 import { lucideIcon } from './lucide.js?v=1.7.15';
-import { hasSpatialStyle, MAX_SPATIAL_WAYPOINTS, spatialIntensity, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.15.3';
+import { hasSpatialStyle, MAX_SPATIAL_WAYPOINTS, spatialIntensity, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.15.4';
 
 export function snapshotTrackControls(names) {
   return Object.fromEntries(names.map((name) => {
@@ -44,6 +44,11 @@ export function savePayload() {
           x: Math.max(-1, Math.min(1, Number(point.x) || 0)),
           y: Math.max(-1, Math.min(1, Number(point.y) || 0)),
           z: Math.max(-1, Math.min(1, Number(point.z) || 0)),
+        })) } : {}),
+        ...(Array.isArray(state.spatial3d.bends) ? { bends: state.spatial3d.bends.slice(0, MAX_SPATIAL_WAYPOINTS).map(point => ({
+          x: Math.max(-0.7, Math.min(0.7, Number(point.x) || 0)),
+          y: Math.max(-0.7, Math.min(0.7, Number(point.y) || 0)),
+          z: Math.max(-0.7, Math.min(0.7, Number(point.z) || 0)),
         })) } : {}),
       } } : {}),
     }];

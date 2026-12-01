@@ -224,7 +224,7 @@ def validate_project_state(payload: dict) -> None:
             options = {"speed": (0.5, 4), "intensity": (0.6, 1.8), "gainDb": (-6, 6),
                        "stereoFocus": (0, 1), "transition": (0, 1)}
             if (not isinstance(spatial, dict) or spatial.get("enabled") is not True
-                    or set(spatial) - {"enabled", "phase", "waypoints", *options}):
+                    or set(spatial) - {"enabled", "phase", "waypoints", "bends", *options}):
                 raise HTTPException(400, "Project contains invalid spatial audio settings.")
             phase = spatial.get("phase")
             if isinstance(phase, bool):
@@ -258,6 +258,23 @@ def validate_project_state(payload: dict) -> None:
                             raise HTTPException(400, "Project contains invalid spatial audio waypoints.") from None
                         if not math.isfinite(coordinate) or not -1 <= coordinate <= 1:
                             raise HTTPException(400, "Project contains invalid spatial audio waypoints.")
+            bends = spatial.get("bends")
+            if bends is not None:
+                if not isinstance(bends, list) or not isinstance(waypoints, list) or len(bends) != len(waypoints):
+                    raise HTTPException(400, "Project contains invalid spatial audio curve settings.")
+                for bend in bends:
+                    if not isinstance(bend, dict) or set(bend) != {"x", "y", "z"}:
+                        raise HTTPException(400, "Project contains invalid spatial audio curve settings.")
+                    for axis in ("x", "y", "z"):
+                        coordinate = bend.get(axis)
+                        if isinstance(coordinate, bool):
+                            raise HTTPException(400, "Project contains invalid spatial audio curve settings.")
+                        try:
+                            coordinate = float(coordinate)
+                        except (TypeError, ValueError):
+                            raise HTTPException(400, "Project contains invalid spatial audio curve settings.") from None
+                        if not math.isfinite(coordinate) or not -0.7 <= coordinate <= 0.7:
+                            raise HTTPException(400, "Project contains invalid spatial audio curve settings.")
         active_lane = state.get("activeLane", "pan")
         if not isinstance(active_lane, str) or active_lane not in {"pan", "volume", *effect_keys}:
             raise HTTPException(400, "Project contains an invalid active automation lane.")

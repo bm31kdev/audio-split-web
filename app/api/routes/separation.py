@@ -223,7 +223,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     suffix = Path(file.filename or "audio").suffix.lower()
     if suffix not in ALLOWED:
         raise with_message(ErrorCode.FILE, language, "Format non pris en charge. Utilisez MP3, WAV, FLAC, M4A ou OGG.", "Unsupported format. Use MP3, WAV, FLAC, M4A, or OGG.")
-    if mode not in {"simple", "detailed"}:
+    if mode not in {"simple", "detailed", "six_stems"}:
         raise with_message(ErrorCode.INVALID_REQUEST, language, "Le mode de séparation est invalide.", "The separation mode is invalid.")
     if engine not in SUPPORTED_ENGINES:
         raise with_message(ErrorCode.MODEL, language, "Ce modèle est indisponible. Choisissez un modèle dans Paramètres.", "This model is unavailable. Select a model in Settings.", status=400)
@@ -247,9 +247,11 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     segment = engine_config["segment"]
     # A second pass uses more overlapping windows to smooth segment boundaries.
     overlap = "0.35" if refinement else engine_config["overlap"]
-    filenames = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav"} if mode == "simple" else {
-        "vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav",
-    }
+    filenames = {
+        "simple": {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav"},
+        "detailed": {"vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"},
+        "six_stems": {"vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "guitar": "guitar.wav", "piano": "piano.wav", "other": "other.wav"},
+    }[mode]
     pipeline_key = hashlib.sha256(f"demucs=4.0.1|{mode}|{engine}|{model_name}|{segment}|{overlap}|shifts=0|jobs=1|device={device}".encode()).hexdigest()[:12]
 
     # Hashing the upload and pipeline settings gives each configuration a safe cache entry.

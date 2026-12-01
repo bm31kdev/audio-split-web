@@ -179,6 +179,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .split-mode legend { padding: 0 6px; color: var(--muted); font: 10px Consolas, 'Courier New', monospace; text-transform: uppercase; }
 .split-mode label { color: #d8dce4; font-size: 12px; cursor: pointer; }
 .split-mode input { accent-color: var(--lime); }
+.split-quality-note { flex: 0 0 100%; max-width: 520px; margin: 0 auto; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: center; }
 .hidden { display: none; }
 .styled-select { position: relative; display: block; width: 100%; min-width: 0; }
 .styled-select > select { position: absolute; z-index: -1; inset: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

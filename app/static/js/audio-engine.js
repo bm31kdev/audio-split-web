@@ -400,10 +400,12 @@ export const stemInfo = {
   accompaniment: { titleKey: 'stem.accompaniment', detailKey: 'stem.accompanimentDetail', icon: 'wave' },
   drums: { titleKey: 'stem.drums', detailKey: 'stem.drumsDetail', icon: 'drum' },
   bass: { titleKey: 'stem.bass', detailKey: 'stem.bassDetail', icon: 'bass' },
+  guitar: { titleKey: 'stem.guitar', detailKey: 'stem.guitarDetail', icon: 'guitar' },
+  piano: { titleKey: 'stem.piano', detailKey: 'stem.pianoDetail', icon: 'piano' },
   other: { titleKey: 'stem.other', detailKey: 'stem.otherDetail', icon: 'spark' },
 };
 export function icon(name) {
-  const names = { mic: 'mic', wave: 'audio-lines', drum: 'drum', bass: 'bass', spark: 'sparkles' };
+  const names = { mic: 'mic', wave: 'audio-lines', drum: 'drum', bass: 'bass', guitar: 'guitar', piano: 'piano', spark: 'sparkles' };
   return lucideIcon(names[name] || name);
 }
 export function speakerIcon(muted = false) { return lucideIcon(muted ? 'volume-x' : 'volume-2'); }

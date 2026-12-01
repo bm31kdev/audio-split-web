@@ -33,6 +33,8 @@
 .accompaniment .track-icon { color: #8cdbff; background: #203744; }
 .drums .track-icon { color: #ffc76b; background: #3b3020; }
 .bass .track-icon { color: #90e5a4; background: #253b2b; }
+.guitar .track-icon { color: #ffc184; background: #3b2e25; }
+.piano .track-icon { color: #9dc5ff; background: #263248; }
 .other .track-icon { color: #c1b5ff; background: #2b2943; }
 .track-title h3 { font-size: 16px; }
 .track-title p { margin-top: 4px; color: var(--muted); font-size: 12px; }

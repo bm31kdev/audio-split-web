@@ -16,6 +16,8 @@ const icons = {
   'audio-lines': '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
   drum: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.2"/><path d="M12 20.5V22m-3 0h6M5.3 5.3l2.5 2.5m10.9-2.5-2.5 2.5"/>',
   bass: '<path d="M14 4 20 10"/><path d="m17 7 4-4m-2 7 3 3"/><path d="M12 8.8a4.2 4.2 0 0 0-5.9 0l-3 3a4.2 4.2 0 1 0 5.9 5.9l3-3a4.2 4.2 0 0 0 0-5.9Z"/><path d="m9.4 10.5 7.8-7.8m-6.1 9.5 7.8-7.8"/>',
+  guitar: '<path d="m15 4 5 5"/><path d="m13.5 5.5 5 5"/><path d="m11 8 5 5"/><path d="m8.5 10.5 5 5"/><path d="m5.8 13.2 5 5"/><path d="M6 12a5 5 0 1 0 6 6l4-4-6-6-4 4Z"/><path d="m16 4 2-2 4 4-2 2"/>',
+  piano: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v8m5-8v8m5-8v8M4 13h16"/><path d="M5 5v5m5-5v5m5-5v5m5-5v5"/>',
   sparkles: '<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1.1 3.1L23 18l-2.9 1-1.1 3-1-3-3-1 3-.9L19 14Z"/>',
   'volume-2': '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',
   'volume-x': '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>',

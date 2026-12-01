@@ -355,8 +355,17 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     if returncode != 0:
         discard_generated_directory(stem_dir.parent, stem_dir)
         discard_generated_directory(UPLOADS, source_dir)
+        technical = f"Demucs {model_name}, separation {request_id}, exit {returncode}.\n{output}"
+        if device == "cuda" and is_cuda_out_of_memory(output):
+            raise with_message(
+                ErrorCode.GPU, language,
+                "Le GPU NVIDIA manque encore de mémoire après une nouvelle tentative avec des segments plus courts. "
+                "Dans Paramètres, choisissez le périphérique CPU puis relancez la séparation.",
+                "The NVIDIA GPU still ran out of memory after retrying with shorter segments. "
+                "In Settings, choose CPU as the compute device, then retry the separation.",
+            ) from None
         code = classify_tool_failure(output, ErrorCode.MODEL)
-        raise StudioError(code, language=language, technical=f"Demucs {model_name}, separation {request_id}, exit {returncode}.\n{output}")
+        raise StudioError(code, language=language, technical=technical)
 
     if not complete_stems(stem_dir, filenames.values()):
         discard_generated_directory(stem_dir.parent, stem_dir)

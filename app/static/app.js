@@ -636,7 +636,7 @@ async function separateAudio() {
   const cacheButton = $('#clearCacheButton');
   const cancelButton = $('#cancelSeparationButton');
   const mode = document.querySelector('input[name="splitMode"]:checked').value;
-  const engine = normalizeSeparationEngine($('#separationEngineSelect')?.value || getSavedSeparationEngine());
+  const engine = mode === 'six_stems' ? 'htdemucs_6s' : normalizeSeparationEngine($('#separationEngineSelect')?.value || getSavedSeparationEngine());
   let computeDevice = 'auto';
   try { computeDevice = localStorage.getItem('audiosplit.computeDevice') || 'auto'; } catch { /* use automatic device selection */ }
   if (cacheButton) cacheButton.disabled = true;
@@ -649,7 +649,7 @@ async function separateAudio() {
   cancelButton.disabled = false;
   cancelButton.classList.remove('hidden');
   startSeparationProgressPolling(requestId);
-  const engineNames = { mdx: 'MDX', mdx_fast: 'MDX rapide', mdx_extra: 'MDX Extra', mdx_extra_fast: 'MDX Extra rapide', htdemucs: 'HTDemucs', htdemucs_fast: 'HTDemucs rapide', htdemucs_ft: 'HTDemucs FT', hdemucs_mmi: 'HDemucs MMI' };
+  const engineNames = { mdx: 'MDX', mdx_fast: 'MDX rapide', mdx_extra: 'MDX Extra', mdx_extra_fast: 'MDX Extra rapide', htdemucs: 'HTDemucs', htdemucs_fast: 'HTDemucs rapide', htdemucs_ft: 'HTDemucs FT', hdemucs_mmi: 'HDemucs MMI', htdemucs_6s: 'HTDemucs 6 pistes (expérimental)' };
   status(t('status.separatingEngine', { engine: engineNames[engine] }), false, true);
   const form = new FormData();
   form.append('file', file);

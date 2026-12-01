@@ -124,11 +124,9 @@ for _engine_id, _config in {
     # Official alternate checkpoint; unlike the quantized MDX models, it does
     # not require DiffQ at runtime.
     "hdemucs_mmi": _demucs_config("hdemucs_mmi", "6", "0.1", "HDemucs MMI · modèle alternatif", "HDemucs MMI · alternate model"),
-    # Keep the six-stem model hidden until the API and project library support its mode.
     "htdemucs_6s": {
         **_demucs_config("htdemucs_6s", "6", "0.1", "HTDemucs 6 pistes · expérimental", "HTDemucs 6-stem · experimental"),
         "tracksByMode": {"six_stems": ("vocals", "drums", "bass", "guitar", "piano", "other")},
-        "selectable": False,
     },
 }.items():
     ENGINE_REGISTRY.register(_engine_id, _config)

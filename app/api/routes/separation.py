@@ -338,7 +338,8 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             returncode, output, was_cancelled, timed_out = await run_demucs_with_gpu_memory_retry(
                 command, request_id, source_dir, runtime_env, stem_dir,
             )
-        except (OSError, MemoryError) as exc:
+        except Exception as exc:
+            # A failed worker must not leave uploaded copies or partial stems behind.
             discard_generated_directory(UPLOADS, source_dir)
             discard_generated_directory(stem_dir.parent, stem_dir)
             code = ErrorCode.ENGINE if isinstance(exc, FileNotFoundError) else classify_exception(exc)

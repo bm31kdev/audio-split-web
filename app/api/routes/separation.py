@@ -407,7 +407,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
 @router.get("/api/jobs/{job_id}/{stem}")
 def stem(job_id: str, stem: str, lang: str = "fr"):
     # Never use unchecked URL values as file-system paths.
-    if stem not in {"vocals", "accompaniment", "drums", "bass", "other"} or not safe_id(job_id):
+    if stem not in {"vocals", "accompaniment", "drums", "bass", "guitar", "piano", "other"} or not safe_id(job_id):
         raise HTTPException(404)
     filename = "no_vocals.wav" if stem == "accompaniment" else f"{stem}.wav"
     stem_dir = job_stems.get(job_id)

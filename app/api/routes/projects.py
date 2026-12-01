@@ -43,7 +43,7 @@ LIBRARY_LIMIT_MESSAGE = (
 FOLDER_NAME_MESSAGE = ("Saisissez un nom de dossier de 1 à 80 caractères.", "Enter a folder name between 1 and 80 characters.")
 PROJECT_NAME_MESSAGE = ("Saisissez un nom de projet de 1 à 120 caractères.", "Enter a project name between 1 and 120 characters.")
 MISSING_AUDIO_MESSAGE = ("Des pistes de ce projet sont introuvables. Restaurez une archive ou relancez la séparation.", "Some of the project's tracks are missing. Restore an archive or separate the track again.")
-STEM_FILES = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"}
+STEM_FILES = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "guitar": "guitar.wav", "piano": "piano.wav", "other": "other.wav"}
 
 
 def read_project_metadata(path: Path) -> dict:
@@ -318,7 +318,7 @@ async def save_project(folder_id: str, payload: dict):
         raise StudioError(ErrorCode.INVALID_REQUEST, messages=PROJECT_NAME_MESSAGE)
     mode = payload.get("mode", "simple")
     engine = payload.get("engine", "fast")
-    if not isinstance(mode, str) or mode not in {"simple", "detailed"} or not isinstance(engine, str) or engine not in SUPPORTED_ENGINES:
+    if not isinstance(mode, str) or mode not in {"simple", "detailed", "six_stems"} or not isinstance(engine, str) or engine not in SUPPORTED_ENGINES:
         raise HTTPException(400, "Project separation settings are invalid.")
     engine = normalize_engine(engine)
     source_name = str(payload.get("sourceName", source.name))
@@ -326,7 +326,11 @@ async def save_project(folder_id: str, payload: dict):
         raise HTTPException(400, "Project source filename is too long.")
     validate_project_state(payload)
     transform = validate_mix_transform(payload.get("transform", {}))
-    available = ["vocals", "accompaniment"] if mode == "simple" else ["vocals", "drums", "bass", "other"]
+    available = {
+        "simple": ["vocals", "accompaniment"],
+        "detailed": ["vocals", "drums", "bass", "other"],
+        "six_stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
+    }[mode]
     stem_paths = [stems / STEM_FILES[name] for name in available]
     if any(not is_storage_file(path) or path.stat().st_size == 0 for path in stem_paths):
         raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
@@ -555,13 +559,21 @@ async def update_project(project_id: str, payload: dict):
         stem_directory = job_stems.get(replacement_job_id)
         if not source or not is_storage_file(source) or not stem_directory or not is_direct_storage_path(stem_directory):
             raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
-        replacement_mode = "simple" if is_storage_file(stem_directory / STEM_FILES["accompaniment"]) else "detailed"
+        replacement_mode = (
+            "simple" if is_storage_file(stem_directory / STEM_FILES["accompaniment"])
+            else "six_stems" if all(is_storage_file(stem_directory / STEM_FILES[name]) for name in ("guitar", "piano"))
+            else "detailed"
+        )
         if replacement_mode != metadata["mode"]:
             raise StudioError(ErrorCode.CONFLICT, messages=(
                 "La retouche ne correspond pas au type de séparation de ce projet.",
                 "The refinement does not match this project's separation mode.",
             ))
-        available = ["vocals", "accompaniment"] if replacement_mode == "simple" else ["vocals", "drums", "bass", "other"]
+        available = {
+            "simple": ["vocals", "accompaniment"],
+            "detailed": ["vocals", "drums", "bass", "other"],
+            "six_stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
+        }[replacement_mode]
         replacement_stems = [stem_directory / STEM_FILES[stem] for stem in available]
         if any(not is_storage_file(stem) or stem.stat().st_size == 0 for stem in replacement_stems):
             raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
@@ -583,7 +595,7 @@ async def update_project(project_id: str, payload: dict):
             raise StudioError(ErrorCode.DISK, messages=LIBRARY_LIMIT_MESSAGE)
         if shutil.disk_usage(path.parent).free < replacement_size + MIN_FREE_DISK_BYTES:
             raise HTTPException(507, "There is not enough free disk space to replace these project tracks.")
-        replacement_engine = payload.get("engine", "htdemucs_ft")
+        replacement_engine = payload.get("engine", metadata["engine"] if metadata["mode"] == "six_stems" else "htdemucs_ft")
         if not isinstance(replacement_engine, str) or replacement_engine not in SUPPORTED_ENGINES:
             raise HTTPException(400, "Project separation settings are invalid.")
         replacement_metadata = {

@@ -27,6 +27,7 @@ from ...services.runtime import (
     acknowledge_stem_delivery, expire_stem_leases, measure_tree_bytes, probe_duration,
     run_demucs_with_progress, serialized_cache_operation, update_separation_state,
 )
+from ...services.compute_device import resolve_compute_device
 from ...services.project_store import (
     clear_directory_children, is_storage_file, localized, project_path, read_project_manifest,
     remove_direct_child_directory,
@@ -121,8 +122,8 @@ def cancel_separation(request_id: str, lang: str = "fr"):
 
 @router.post("/api/separate")
 @serialized_cache_operation
-async def separate(file: UploadFile = File(...), mode: str = Form("simple"), engine: str = Form("fast"), language: str = Form("fr"), request_id: str | None = Form(None)):
-    return await separate_source(file, mode, engine, language, request_id)
+async def separate(file: UploadFile = File(...), mode: str = Form("simple"), engine: str = Form("fast"), language: str = Form("fr"), request_id: str | None = Form(None), device: str = Form("auto")):
+    return await separate_source(file, mode, engine, language, request_id, device=device)
 
 
 @router.post("/api/separations/refine")
@@ -156,10 +157,10 @@ async def refine_separation(payload: dict):
         raise StudioError(classify_exception(exc), language=language) from exc
     with original:
         file = UploadFile(original, filename=source.name, size=source.stat().st_size)
-        return await separate_source(file, mode, "htdemucs_ft", language, payload.get("requestId"), refinement=True)
+        return await separate_source(file, mode, "htdemucs_ft", language, payload.get("requestId"), device=payload.get("device", "auto"), refinement=True)
 
 
-async def separate_source(file: UploadFile, mode: str, engine: str, language: str, request_id: str | None, *, refinement: bool = False):
+async def separate_source(file: UploadFile, mode: str, engine: str, language: str, request_id: str | None, *, device: str = "auto", refinement: bool = False):
     request_id = request_id or uuid.uuid4().hex
     if not isinstance(request_id, str) or not safe_id(request_id):
         raise StudioError(ErrorCode.INVALID_REQUEST, language=language, technical="Invalid separation identifier.")
@@ -177,6 +178,10 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     if engine not in SUPPORTED_ENGINES:
         raise with_message(ErrorCode.MODEL, language, "Ce modèle est indisponible. Choisissez un modèle dans Paramètres.", "This model is unavailable. Select a model in Settings.", status=400)
     engine = normalize_engine(engine)
+    try:
+        device, device_name = await run_in_threadpool(resolve_compute_device, device, language)
+    except StudioError:
+        raise
     upload_limit = with_message(ErrorCode.FILE, language, "Le fichier audio dépasse la limite de 512 Mio.", "The audio file exceeds the 512 MiB limit.", status=413)
     if file.size is not None and file.size > MAX_UPLOAD_BYTES:
         raise upload_limit
@@ -191,7 +196,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     filenames = {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav"} if mode == "simple" else {
         "vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav",
     }
-    pipeline_key = hashlib.sha256(f"demucs=4.0.1|{mode}|{engine}|{model_name}|{segment}|{overlap}|shifts=0|jobs=1|device=cpu".encode()).hexdigest()[:12]
+    pipeline_key = hashlib.sha256(f"demucs=4.0.1|{mode}|{engine}|{model_name}|{segment}|{overlap}|shifts=0|jobs=1|device={device}".encode()).hexdigest()[:12]
 
     # Hashing the upload and pipeline settings gives each configuration a safe cache entry.
     job_id = uuid.uuid4().hex
@@ -261,7 +266,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         job_sources[job_id] = source
         pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
         update_separation_state(request_id, status="completed", progress=100)
-        return {"jobId": job_id, "cacheHit": True, "duration": duration, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
+        return {"jobId": job_id, "cacheHit": True, "duration": duration, "device": {"type": device, "name": device_name}, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
 
     # Use the current virtual-environment Python to avoid calling a global Demucs.
     cpu_count = max(1, os.cpu_count() or 1)
@@ -270,7 +275,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     # them; this preserves the model and its overlap while using idle cores.
     cpu_workers = 2 if refinement and cpu_count >= 4 else 1
     command = [
-        sys.executable, "-m", "demucs", "--name", model_name, "--device", "cpu",
+        sys.executable, "-m", "demucs", "--name", model_name, "--device", device,
         "--segment", segment, "--overlap", overlap, "--shifts", "0", "--jobs", str(cpu_workers), "--out", str(JOBS),
     ]
     if mode == "simple":
@@ -289,7 +294,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             job_sources[job_id] = source
             pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
             update_separation_state(request_id, status="completed", progress=100)
-            return {"jobId": job_id, "cacheHit": True, "duration": duration, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
+            return {"jobId": job_id, "cacheHit": True, "duration": duration, "device": {"type": device, "name": device_name}, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
         try:
             # Never let Demucs overwrite files from a partial output tree.
             if stem_dir.exists():
@@ -329,6 +334,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         "jobId": job_id,
         "cacheHit": False,
         "duration": duration,
+        "device": {"type": device, "name": device_name},
         "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames},
     }
 

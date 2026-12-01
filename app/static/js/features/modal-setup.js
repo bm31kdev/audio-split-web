@@ -1,4 +1,4 @@
-import { createAnimatedModal } from '../modal-manager.js?v=1.7.15.19';
+import { createAnimatedModal } from '../modal-manager.js?v=1.8.1';
 
 export function createModalSetup({ appState, deps }) {
   const {
@@ -41,6 +41,17 @@ async function initializeModalComponents() {
       try { localStorage.setItem('audiosplit.separationEngine', separationEngineSelect.value); }
       catch (error) { console.warn('Could not persist the separation model preference.', error); }
     };
+    const separationDeviceSelect = $('#separationDeviceSelect');
+    try { separationDeviceSelect.value = localStorage.getItem('audiosplit.computeDevice') || 'auto'; }
+    catch { separationDeviceSelect.value = 'auto'; }
+    separationDeviceSelect.onchange = () => {
+      try { localStorage.setItem('audiosplit.computeDevice', separationDeviceSelect.value); }
+      catch (error) { console.warn('Could not persist the compute device preference.', error); }
+    };
+    try {
+      const lastDevice = localStorage.getItem('audiosplit.lastDeviceUsed');
+      if (lastDevice) $('#separationDeviceLastUsed').textContent = t('engine.deviceLastUsed', { device: lastDevice });
+    } catch { /* the settings panel remains usable without local storage */ }
     appState.transformModal = createTransformModal($('#transformOpenButton'));
     createRefineModal($('#refineOpenButton'), {
       getSource: getRefineSource,

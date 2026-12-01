@@ -28,7 +28,15 @@
             <option value="hdemucs_mmi" data-i18n="engine.hdemucsMmi">HDemucs MMI · modèle alternatif</option>
           </select>
         </label>
+        <label for="separationDeviceSelect"><span data-i18n="engine.deviceLabel">Périphérique de calcul</span>
+          <select id="separationDeviceSelect" aria-label="Périphérique de calcul" data-i18n-aria-label="engine.deviceLabel">
+            <option value="auto" data-i18n="engine.deviceAuto">Automatique · GPU NVIDIA si disponible</option>
+            <option value="cuda" data-i18n="engine.deviceCuda">GPU NVIDIA</option>
+            <option value="cpu" data-i18n="engine.deviceCpu">CPU</option>
+          </select>
+        </label>
         <p class="settings-engine-note" data-i18n="engine.downloadNote">Un modèle peut être téléchargé lors de sa première utilisation.</p>
+        <p id="separationDeviceLastUsed" class="settings-engine-note" data-i18n="engine.deviceLastUsedNone">Aucune séparation effectuée dans cette session.</p>
       </section>
       <div class="settings-cache-action">
         <button data-button-variant="danger" id="clearCacheButton" class="cache-button" type="button" data-i18n-title="cache.title" title="Supprimer les séparations et fichiers audio mis en cache sur ce PC"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5m4-5v5"/></svg><span data-i18n="cache.clear">Vider le cache AudioSplit</span></button>

@@ -1,5 +1,5 @@
 import { apiJson, stemInfo, updateTaskNotice } from './audio-engine.js?v=1.7.15.21';
-import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.7.15.25';
+import { getLanguage, onLanguageChange, t } from './i18n.js?v=1.8.1';
 import { createAnimatedModal } from './modal-manager.js?v=1.7.15.18';
 import { reportBrowserError, userFacingError } from './ui-errors.js?v=1.7.15.18';
 
@@ -201,7 +201,7 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
       submitted = true;
       pollTimer = setInterval(() => void pollProgress(id), 750);
       const result = await apiJson('/api/separations/refine', {
-        method: 'POST', body: JSON.stringify({ projectId, jobId, requestId: id, language: getLanguage() }),
+        method: 'POST', body: JSON.stringify({ projectId, jobId, requestId: id, language: getLanguage(), device: localStorage.getItem('audiosplit.computeDevice') || 'auto' }),
       });
       if (cancelling) return;
       if (!result.jobId || !Object.keys(source.audio).every(name => result.stems?.[name])) {

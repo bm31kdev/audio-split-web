@@ -1,6 +1,6 @@
 import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit } from './js/audio-engine.js?v=1.7.15.21';
-import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.7.15.22';
-import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.7.15.25';
+import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.8.1';
+import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.8.1';
 import { libraryLabels } from './js/library-text.js?v=1.7.15.18';
 import { mountButtonComponent } from './js/button-component.js?v=1.7.15';
 import { snapshotTrackControls, savePayload, renderTracks, resetTrackCurves } from './js/track-state.js?v=1.7.15.22';
@@ -17,9 +17,9 @@ import { createUndoHistory } from './js/undo-history.js?v=1.7.15';
 import { createSpatialSceneModal } from './js/spatial-scene.js?v=1.7.15.20';
 import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15.4';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
-import { createRefineModal } from './js/stem-refinement.js?v=1.7.15.20';
+import { createRefineModal } from './js/stem-refinement.js?v=1.8.1';
 import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.9';
-import { createModalSetup } from './js/features/modal-setup.js?v=1.7.15.19';
+import { createModalSetup } from './js/features/modal-setup.js?v=1.8.1';
 import { createCacheActions } from './js/features/cache-actions.js?v=1.7.15.6';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
@@ -639,6 +639,8 @@ async function separateAudio() {
   const cancelButton = $('#cancelSeparationButton');
   const mode = document.querySelector('input[name="splitMode"]:checked').value;
   const engine = normalizeSeparationEngine($('#separationEngineSelect')?.value || getSavedSeparationEngine());
+  let computeDevice = 'auto';
+  try { computeDevice = localStorage.getItem('audiosplit.computeDevice') || 'auto'; } catch { /* use automatic device selection */ }
   if (cacheButton) cacheButton.disabled = true;
   separationCancelRequested = false;
   activeSeparationRequestId = window.crypto?.randomUUID
@@ -655,6 +657,7 @@ async function separateAudio() {
   form.append('file', file);
   form.append('mode', mode);
   form.append('engine', engine);
+  form.append('device', computeDevice);
   form.append('language', getLanguage());
   form.append('request_id', requestId);
 
@@ -723,7 +726,11 @@ async function separateAudio() {
     });
     $('#exportButton').disabled = false;
     autosaveNotice('waiting');
-    status(data.cacheHit ? t('status.cached') : t('status.finished'));
+    const deviceName = data.device?.name || (data.device?.type === 'cuda' ? 'NVIDIA GPU' : 'CPU');
+    try { localStorage.setItem('audiosplit.lastDeviceUsed', deviceName); } catch { /* session status is still shown */ }
+    const deviceLabel = $('#separationDeviceLastUsed');
+    if (deviceLabel) deviceLabel.textContent = t('engine.deviceLastUsed', { device: deviceName });
+    status(t(data.cacheHit ? 'status.cachedOnDevice' : 'status.finishedOnDevice', { device: deviceName }));
   } catch (error) {
     const cancelled = error?.code === 'cancelled' || separationCancelRequested;
     if (!cancelled) {

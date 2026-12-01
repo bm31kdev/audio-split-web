@@ -18,7 +18,7 @@ from ...config import (
     ALLOWED, JOBS, MAX_UPLOAD_BYTES, MAX_DECODED_STEM_BYTES, MAX_CACHE_BYTES,
     MIN_FREE_DISK_BYTES, STEM_DELIVERY_LEASE_SECONDS, UPLOADS,
 )
-from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
+from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, is_cuda_out_of_memory, with_message
 from ...services.state import (
     active_processes, cancelled_separations, demucs_semaphore, job_sources, job_stems,
     pending_stem_deliveries, separation_states,
@@ -56,6 +56,40 @@ def nonempty_stem(path: Path) -> bool:
 
 def complete_stems(directory: Path, filenames: Iterable[str]) -> bool:
     return all(nonempty_stem(directory / filename) for filename in filenames)
+
+
+async def run_demucs_with_gpu_memory_retry(
+    command: list[str], request_id: str, source_dir: Path, runtime_env: dict, stem_dir: Path,
+) -> tuple[int, str, bool, bool]:
+    """Retry one CUDA OOM with a smaller, supported Demucs segment."""
+    result = await run_demucs_with_progress(command, request_id, source_dir, runtime_env)
+    returncode, output, was_cancelled, timed_out = result
+    if device_is_cpu(command) or returncode == 0 or was_cancelled or timed_out:
+        return result
+    if not is_cuda_out_of_memory(output):
+        return result
+
+    try:
+        segment_index = command.index("--segment") + 1
+        current_segment = int(command[segment_index])
+    except (ValueError, IndexError):
+        return result
+    if current_segment <= 1:
+        return result
+
+    retry_segment = max(1, current_segment // 2)
+    discard_generated_directory(stem_dir.parent, stem_dir)
+    retry_command = command.copy()
+    retry_command[segment_index] = str(retry_segment)
+    update_separation_state(request_id, status="queued", progress=0)
+    return await run_demucs_with_progress(retry_command, request_id, source_dir, runtime_env)
+
+
+def device_is_cpu(command: list[str]) -> bool:
+    try:
+        return command[command.index("--device") + 1] != "cuda"
+    except (ValueError, IndexError):
+        return True
 
 
 @router.delete("/api/cache")
@@ -301,7 +335,9 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
                 discard_generated_directory(stem_dir.parent, stem_dir)
             thread_count = str(max(1, min(4, cpu_count // cpu_workers)))
             runtime_env = {**os.environ, "OMP_NUM_THREADS": thread_count, "MKL_NUM_THREADS": thread_count}
-            returncode, output, was_cancelled, timed_out = await run_demucs_with_progress(command, request_id, source_dir, runtime_env)
+            returncode, output, was_cancelled, timed_out = await run_demucs_with_gpu_memory_retry(
+                command, request_id, source_dir, runtime_env, stem_dir,
+            )
         except (OSError, MemoryError) as exc:
             discard_generated_directory(UPLOADS, source_dir)
             discard_generated_directory(stem_dir.parent, stem_dir)

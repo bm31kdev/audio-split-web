@@ -28,17 +28,18 @@
       </section>
 
       <section class="smooth-settings-card" aria-label="Réglages prévus" data-i18n-aria-label="smooth.settingsHeading">
-        <div class="smooth-intensity-row"><div><h3 data-i18n="smooth.intensity">Intensité du lissage</h3><p data-i18n="smooth.intensityHint">Un réglage modéré pour garder un son naturel.</p></div><output data-i18n="smooth.intensityValue">Modérée</output></div>
-        <input class="smooth-intensity-slider" type="range" min="0" max="100" value="45" disabled aria-label="Intensité du lissage" data-i18n-aria-label="smooth.intensity">
+        <div class="smooth-intensity-row"><div><h3 data-i18n="smooth.intensity">Intensité du lissage</h3><p data-i18n="smooth.intensityHint">Un réglage modéré pour garder un son naturel.</p></div><output id="smoothIntensityValue">45 %</output></div>
+        <input id="smoothIntensity" class="smooth-intensity-slider" type="range" min="0" max="100" value="45" aria-label="Intensité du lissage" data-i18n-aria-label="smooth.intensity">
         <div class="smooth-preserve-options">
-          <div><span class="smooth-check" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><span data-i18n="smooth.keepClarity">Préserver la clarté</span></div>
-          <div><span class="smooth-check" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><span data-i18n="smooth.keepTransients">Préserver les attaques</span></div>
+          <label><input id="smoothPreserveClarity" type="checkbox" checked><span class="smooth-check" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><span data-i18n="smooth.keepClarity">Préserver la clarté</span></label>
+          <label><input id="smoothPreserveTransients" type="checkbox" checked><span class="smooth-check" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><span data-i18n="smooth.keepTransients">Préserver les attaques</span></label>
         </div>
       </section>
     </div>
     <footer class="app-modal-actions smooth-tracks-actions">
-      <p data-i18n="smooth.previewOnly">Maquette d’interface · aucun traitement audio n’est appliqué.</p>
-      <button type="button" data-button-variant="secondary" disabled aria-disabled="true" data-i18n="smooth.apply">Lisser toutes les pistes</button>
+      <p id="smoothStatus" role="status" data-i18n="smooth.previewOnly">Le lissage reste réversible et s’applique à toutes les pistes.</p>
+      <button id="smoothApply" type="button" data-button-variant="secondary" data-i18n="smooth.apply">Lisser toutes les pistes</button>
+      <button id="smoothRemove" type="button" data-button-variant="modal" data-i18n="smooth.remove" hidden>Retirer le lissage</button>
       <button type="button" data-button-variant="modal" data-modal-close data-i18n="close">Fermer</button>
     </footer>
   </section>

@@ -33,7 +33,7 @@ L’installateur ajoute AudioSplit Studio à la liste de désinstallation Window
 
 ### PATCH RÉSOLU N°2 — Accents de l’écran de démarrage
 
-**Date :** 2 décembre 2026  
+**Date :** 2 décembre 2026
 **Statut :** ✅ Résolu
 
 #### Problème constaté
@@ -51,7 +51,7 @@ J’ai placé le code du lanceur dans `app/windows/first-run-ui.ps1` et l’ai e
 
 ### PATCH RÉSOLU N°3 — Lisibilité de l’écran de démarrage
 
-**Date :** 2 décembre 2026  
+**Date :** 2 décembre 2026
 **Statut :** ✅ Résolu
 
 #### Problème constaté
@@ -68,7 +68,7 @@ J’ai agrandi la fenêtre, aligné le logo et les textes, et séparé visuellem
 
 ### PATCH RÉSOLU N°4 — Profil du PC et débit réseau
 
-**Date :** 2 décembre 2026  
+**Date :** 2 décembre 2026
 **Statut :** ✅ Résolu
 
 #### Problème constaté
@@ -86,7 +86,7 @@ J’ai ajouté la détection locale du nom du processeur, du nombre de cœurs lo
 
 ### PATCH RÉSOLU N°5 — Estimation variable et relance par raccourci
 
-**Date :** 2 décembre 2026  
+**Date :** 2 décembre 2026
 **Statut :** ✅ Résolu
 
 #### Problème constaté
@@ -104,6 +104,23 @@ J’ai aussi intégré le lanceur dans le dossier installé et pointé le raccou
 - `install-and-run.ps1` : estimation par étapes, prise en compte du PC et de l’état des composants.
 - `app/windows/first-run-ui.ps1` : fourchette décomptée, mise à jour par étape et message en cas de dépassement.
 - `packaging/windows/AudioSplitStudio.iss` : inclusion locale du lanceur et création du raccourci; fichier de fabrication non suivi par Git.
+
+### PATCH RÉSOLU N°6 — Ouvrir directement AudioSplit dans Chrome
+
+**Date :** 2 décembre 2026
+**Statut :** ✅ Résolu
+
+#### Problème constaté
+
+Le raccourci démarrait le serveur local, mais ouvrait ensuite l’adresse dans le navigateur par défaut de Windows. L’utilisateur voulait retrouver directement la page d’AudioSplit dans Chrome à chaque lancement.
+
+#### Correction apportée
+
+J’ai ajouté la détection de Chrome dans les emplacements habituels de Windows. Après le démarrage du serveur, le raccourci ouvre la page locale dans un nouvel onglet Chrome. Si Chrome n’est pas installé, l’application reste accessible dans le navigateur par défaut.
+
+#### Fichiers concernés
+
+- `install-and-run.ps1` : détection du chemin de Chrome et ouverture de l’adresse locale après vérification que le serveur répond.
 
 ## Patchs non résolus
 

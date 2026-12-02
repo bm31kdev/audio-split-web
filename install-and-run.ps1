@@ -340,22 +340,55 @@ function Get-AudioSplitLaunchUrl([string]$url) {
     return "$($url.TrimEnd('/'))/?launch=$([guid]::NewGuid().ToString('N'))"
 }
 
+function Get-AudioSplitChromePath {
+    $chromeCommand = Get-Command 'chrome.exe' -CommandType Application -ErrorAction SilentlyContinue
+    if ($chromeCommand) { return $chromeCommand.Source }
+
+    $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+    $candidates = @(
+        (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+        $(if ($programFilesX86) { Join-Path $programFilesX86 'Google\Chrome\Application\chrome.exe' }),
+        (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
+    )
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { return $candidate }
+    }
+    return $null
+}
+
+function Open-AudioSplitPage([string]$url, [string]$chromePath) {
+    if ($chromePath -and (Test-Path -LiteralPath $chromePath -PathType Leaf)) {
+        Start-Process -FilePath $chromePath -ArgumentList @('--new-tab', $url)
+    } else {
+        Start-Process $url
+    }
+}
+
 $endpoint = Find-AudioSplitEndpoint
+$chromePath = Get-AudioSplitChromePath
 Set-SetupStage "starting-server:$($endpoint.Port)"
 $serverPort = $endpoint.Port
 if ($endpoint.Reuse) {
     Write-Host 'AudioSplit Studio is already running; opening the existing instance.' -ForegroundColor Yellow
-    Start-Process (Get-AudioSplitLaunchUrl $endpoint.Url)
+    Open-AudioSplitPage (Get-AudioSplitLaunchUrl $endpoint.Url) $chromePath
     exit 0
 }
 
 Write-Host "Opening AudioSplit Studio at $($endpoint.Url)" -ForegroundColor Green
-$browserJob = Start-Job -ArgumentList $endpoint.Url -ScriptBlock {
-    param($url)
+$browserJob = Start-Job -ArgumentList $endpoint.Url, $chromePath -ScriptBlock {
+    param($url, $chromePath)
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         try {
             $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 1
-            if ($response.StatusCode -eq 200) { Start-Process "$($url.TrimEnd('/'))/?launch=$([guid]::NewGuid().ToString('N'))"; return }
+            if ($response.StatusCode -eq 200) {
+                $launchUrl = "$($url.TrimEnd('/'))/?launch=$([guid]::NewGuid().ToString('N'))"
+                if ($chromePath -and (Test-Path -LiteralPath $chromePath -PathType Leaf)) {
+                    Start-Process -FilePath $chromePath -ArgumentList @('--new-tab', $launchUrl)
+                } else {
+                    Start-Process $launchUrl
+                }
+                return
+            }
         } catch { }
         Start-Sleep -Milliseconds 500
     }

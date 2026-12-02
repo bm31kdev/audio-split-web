@@ -81,6 +81,11 @@ const messages = {
     'releaseDetails.features5': 'La retouche IA conserve le nombre de pistes du projet, y compris les projets six pistes. Les fichiers sources et les projets locaux restent préservés.',
     'releaseDetails.fixesHeading': 'Corrections et compatibilité',
     'releaseDetails.fixes1': 'Le schéma, la préécoute et le rendu 8D suivent la même trajectoire courbe, sans déplacer les positions pendant le réglage.',
+    'releaseDetails.gpuCleanup': 'Après un échec GPU, les sorties partielles sont nettoyées afin d’éviter leur réutilisation.', 'releaseDetails.gpuCleanupCommit': 'Commit 4c094a7 · GitHub',
+    'releaseDetails.cpuFallback': 'Quand CUDA manque de mémoire, les choix de reprise sur CPU sont expliqués.', 'releaseDetails.cpuFallbackCommit': 'Commit 2c4a840 · GitHub',
+    'releaseDetails.legacyProjects': 'Les anciens projets Demucs continuent de s’ouvrir après l’évolution du registre de modèles.', 'releaseDetails.legacyProjectsCommit': 'Commit 45bead4 · GitHub',
+    'releaseDetails.sixStemProjects': 'Les manifestes, stems et réglages guitare/piano sont conservés dans les projets six pistes.', 'releaseDetails.sixStemProjectsCommit': 'Commit f940462 · GitHub',
+    'releaseDetails.sixStemRefinement': 'La retouche IA remplace les stems sans convertir un projet six pistes en quatre pistes.', 'releaseDetails.sixStemRefinementCommit': 'Commit ee79b39 · GitHub',
 
     'library.recovered': '{count} projet(s) en cours de sauvegarde ont été récupérés après le redémarrage.', 'library.cleaned': '{count} sauvegarde(s) incomplète(s) ont été écartées ; les projets enregistrés restent intacts.',
 
@@ -187,6 +192,11 @@ const messages = {
     'releaseDetails.features5': 'AI refinement keeps the project’s track count, including six-stem projects. Original audio and local projects remain preserved.',
     'releaseDetails.fixesHeading': 'Fixes and compatibility',
     'releaseDetails.fixes1': 'The 8D scene, preview, and render now follow the same curved path without moving positions while it is edited.',
+    'releaseDetails.gpuCleanup': 'After a GPU failure, partial outputs are cleaned up so they cannot be reused.', 'releaseDetails.gpuCleanupCommit': 'Commit 4c094a7 · GitHub',
+    'releaseDetails.cpuFallback': 'When CUDA runs out of memory, the CPU recovery options are explained.', 'releaseDetails.cpuFallbackCommit': 'Commit 2c4a840 · GitHub',
+    'releaseDetails.legacyProjects': 'Older Demucs projects still open after the model registry changes.', 'releaseDetails.legacyProjectsCommit': 'Commit 45bead4 · GitHub',
+    'releaseDetails.sixStemProjects': 'Manifests, stems, and guitar/piano settings are preserved in six-stem projects.', 'releaseDetails.sixStemProjectsCommit': 'Commit f940462 · GitHub',
+    'releaseDetails.sixStemRefinement': 'AI refinement replaces the stems without converting a six-stem project to four tracks.', 'releaseDetails.sixStemRefinementCommit': 'Commit ee79b39 · GitHub',
 
     'library.recovered': '{count} interrupted project save(s) were recovered after restart.', 'library.cleaned': '{count} incomplete temporary save(s) were removed; saved projects are unchanged.',
 

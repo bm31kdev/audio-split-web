@@ -1,11 +1,22 @@
+import os
+from collections.abc import Mapping
 from pathlib import Path
 
 # Keep every runtime path relative to the repository so the launcher can run
 # from any Windows PowerShell location.
 ROOT = Path(__file__).resolve().parent.parent
-# The Windows installer places this package in {app}\app. Keeping data under
-# its stable parent directory lets in-place installer upgrades reuse projects.
-DATA_ROOT = ROOT / "data"
+
+
+def resolve_data_root(root: Path, environment: Mapping[str, str]) -> Path:
+    """Use a per-user data location for installed builds, repo-local data in development."""
+    if environment.get("AUDIOSPLIT_INSTALLED") == "1":
+        local_app_data = environment.get("LOCALAPPDATA")
+        if local_app_data:
+            return Path(local_app_data) / "AudioSplit Studio" / "data"
+    return root / "data"
+
+
+DATA_ROOT = resolve_data_root(ROOT, os.environ)
 JOBS = DATA_ROOT / "jobs"
 UPLOADS = DATA_ROOT / "uploads"
 LIBRARY = DATA_ROOT / "library"

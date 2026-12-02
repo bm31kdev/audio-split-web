@@ -3,23 +3,42 @@
   <section class="changelog-dialog smooth-tracks-dialog app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="smoothTracksTitle" aria-describedby="smoothTracksDescription">
     <header class="changelog-header">
       <div>
-        <p class="eyebrow">AUDIO SPLIT STUDIO</p>
+        <p class="eyebrow" data-i18n="smooth.eyebrow">NIVEAU &amp; CLARTÉ</p>
         <h2 id="smoothTracksTitle" data-i18n="smooth.title">Lisser les pistes</h2>
-        <p id="smoothTracksDescription" data-i18n="smooth.description">Cette fonctionnalité arrive dans une prochaine mise à jour.</p>
+        <p id="smoothTracksDescription" data-i18n="smooth.description">Stabilisez le niveau de toutes les pistes tout en préservant leur impact et leur clarté.</p>
       </div>
       <button type="button" class="changelog-close smooth-tracks-close" data-button-variant="modal" data-modal-close aria-label="Fermer" data-i18n-aria-label="close">
         <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
       </button>
     </header>
-    <div class="smooth-tracks-preview" aria-hidden="true">
-      <div class="smooth-tracks-fake-mixer">
-        <div class="smooth-tracks-fake-row"><i></i><span></span><b></b></div>
-        <div class="smooth-tracks-fake-row"><i></i><span></span><b></b></div>
-        <div class="smooth-tracks-fake-row"><i></i><span></span><b></b></div>
-      </div>
-      <div class="smooth-tracks-coming-soon"><span data-i18n="smooth.development">En cours de développement</span></div>
+    <div class="smooth-tracks-content">
+      <section class="smooth-scope-card" aria-label="Portée du traitement" data-i18n-aria-label="smooth.scopeHeading">
+        <div class="smooth-scope-icon"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></svg></div>
+        <div class="smooth-scope-copy"><span data-i18n="smooth.scopeLabel">Portée</span><strong data-i18n="smooth.scopeAll">Toutes les pistes</strong></div>
+        <span class="smooth-scope-badge" data-i18n="smooth.scopeAutomatic">Automatique</span>
+      </section>
+
+      <section class="smooth-level-preview" aria-labelledby="smoothPreviewTitle">
+        <div class="smooth-section-heading"><div><h3 id="smoothPreviewTitle" data-i18n="smooth.previewTitle">Niveau plus régulier</h3><p data-i18n="smooth.previewDescription">Réduit les écarts de volume sans écraser les attaques.</p></div><span class="smooth-preview-badge" data-i18n="smooth.previewTag">APERÇU</span></div>
+        <div class="smooth-comparison" aria-hidden="true">
+          <div class="smooth-comparison-card"><span data-i18n="smooth.before">Avant</span><div class="smooth-level-bars is-variable"><i style="--bar:28%"></i><i style="--bar:67%"></i><i style="--bar:38%"></i><i style="--bar:88%"></i><i style="--bar:45%"></i><i style="--bar:73%"></i><i style="--bar:34%"></i><i style="--bar:92%"></i><i style="--bar:52%"></i><i style="--bar:78%"></i><i style="--bar:40%"></i><i style="--bar:64%"></i></div></div>
+          <div class="smooth-comparison-arrow"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></div>
+          <div class="smooth-comparison-card is-smoothed"><span data-i18n="smooth.after">Après</span><div class="smooth-level-bars is-even"><i style="--bar:48%"></i><i style="--bar:62%"></i><i style="--bar:54%"></i><i style="--bar:75%"></i><i style="--bar:58%"></i><i style="--bar:68%"></i><i style="--bar:49%"></i><i style="--bar:78%"></i><i style="--bar:61%"></i><i style="--bar:73%"></i><i style="--bar:55%"></i><i style="--bar:65%"></i></div></div>
+        </div>
+      </section>
+
+      <section class="smooth-settings-card" aria-label="Réglages prévus" data-i18n-aria-label="smooth.settingsHeading">
+        <div class="smooth-intensity-row"><div><h3 data-i18n="smooth.intensity">Intensité du lissage</h3><p data-i18n="smooth.intensityHint">Un réglage modéré pour garder un son naturel.</p></div><output data-i18n="smooth.intensityValue">Modérée</output></div>
+        <input class="smooth-intensity-slider" type="range" min="0" max="100" value="45" disabled aria-label="Intensité du lissage" data-i18n-aria-label="smooth.intensity">
+        <div class="smooth-preserve-options">
+          <div><span class="smooth-check" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><span data-i18n="smooth.keepClarity">Préserver la clarté</span></div>
+          <div><span class="smooth-check" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><span data-i18n="smooth.keepTransients">Préserver les attaques</span></div>
+        </div>
+      </section>
     </div>
-    <footer class="app-modal-actions">
+    <footer class="app-modal-actions smooth-tracks-actions">
+      <p data-i18n="smooth.previewOnly">Maquette d’interface · aucun traitement audio n’est appliqué.</p>
+      <button type="button" data-button-variant="secondary" disabled aria-disabled="true" data-i18n="smooth.apply">Lisser toutes les pistes</button>
       <button type="button" data-button-variant="modal" data-modal-close data-i18n="close">Fermer</button>
     </footer>
   </section>

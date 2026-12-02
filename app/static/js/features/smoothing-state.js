@@ -8,9 +8,10 @@ const DEFAULT_OPTIONS = Object.freeze({
 let currentOptions = { ...DEFAULT_OPTIONS };
 
 export function normalizeSmoothingOptions(value = {}) {
+  const rawIntensity = Number(value.intensity);
   return {
     enabled: value.enabled === true,
-    intensity: Math.max(0, Math.min(100, Math.round(Number(value.intensity) || DEFAULT_OPTIONS.intensity))),
+    intensity: Math.max(0, Math.min(100, Math.round(Number.isFinite(rawIntensity) ? rawIntensity : DEFAULT_OPTIONS.intensity))),
     preserveClarity: value.preserveClarity !== false,
     preserveTransients: value.preserveTransients !== false,
   };

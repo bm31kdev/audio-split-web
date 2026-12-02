@@ -1,4 +1,4 @@
-import { createAnimatedModal } from '../modal-manager.js?v=1.8.6';
+import { createAnimatedModal } from '../modal-manager.js?v=1.8.7';
 import { createSmoothingControls } from './smoothing-controls.js?v=1.8.7';
 
 export function createModalSetup({ appState, deps }) {
@@ -18,7 +18,7 @@ export function createModalSetup({ appState, deps }) {
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
-    setPlaybackLabel, rebuildPlaybackGraph,
+    setPlaybackLabel, rebuildPlaybackGraph, updateSmoothingGraph,
   } = deps;
 // Modal HTML is loaded separately so individual dialogs can evolve independently.
 async function initializeModalComponents() {
@@ -88,9 +88,14 @@ async function initializeModalComponents() {
     const syncSmoothingControls = createSmoothingControls({
       getTrackCount: () => Object.keys(appState.tracks).length,
       t,
-      onChange: async () => {
-        markProjectDirty();
-        if (appState.playing) await rebuildPlaybackGraph();
+      onChange: async (options, action) => {
+        try {
+          markProjectDirty();
+          if (action === 'settings') updateSmoothingGraph(options);
+          else if (appState.playing) await rebuildPlaybackGraph();
+        } catch (error) {
+          status(userFacingError(error, 'status.actionError'), true);
+        }
       },
     });
     onLanguageChange(() => syncSmoothingControls());

@@ -425,7 +425,7 @@ def validate_project_manifest(payload: dict, project_dir: Path, folder_id: str) 
     if isinstance(schema_version, bool) or schema_version != 1:
         raise HTTPException(500, "Local project metadata uses an unsupported schema version.")
     try:
-        validate_project_state({key: payload.get(key, {}) for key in ("settings", "effects", "automation")})
+        validate_project_state({key: payload.get(key, {}) for key in ("settings", "effects", "automation", "smoothing")})
         validate_mix_transform(payload.get("transform", {}))
     except HTTPException as exc:
         raise HTTPException(500, "Local project mixer settings are invalid.") from exc

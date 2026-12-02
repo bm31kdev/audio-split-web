@@ -93,6 +93,7 @@ async function initializeModalComponents() {
         if (appState.playing) await rebuildPlaybackGraph();
       },
     });
+    onLanguageChange(() => syncSmoothingControls());
     $('#smoothTracksButton').onclick = () => {
       syncSmoothingControls();
       smoothTracksModal.show();

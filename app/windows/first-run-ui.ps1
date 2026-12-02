@@ -1,0 +1,274 @@
+﻿[CmdletBinding()]
+param([switch]$SkipServer)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+
+[System.Windows.Forms.Application]::EnableVisualStyles()
+[System.Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false)
+
+$isEnglish = [System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'en'
+$text = if ($isEnglish) {
+    @{
+        Title = 'AudioSplit Studio'; Heading = 'Starting AudioSplit Studio';
+        Initial = 'Checking Python 3.11 and FFmpeg.'; Cancel = 'Cancel'; Close = 'Close';
+        Preparing = 'Preparing Python and FFmpeg…'; Environment = 'Creating the audio environment…';
+        Dependencies = 'Installing audio components. This can take a while…';
+        Validating = 'Checking the audio engine…'; Starting = 'Starting the local studio…';
+        EstimateChecking = 'First setup: about 5–15 minutes, depending on your PC and connection.';
+        EstimateEnvironment = 'Estimated time remaining: about 4–12 minutes.';
+        EstimateDependencies = 'Estimated time remaining: about 3–12 minutes, depending on your connection.';
+        EstimateValidating = 'Estimated time remaining: about 1 minute.';
+        EstimateAudio = 'Estimated time remaining: about 30 seconds to 2 minutes.';
+        EstimateStarting = 'Estimated time remaining: a few seconds.';
+        Ready = 'AudioSplit Studio is ready'; ReadyDetail = 'Opening the studio in your browser.';
+        Cancelled = 'Setup cancelled'; CancelledDetail = 'Run the shortcut again to continue setup.';
+        Failed = 'AudioSplit Studio could not start'; FailedDetail = 'Open the local setup log for details.';
+        OpenLog = 'Open setup logs'
+    }
+} else {
+    @{
+        Title = 'AudioSplit Studio'; Heading = "Démarrage d'AudioSplit Studio";
+        Initial = 'Vérification de Python 3.11 et FFmpeg.'; Cancel = 'Annuler'; Close = 'Fermer';
+        Preparing = 'Préparation de Python et FFmpeg…'; Environment = "Création de l'environnement audio…";
+        Dependencies = 'Installation des composants audio. Cela peut prendre un moment…';
+        Validating = 'Vérification du moteur audio…'; Starting = 'Démarrage du studio local…';
+        EstimateChecking = 'Premier lancement : environ 5 à 15 min selon le PC et la connexion.';
+        EstimateEnvironment = 'Temps restant estimé : environ 4 à 12 min.';
+        EstimateDependencies = 'Temps restant estimé : environ 3 à 12 min selon la connexion.';
+        EstimateValidating = 'Temps restant estimé : environ 1 min.';
+        EstimateAudio = 'Temps restant estimé : environ 30 s à 2 min.';
+        EstimateStarting = 'Temps restant estimé : quelques secondes.';
+        Ready = 'AudioSplit Studio est prêt'; ReadyDetail = 'Ouverture du studio dans le navigateur.';
+        Cancelled = 'Installation annulée'; CancelledDetail = 'Relance le raccourci pour reprendre l''installation.';
+        Failed = 'AudioSplit Studio n''a pas pu démarrer'; FailedDetail = 'Ouvre le journal local pour voir les détails.';
+        OpenLog = 'Ouvrir les journaux'
+    }
+}
+
+$logDirectory = Join-Path $env:LOCALAPPDATA 'AudioSplit Studio\logs'
+New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+$modelDirectory = Join-Path $env:LOCALAPPDATA 'AudioSplit Studio\models'
+$env:AUDIOSPLIT_INSTALLED = '1'
+$env:TORCH_HOME = Join-Path $modelDirectory 'torch'
+$env:AUDIO_SEPARATOR_MODEL_DIR = Join-Path $modelDirectory 'audio-separator'
+$logPath = Join-Path $logDirectory 'first-run.log'
+"--- $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ---" | Set-Content -LiteralPath $logPath -Encoding UTF8
+
+$form = [System.Windows.Forms.Form]::new()
+$form.Text = $text.Title
+$form.ClientSize = [System.Drawing.Size]::new(520, 230)
+$form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+$form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
+$form.MaximizeBox = $false
+$form.MinimizeBox = $false
+$form.BackColor = [System.Drawing.Color]::FromArgb(18, 20, 25)
+$form.ForeColor = [System.Drawing.Color]::FromArgb(238, 240, 244)
+$form.Font = [System.Drawing.Font]::new('Segoe UI', 9)
+
+$iconPath = Join-Path $PSScriptRoot 'logo\audiosplit.ico'
+if (Test-Path -LiteralPath $iconPath) { $form.Icon = [System.Drawing.Icon]::new($iconPath) }
+
+$logoPath = Join-Path $PSScriptRoot 'logo\logov2snas fond !.png'
+if (Test-Path -LiteralPath $logoPath) {
+    $logo = [System.Drawing.Image]::FromFile($logoPath)
+    $picture = [System.Windows.Forms.PictureBox]::new()
+    $picture.Image = $logo
+    $picture.SizeMode = [System.Windows.Forms.PictureBoxSizeMode]::Zoom
+    $picture.Location = [System.Drawing.Point]::new(24, 22)
+    $picture.Size = [System.Drawing.Size]::new(56, 56)
+    $form.Controls.Add($picture)
+}
+
+$heading = [System.Windows.Forms.Label]::new()
+$heading.Text = $text.Heading
+$heading.Location = [System.Drawing.Point]::new(94, 24)
+$heading.Size = [System.Drawing.Size]::new(400, 30)
+$heading.Font = [System.Drawing.Font]::new('Segoe UI Semibold', 15)
+$form.Controls.Add($heading)
+
+$status = [System.Windows.Forms.Label]::new()
+$status.Text = $text.Initial
+$status.Location = [System.Drawing.Point]::new(28, 98)
+$status.Size = [System.Drawing.Size]::new(464, 24)
+$status.Font = [System.Drawing.Font]::new('Segoe UI Semibold', 10)
+$form.Controls.Add($status)
+
+$progress = [System.Windows.Forms.ProgressBar]::new()
+$progress.Location = [System.Drawing.Point]::new(28, 132)
+$progress.Size = [System.Drawing.Size]::new(464, 9)
+$progress.Style = [System.Windows.Forms.ProgressBarStyle]::Marquee
+$progress.MarqueeAnimationSpeed = 24
+$form.Controls.Add($progress)
+
+$footer = [System.Windows.Forms.Label]::new()
+$footer.Text = $text.EstimateChecking
+$footer.Location = [System.Drawing.Point]::new(28, 157)
+$footer.Size = [System.Drawing.Size]::new(464, 22)
+$footer.ForeColor = [System.Drawing.Color]::FromArgb(156, 162, 174)
+$form.Controls.Add($footer)
+
+$openLog = [System.Windows.Forms.Button]::new()
+$openLog.Text = $text.OpenLog
+$openLog.Location = [System.Drawing.Point]::new(28, 188)
+$openLog.Size = [System.Drawing.Size]::new(126, 28)
+$openLog.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$openLog.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(66, 72, 82)
+$openLog.BackColor = [System.Drawing.Color]::FromArgb(31, 34, 41)
+$openLog.ForeColor = $form.ForeColor
+$openLog.Visible = $false
+$openLog.Add_Click({ Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$logDirectory`"" })
+$form.Controls.Add($openLog)
+
+$action = [System.Windows.Forms.Button]::new()
+$action.Text = $text.Cancel
+$action.Location = [System.Drawing.Point]::new(382, 184)
+$action.Size = [System.Drawing.Size]::new(110, 34)
+$action.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$action.FlatAppearance.BorderSize = 0
+$action.BackColor = [System.Drawing.Color]::FromArgb(207, 255, 74)
+$action.ForeColor = [System.Drawing.Color]::FromArgb(22, 25, 28)
+$action.Font = [System.Drawing.Font]::new('Segoe UI Semibold', 9)
+$form.Controls.Add($action)
+
+$script:child = $null
+$script:childStarted = $false
+$script:ready = $false
+$script:failed = $false
+$script:cancelling = $false
+$script:readyCloseAt = [DateTime]::MaxValue
+$script:probePort = $null
+$script:nextProbeAt = [DateTime]::MinValue
+$script:lastStage = ''
+
+function Set-Ready {
+    if ($script:ready) { return }
+    $script:ready = $true
+    $status.Text = $text.Ready
+    $status.ForeColor = [System.Drawing.Color]::FromArgb(207, 255, 74)
+    $footer.Text = $text.ReadyDetail
+    $progress.Style = [System.Windows.Forms.ProgressBarStyle]::Blocks
+    $progress.Value = 100
+    $action.Text = $text.Close
+    $script:readyCloseAt = [DateTime]::Now.AddMilliseconds(900)
+}
+
+function Set-Failed {
+    $script:failed = $true
+    $status.Text = $text.Failed
+    $status.ForeColor = [System.Drawing.Color]::FromArgb(255, 126, 126)
+    $footer.Text = $text.FailedDetail
+    $progress.Style = [System.Windows.Forms.ProgressBarStyle]::Blocks
+    $progress.Value = 0
+    $openLog.Visible = $true
+    $action.Text = $text.Close
+}
+
+function Update-StatusFromStage([string]$stage) {
+    if ([string]::IsNullOrWhiteSpace($stage) -or $stage -eq $script:lastStage) { return }
+    $script:lastStage = $stage
+    switch -Regex ($stage) {
+        '^checking-runtime$' { $status.Text = $text.Preparing; $footer.Text = $text.EstimateChecking; break }
+        '^creating-environment$' { $status.Text = $text.Environment; $footer.Text = $text.EstimateEnvironment; break }
+        '^installing-dependencies$' { $status.Text = $text.Dependencies; $footer.Text = $text.EstimateDependencies; break }
+        '^validating-installation$' { $status.Text = $text.Validating; $footer.Text = $text.EstimateValidating; break }
+        '^validating-audio$' { $status.Text = $text.Validating; $footer.Text = $text.EstimateAudio; break }
+        '^starting-server:(\d+)$' {
+            $script:probePort = [int]$Matches[1]
+            $status.Text = $text.Starting
+            $footer.Text = $text.EstimateStarting
+            break
+        }
+    }
+}
+
+$timer = [System.Windows.Forms.Timer]::new()
+$timer.Interval = 250
+$timer.Add_Tick({
+  try {
+    if (Test-Path -LiteralPath $stagePath) {
+        $currentStage = [System.IO.File]::ReadAllText($stagePath, [System.Text.Encoding]::UTF8).Trim()
+        Update-StatusFromStage $currentStage
+        if ($currentStage -eq 'ready') { Set-Ready }
+    }
+
+    if ($script:probePort -and [DateTime]::Now -ge $script:nextProbeAt -and -not $script:ready) {
+        $script:nextProbeAt = [DateTime]::Now.AddSeconds(1)
+        try {
+            $schema = Invoke-RestMethod -Uri "http://127.0.0.1:$($script:probePort)/openapi.json" -TimeoutSec 1
+            if ($schema.info.title -eq 'AudioSplit Studio') { Set-Ready }
+        } catch { }
+    }
+
+    if ($script:childStarted -and $script:child.HasExited -and -not $script:ready -and -not $script:cancelling) {
+        $script:child.WaitForExit()
+        if ($script:child.ExitCode -eq 0) { Set-Ready } else { Set-Failed }
+    }
+    if ($script:ready -and [DateTime]::Now -ge $script:readyCloseAt) { $form.Close() }
+  } catch {
+    $failureDetails = ($_ | Out-String).Trim()
+    Add-Content -LiteralPath $logPath -Value $failureDetails -Encoding UTF8
+    $script:failed = $true
+    $status.Text = $text.Failed
+    $footer.Text = $text.FailedDetail
+    $progress.Style = [System.Windows.Forms.ProgressBarStyle]::Blocks
+    $progress.Value = 0
+    $openLog.Visible = $true
+    $action.Text = $text.Close
+  }
+})
+
+$action.Add_Click({
+    if ($script:ready -or $script:failed -or $script:cancelling) { $form.Close(); return }
+    if ($script:childStarted -and -not $script:child.HasExited) {
+        $script:cancelling = $true
+        $action.Enabled = $false
+        $status.Text = $text.Cancelled
+        $footer.Text = $text.CancelledDetail
+        $null = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\taskkill.exe') -ArgumentList @('/T','/F','/PID',[string]$script:child.Id) -WindowStyle Hidden -Wait -PassThru
+    }
+    $form.Close()
+})
+
+$scriptPath = Join-Path $PSScriptRoot 'install-and-run.ps1'
+$powershellPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$stdoutPath = Join-Path $logDirectory 'first-run-output.log'
+$stderrPath = Join-Path $logDirectory 'first-run-error.log'
+$stagePath = Join-Path $logDirectory 'first-run-stage.txt'
+[System.IO.File]::WriteAllText($stdoutPath, '')
+[System.IO.File]::WriteAllText($stderrPath, '')
+# A previous successful launch must not make a failed new launch appear ready.
+[System.IO.File]::WriteAllText($stagePath, 'checking-runtime')
+$arguments = '-NoProfile -ExecutionPolicy RemoteSigned -File "' + $scriptPath + '" -ProgressFile "' + $stagePath + '"'
+if ($SkipServer) { $arguments += ' -SkipServer' }
+if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+    "Missing setup script: $scriptPath" | Add-Content -LiteralPath $logPath -Encoding UTF8
+    Set-Failed
+} else { try {
+    $originalModulePath = $env:PSModulePath
+    $windowsModulePath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\Modules'
+    try {
+        $env:PSModulePath = $windowsModulePath + ';' + $originalModulePath
+        $script:child = Start-Process -FilePath $powershellPath -ArgumentList $arguments -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru -ErrorAction Stop
+    } finally {
+        $env:PSModulePath = $originalModulePath
+    }
+    $script:childStarted = $true
+    $timer.Start()
+} catch {
+    "Launcher error: $($_.Exception.Message)" | Add-Content -LiteralPath $logPath -Encoding UTF8
+    Set-Failed
+} }
+
+try { [void]$form.ShowDialog() }
+catch {
+    $failureDetails = ($_ | Out-String).Trim()
+    Add-Content -LiteralPath $logPath -Value $failureDetails -Encoding UTF8
+    throw
+}
+$timer.Stop()
+$timer.Dispose()
+if ($picture) { $picture.Image.Dispose(); $picture.Dispose() }
+$form.Dispose()
+if ($script:child) { $script:child.Dispose() }

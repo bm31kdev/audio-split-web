@@ -31,6 +31,24 @@ L’installateur ajoute AudioSplit Studio à la liste de désinstallation Window
 - `app/config.py` : choisit le dossier de données AppData dans une installation et conserve `data/` pour le développement.
 - `packaging/windows/AudioSplitStudio.iss` et `packaging/windows/first-run-ui.ps1` : correctifs locaux du paquet Windows; ces fichiers restent exclus du suivi Git.
 
+### PATCH RÉSOLU N°2 — Accents de l’écran de démarrage
+
+**Date :** 2 décembre 2026  
+**Statut :** ✅ Résolu
+
+#### Problème constaté
+
+Windows PowerShell 5.1 interprète un script UTF-8 sans signature comme de l’ANSI. Les accents et caractères français du lanceur pouvaient donc apparaître mal encodés dans la fenêtre de démarrage.
+
+#### Correction apportée
+
+J’ai placé le code du lanceur dans `app/windows/first-run-ui.ps1` et l’ai enregistré en UTF-8 avec BOM, format reconnu par Windows PowerShell 5.1. Le fichier Inno Setup local pointe maintenant vers ce script suivi par Git; la recette Inno reste privée et non suivie.
+
+#### Fichiers concernés
+
+- `app/windows/first-run-ui.ps1` : source du lanceur avec encodage Windows compatible.
+- `packaging/windows/AudioSplitStudio.iss` : chemin de source adapté localement, sans ajout au dépôt.
+
 ## Patchs non résolus
 
 Aucun patch non résolu consigné dans ce rapport.

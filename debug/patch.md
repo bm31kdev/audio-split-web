@@ -49,6 +49,23 @@ J’ai placé le code du lanceur dans `app/windows/first-run-ui.ps1` et l’ai e
 - `app/windows/first-run-ui.ps1` : source du lanceur avec encodage Windows compatible.
 - `packaging/windows/AudioSplitStudio.iss` : chemin de source adapté localement, sans ajout au dépôt.
 
+### PATCH RÉSOLU N°3 — Lisibilité de l’écran de démarrage
+
+**Date :** 2 décembre 2026  
+**Statut :** ✅ Résolu
+
+#### Problème constaté
+
+La fenêtre de démarrage était étroite et regroupait le statut, l’estimation et les messages dans une zone compacte.
+
+#### Correction apportée
+
+J’ai agrandi la fenêtre, aligné le logo et les textes, et séparé visuellement l’état du traitement, l’estimation et la ligne de profil PC/réseau. Les actions en bas disposent maintenant d’un espacement cohérent.
+
+#### Fichiers concernés
+
+- `app/windows/first-run-ui.ps1` : tailles, marges, hiérarchie et libellés de la fenêtre.
+
 ## Patchs non résolus
 
 Aucun patch non résolu consigné dans ce rapport.

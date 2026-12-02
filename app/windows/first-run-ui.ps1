@@ -12,6 +12,7 @@ $isEnglish = [System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLa
 $text = if ($isEnglish) {
     @{
         Title = 'AudioSplit Studio'; Heading = 'Starting AudioSplit Studio';
+        Subtitle = 'Local audio studio · one-time setup';
         Initial = 'Checking Python 3.11 and FFmpeg.'; Cancel = 'Cancel'; Close = 'Close';
         Preparing = 'Preparing Python and FFmpeg…'; Environment = 'Creating the audio environment…';
         Dependencies = 'Installing audio components. This can take a while…';
@@ -22,6 +23,7 @@ $text = if ($isEnglish) {
         EstimateValidating = 'Estimated time remaining: about 1 minute.';
         EstimateAudio = 'Estimated time remaining: about 30 seconds to 2 minutes.';
         EstimateStarting = 'Estimated time remaining: a few seconds.';
+        ProfilePending = 'Preparing your PC and connection estimate…';
         Ready = 'AudioSplit Studio is ready'; ReadyDetail = 'Opening the studio in your browser.';
         Cancelled = 'Setup cancelled'; CancelledDetail = 'Run the shortcut again to continue setup.';
         Failed = 'AudioSplit Studio could not start'; FailedDetail = 'Open the local setup log for details.';
@@ -30,6 +32,7 @@ $text = if ($isEnglish) {
 } else {
     @{
         Title = 'AudioSplit Studio'; Heading = "Démarrage d'AudioSplit Studio";
+        Subtitle = 'Studio audio local · installation unique';
         Initial = 'Vérification de Python 3.11 et FFmpeg.'; Cancel = 'Annuler'; Close = 'Fermer';
         Preparing = 'Préparation de Python et FFmpeg…'; Environment = "Création de l'environnement audio…";
         Dependencies = 'Installation des composants audio. Cela peut prendre un moment…';
@@ -40,6 +43,7 @@ $text = if ($isEnglish) {
         EstimateValidating = 'Temps restant estimé : environ 1 min.';
         EstimateAudio = 'Temps restant estimé : environ 30 s à 2 min.';
         EstimateStarting = 'Temps restant estimé : quelques secondes.';
+        ProfilePending = 'Analyse du PC et de la vitesse de connexion…';
         Ready = 'AudioSplit Studio est prêt'; ReadyDetail = 'Ouverture du studio dans le navigateur.';
         Cancelled = 'Installation annulée'; CancelledDetail = 'Relance le raccourci pour reprendre l''installation.';
         Failed = 'AudioSplit Studio n''a pas pu démarrer'; FailedDetail = 'Ouvre le journal local pour voir les détails.';
@@ -58,7 +62,7 @@ $logPath = Join-Path $logDirectory 'first-run.log'
 
 $form = [System.Windows.Forms.Form]::new()
 $form.Text = $text.Title
-$form.ClientSize = [System.Drawing.Size]::new(520, 230)
+$form.ClientSize = [System.Drawing.Size]::new(600, 286)
 $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
 $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
 $form.MaximizeBox = $false
@@ -76,43 +80,58 @@ if (Test-Path -LiteralPath $logoPath) {
     $picture = [System.Windows.Forms.PictureBox]::new()
     $picture.Image = $logo
     $picture.SizeMode = [System.Windows.Forms.PictureBoxSizeMode]::Zoom
-    $picture.Location = [System.Drawing.Point]::new(24, 22)
+$picture.Location = [System.Drawing.Point]::new(28, 22)
     $picture.Size = [System.Drawing.Size]::new(56, 56)
     $form.Controls.Add($picture)
 }
 
 $heading = [System.Windows.Forms.Label]::new()
 $heading.Text = $text.Heading
-$heading.Location = [System.Drawing.Point]::new(94, 24)
-$heading.Size = [System.Drawing.Size]::new(400, 30)
+$heading.Location = [System.Drawing.Point]::new(100, 24)
+$heading.Size = [System.Drawing.Size]::new(460, 28)
 $heading.Font = [System.Drawing.Font]::new('Segoe UI Semibold', 15)
 $form.Controls.Add($heading)
 
+$subtitle = [System.Windows.Forms.Label]::new()
+$subtitle.Text = $text.Subtitle
+$subtitle.Location = [System.Drawing.Point]::new(101, 54)
+$subtitle.Size = [System.Drawing.Size]::new(460, 20)
+$subtitle.ForeColor = [System.Drawing.Color]::FromArgb(156, 162, 174)
+$form.Controls.Add($subtitle)
+
 $status = [System.Windows.Forms.Label]::new()
 $status.Text = $text.Initial
-$status.Location = [System.Drawing.Point]::new(28, 98)
-$status.Size = [System.Drawing.Size]::new(464, 24)
+$status.Location = [System.Drawing.Point]::new(30, 99)
+$status.Size = [System.Drawing.Size]::new(540, 25)
 $status.Font = [System.Drawing.Font]::new('Segoe UI Semibold', 10)
 $form.Controls.Add($status)
 
 $progress = [System.Windows.Forms.ProgressBar]::new()
-$progress.Location = [System.Drawing.Point]::new(28, 132)
-$progress.Size = [System.Drawing.Size]::new(464, 9)
+$progress.Location = [System.Drawing.Point]::new(30, 135)
+$progress.Size = [System.Drawing.Size]::new(540, 10)
 $progress.Style = [System.Windows.Forms.ProgressBarStyle]::Marquee
 $progress.MarqueeAnimationSpeed = 24
 $form.Controls.Add($progress)
 
 $footer = [System.Windows.Forms.Label]::new()
 $footer.Text = $text.EstimateChecking
-$footer.Location = [System.Drawing.Point]::new(28, 157)
-$footer.Size = [System.Drawing.Size]::new(464, 22)
-$footer.ForeColor = [System.Drawing.Color]::FromArgb(156, 162, 174)
+$footer.Location = [System.Drawing.Point]::new(30, 159)
+$footer.Size = [System.Drawing.Size]::new(540, 22)
+$footer.ForeColor = [System.Drawing.Color]::FromArgb(207, 255, 74)
+$footer.Font = [System.Drawing.Font]::new('Segoe UI Semibold', 9)
 $form.Controls.Add($footer)
+
+$profile = [System.Windows.Forms.Label]::new()
+$profile.Text = $text.ProfilePending
+$profile.Location = [System.Drawing.Point]::new(30, 187)
+$profile.Size = [System.Drawing.Size]::new(540, 22)
+$profile.ForeColor = [System.Drawing.Color]::FromArgb(156, 162, 174)
+$form.Controls.Add($profile)
 
 $openLog = [System.Windows.Forms.Button]::new()
 $openLog.Text = $text.OpenLog
-$openLog.Location = [System.Drawing.Point]::new(28, 188)
-$openLog.Size = [System.Drawing.Size]::new(126, 28)
+$openLog.Location = [System.Drawing.Point]::new(30, 238)
+$openLog.Size = [System.Drawing.Size]::new(142, 32)
 $openLog.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
 $openLog.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(66, 72, 82)
 $openLog.BackColor = [System.Drawing.Color]::FromArgb(31, 34, 41)
@@ -123,8 +142,8 @@ $form.Controls.Add($openLog)
 
 $action = [System.Windows.Forms.Button]::new()
 $action.Text = $text.Cancel
-$action.Location = [System.Drawing.Point]::new(382, 184)
-$action.Size = [System.Drawing.Size]::new(110, 34)
+$action.Location = [System.Drawing.Point]::new(454, 235)
+$action.Size = [System.Drawing.Size]::new(116, 36)
 $action.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
 $action.FlatAppearance.BorderSize = 0
 $action.BackColor = [System.Drawing.Color]::FromArgb(207, 255, 74)

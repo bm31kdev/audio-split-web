@@ -120,7 +120,7 @@ const initializeModalComponents = createModalSetup({
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
-    setPlaybackLabel,
+    setPlaybackLabel, rebuildPlaybackGraph,
   },
 });
 

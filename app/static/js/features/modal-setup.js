@@ -1,4 +1,5 @@
 import { createAnimatedModal } from '../modal-manager.js?v=1.8.6';
+import { createSmoothingControls } from './smoothing-controls.js?v=1.8.7';
 
 export function createModalSetup({ appState, deps }) {
   const {
@@ -17,7 +18,7 @@ export function createModalSetup({ appState, deps }) {
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
-    setPlaybackLabel,
+    setPlaybackLabel, rebuildPlaybackGraph,
   } = deps;
 // Modal HTML is loaded separately so individual dialogs can evolve independently.
 async function initializeModalComponents() {
@@ -85,6 +86,14 @@ async function initializeModalComponents() {
     });
     const smoothTracksModal = createAnimatedModal($('#smoothTracksModal'), '.smooth-tracks-close', $('#smoothTracksButton'));
     $('#smoothTracksButton').onclick = smoothTracksModal.show;
+    createSmoothingControls({
+      getTrackCount: () => Object.keys(appState.tracks).length,
+      t,
+      onChange: async () => {
+        markProjectDirty();
+        if (appState.playing) await rebuildPlaybackGraph();
+      },
+    });
     createSpatialSceneModal($('#spatialize8dButton'), {
       getInitialScene: (targetTrack) => targetTrack === 'all'
         ? Object.values(automationByTrack).find(state => state.spatial3d?.enabled && state.spatial3d.waypoints?.length)?.spatial3d

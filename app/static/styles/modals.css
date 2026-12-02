@@ -538,3 +538,44 @@ section.app-modal-dialog[role="dialog"] *::-webkit-scrollbar {
   }
 }
 @media (max-width: 520px) { .pan-curve-grid { grid-template-columns: 1fr; } }
+
+
+/* Version 1.8 release notes: grouped cards with a calm editorial hierarchy. */
+.release-details-dialog { width: min(650px, calc(100vw - 32px)); max-width: min(650px, calc(100vw - 32px)); }
+.release-details-header { padding-bottom: 20px; }
+.release-details-header .eyebrow { display: inline-flex; align-items: center; gap: 7px; width: fit-content; margin: 0 0 11px; padding: 5px 9px; color: var(--lime); background: #d7ff4b12; border: 1px solid #d7ff4b32; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .11em; }
+.release-details-header h2 { margin: 0; }
+.release-details-content { gap: 20px; padding-top: 18px; }
+.release-details-content p { line-height: 1.6; }
+.release-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 17px; overflow: hidden; background: radial-gradient(ellipse at 92% 10%, #d7ff4b16, transparent 46%), linear-gradient(135deg,#20251b,#17191e 72%); border: 1px solid #596444; border-radius: 15px; }
+.release-overview-copy { display: grid; justify-items: start; gap: 7px; }
+.release-status { padding: 4px 7px; color: #17200c; background: var(--lime); border-radius: 5px; font-size: 9px; font-weight: 850; letter-spacing: .1em; }
+.release-overview h3 { margin: 0; color: #f3f5ef; font-size: 17px; line-height: 1.25; }
+.release-overview p { max-width: 390px; color: #c4c9bd; font-size: 12px; }
+.release-overview-stats { display: grid; grid-template-columns: repeat(3,minmax(55px,1fr)); gap: 6px; }
+.release-overview-stats div { display: grid; justify-items: center; gap: 5px; min-width: 55px; padding: 9px 6px; background: #0e100e77; border: 1px solid #ffffff12; border-radius: 10px; }
+.release-overview-stats strong { color: var(--lime); font-size: 16px; }
+.release-overview-stats span { color: #adb3a6; font-size: 9px; text-align: center; }
+.release-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.release-section-heading > div { display: grid; gap: 4px; }
+.release-section-heading h3 { margin: 0; color: var(--lime); font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.release-section-heading p { color: #9299a4; font-size: 11px; }
+.release-count { display: grid; place-items: center; flex: 0 0 31px; height: 27px; color: var(--lime); background: #d7ff4b10; border: 1px solid #d7ff4b25; border-radius: 8px; font: 700 10px Consolas,monospace; }
+.release-feature-grid,.release-patch-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.release-feature-card { position: relative; display: grid; align-content: start; gap: 7px; min-width: 0; padding: 14px; overflow: hidden; background: linear-gradient(145deg,#1b1e23,#17191e); border: 1px solid #343943; border-radius: 12px; }
+.release-feature-index { color: #d7ff4b88; font: 700 10px Consolas,monospace; }
+.release-feature-card h4 { margin: 0; color: #eff1eb; font-size: 13px; }
+.release-feature-card p { color: #aeb4be; font-size: 11px; }
+.release-details-patch { position: relative; grid-template-columns: 27px minmax(0,1fr); align-content: start; gap: 3px 9px; min-width: 0; padding: 11px; background: #17191e; border-color: #30343d; border-radius: 11px; }
+.release-details-patch::before { grid-row: span 2; display: grid; place-items: center; width: 25px; height: 25px; color: #cfff3f; background: #d7ff4b12; border: 1px solid #d7ff4b22; border-radius: 7px; font: 700 9px Consolas,monospace; counter-increment: release-patch; content: counter(release-patch, decimal-leading-zero); }
+.release-patch-grid { counter-reset: release-patch; }
+.release-details-patch p { grid-column: 2; color: #c2c7d0; font-size: 11px; line-height: 1.5; }
+.release-details-commit { grid-column: 2; padding-top: 3px; color: var(--lime); font-size: 10px; }
+.release-details-commit::after { content: ' ↗'; }
+.release-fix-grid .release-details-patch::before { color: #c7d0dc; background: #ffffff09; border-color: #ffffff12; }
+.release-details-fixes { margin-top: 0; padding-top: 18px; border-top: 1px solid #343943; }
+@media (max-width: 560px) {
+  .release-overview { grid-template-columns: minmax(0,1fr); }
+  .release-overview-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .release-feature-grid,.release-patch-grid { grid-template-columns: minmax(0,1fr); }
+}

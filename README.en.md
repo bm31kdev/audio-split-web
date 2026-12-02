@@ -36,13 +36,16 @@ To install without cloning the repository, download **AudioSplitStudioSetup-v1.7
 2. Run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install-and-run.ps1
+powershell -ExecutionPolicy RemoteSigned -File .\install-and-run.ps1
 ```
 
 On the first run, the script installs or checks Python 3.11 and FFmpeg, creates the virtual environment, and installs the project’s pinned dependencies. It then validates the audio engine and opens the app in your browser. The selected model’s weights may download separately the first time you use it.
 
 For later launches, run the same command. The script checks the setup and reuses an existing instance if one is already running. Keep the PowerShell window open while using the app; press **Ctrl+C** to stop the server. If the launcher reports an outdated instance, stop it in its PowerShell window and run the command again.
 
+## Windows security
+
+The current installer is not digitally signed. Windows may show a SmartScreen reputation warning even when no antivirus has identified the file as malicious. Do not disable Defender to install it. If Defender names AudioSplit as a threat, note the exact detection name and submit the file to Microsoft for analysis: [report a false positive](https://www.microsoft.com/wdsi/filesubmission).
 ## Storage and limits
 
 AudioSplit Studio has no database and does not send music to a cloud service. Working files are kept in `data/`:

@@ -36,13 +36,16 @@ Pour installer l’application sans cloner le dépôt, téléchargez **AudioSpli
 2. Lancez la commande :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install-and-run.ps1
+powershell -ExecutionPolicy RemoteSigned -File .\install-and-run.ps1
 ```
 
 Au premier lancement, le script installe ou vérifie Python 3.11 et FFmpeg, crée l’environnement virtuel et installe les dépendances verrouillées du projet. Il valide ensuite le moteur audio et ouvre l’application dans le navigateur. Les poids du modèle choisi peuvent être téléchargés séparément au premier usage.
 
 Pour les lancements suivants, réutilisez exactement la même commande : le script contrôle l’installation et ouvre l’instance existante si elle tourne déjà. Gardez la fenêtre PowerShell ouverte pendant l’utilisation ; **Ctrl+C** arrête le serveur. Si le script signale qu’une ancienne instance tourne, arrêtez-la dans sa fenêtre PowerShell puis relancez la commande.
 
+## Sécurité Windows
+
+L’installateur actuel n’est pas signé numériquement. Windows peut donc afficher un avertissement de réputation SmartScreen même si aucun antivirus n’a identifié le fichier comme malveillant. Ne désactivez pas Defender pour l’installer. Si Defender nomme AudioSplit comme une menace, relevez le nom exact de la détection et transmettez le fichier à Microsoft pour analyse : [soumission d’un faux positif](https://www.microsoft.com/wdsi/filesubmission).
 ## Stockage et limites
 
 AudioSplit Studio n’utilise pas de base de données et n’envoie pas les musiques à un service cloud. Les fichiers de travail se trouvent dans le dossier `data/` :

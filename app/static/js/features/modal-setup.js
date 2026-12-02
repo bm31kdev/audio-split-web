@@ -1,5 +1,5 @@
-import { createAnimatedModal } from '../modal-manager.js?v=1.8.9';
-import { createSmoothingControls } from './smoothing-controls.js?v=1.8.9';
+import { createAnimatedModal } from '../modal-manager.js?v=1.8.10';
+import { createSmoothingControls } from './smoothing-controls.js?v=1.8.10';
 
 export function createModalSetup({ appState, deps }) {
   const {

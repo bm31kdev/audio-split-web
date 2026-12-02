@@ -85,8 +85,7 @@ async function initializeModalComponents() {
       onAudition: async () => { if (appState.playing && !appState.paused) await playMix(); },
     });
     const smoothTracksModal = createAnimatedModal($('#smoothTracksModal'), '.smooth-tracks-close', $('#smoothTracksButton'));
-    $('#smoothTracksButton').onclick = smoothTracksModal.show;
-    createSmoothingControls({
+    const syncSmoothingControls = createSmoothingControls({
       getTrackCount: () => Object.keys(appState.tracks).length,
       t,
       onChange: async () => {
@@ -94,6 +93,10 @@ async function initializeModalComponents() {
         if (appState.playing) await rebuildPlaybackGraph();
       },
     });
+    $('#smoothTracksButton').onclick = () => {
+      syncSmoothingControls();
+      smoothTracksModal.show();
+    };
     createSpatialSceneModal($('#spatialize8dButton'), {
       getInitialScene: (targetTrack) => targetTrack === 'all'
         ? Object.values(automationByTrack).find(state => state.spatial3d?.enabled && state.spatial3d.waypoints?.length)?.spatial3d

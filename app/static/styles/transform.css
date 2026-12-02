@@ -65,13 +65,18 @@
 .smooth-intensity-row output { color: var(--lime); font-size: 11px; font-weight: 650; }
 .smooth-intensity-slider { display: block; width: 100%; height: 5px; margin: 0; accent-color: var(--lime); opacity: .78; }
 .smooth-preserve-options { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 9px; border-top: 1px solid #2d313a; }
-.smooth-preserve-options > div { display: flex; align-items: center; gap: 7px; color: #c4c9d2; font-size: 10px; }
+.smooth-preserve-options > label { position: relative; display: flex; align-items: center; gap: 7px; color: #c4c9d2; font-size: 10px; cursor: pointer; }
+.smooth-preserve-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.smooth-preserve-options input:focus-visible + .smooth-check { outline: 2px solid var(--lime); outline-offset: 2px; }
+.smooth-preserve-options input:not(:checked) + .smooth-check { color: transparent; background: #23262e; border: 1px solid #474c58; }
 .smooth-check { display: grid; width: 15px; height: 15px; place-items: center; color: #171b11; background: var(--lime); border-radius: 4px; }
 .smooth-check svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .smooth-tracks-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 0; }
 .smooth-tracks-actions p { flex: 1 1 230px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
 .smooth-tracks-actions button { min-height: 36px; font-size: 10px; }
 .smooth-tracks-actions button[disabled] { opacity: .45; cursor: not-allowed; }
+.smooth-tracks-actions button[hidden] { display: none; }
+.smooth-tracks-modal.is-applied .smooth-scope-badge { color: var(--lime); }
 .refine-modal .audio-button[hidden] { display: none; }
 .refine-editor { display: grid; grid-auto-rows: max-content; gap: 14px; min-height: 0; padding: 17px 26px; overflow: auto; overscroll-behavior: contain; }
 .refine-progress, .refine-comparison { display: grid; gap: 10px; min-width: 0; padding: 13px 15px; border: 1px solid #394331; border-radius: 12px; background: #161a18; }

@@ -1,4 +1,4 @@
-import { getLanguage, onLanguageChange } from '../i18n.js?v=1.8.10';
+import { getLanguage, onLanguageChange } from '../i18n.js?v=1.8.11';
 
 export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, formatTime }) {
   const islandTasks = new Map();

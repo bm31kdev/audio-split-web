@@ -578,3 +578,7 @@ section.app-modal-dialog[role="dialog"] *::-webkit-scrollbar {
   .release-overview-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .release-feature-grid,.release-patch-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+.library-folder-heading > div { flex-wrap: wrap; }
+.library-folder-heading button { display: inline-flex; align-items: center; gap: 5px; }
+.library-folder-heading button svg { width: 14px; height: 14px; }

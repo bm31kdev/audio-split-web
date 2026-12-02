@@ -582,3 +582,10 @@ section.app-modal-dialog[role="dialog"] *::-webkit-scrollbar {
 .library-folder-heading > div { flex-wrap: wrap; }
 .library-folder-heading button { display: inline-flex; align-items: center; gap: 5px; }
 .library-folder-heading button svg { width: 14px; height: 14px; }
+
+.release-overview { grid-template-columns: minmax(0, 1fr); }
+.release-overview-copy { width: 100%; }
+.release-overview p { max-width: none; }
+.release-overview-stats { width: 100%; }
+.library-toolbar { flex-wrap: wrap; }
+.library-toolbar input#newFolderName { flex: 1 1 210px; }

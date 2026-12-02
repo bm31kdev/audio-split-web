@@ -7,7 +7,7 @@ from contextlib import ExitStack
 
 from fastapi import Request
 
-from ...config import MAX_LIBRARY_BODY_BYTES, MAX_PROJECT_ARCHIVE_BYTES, MAX_UPLOAD_BYTES, MIN_FREE_DISK_BYTES
+from ...config import MAX_LIBRARY_BODY_BYTES, MAX_LIBRARY_BYTES, MAX_PROJECT_ARCHIVE_BYTES, MAX_UPLOAD_BYTES, MIN_FREE_DISK_BYTES
 from ...errors import ErrorCode, StudioError, classify_exception, error_response
 
 class RequestBodyLimitMiddleware:
@@ -23,9 +23,12 @@ class RequestBodyLimitMiddleware:
 
         method, path = scope.get("method"), scope.get("path", "")
         audio_upload = method == "POST" and path == "/api/separate"
+        folder_archive_upload = method == "POST" and path == "/api/library/folders/import"
         archive_upload = method == "POST" and path.endswith("/projects/import")
         if audio_upload:
             limit = MAX_UPLOAD_BYTES + 1_000_000  # File plus multipart fields/boundaries.
+        elif folder_archive_upload:
+            limit = MAX_LIBRARY_BYTES + 1_000_000
         elif archive_upload:
             limit = MAX_PROJECT_ARCHIVE_BYTES + 1_000_000
         elif method == "POST" and path == "/api/diagnostics/browser":
@@ -55,7 +58,7 @@ class RequestBodyLimitMiddleware:
                 total += len(chunk)
                 if total > limit:
                     raise too_large
-                if (audio_upload or archive_upload) and total >= next_disk_check:
+                if (audio_upload or archive_upload or folder_archive_upload) and total >= next_disk_check:
                     next_disk_check = total + 16 * 1024 * 1024
                     if shutil.disk_usage(tempfile.gettempdir()).free < MIN_FREE_DISK_BYTES + len(chunk):
                         raise StudioError(ErrorCode.DISK, technical="Temporary upload storage is full.")
@@ -76,7 +79,7 @@ class RequestBodyLimitMiddleware:
                         raise StudioError(ErrorCode.INVALID_REQUEST, technical="Invalid Content-Length header.") from None
                     if declared_size > limit:
                         raise too_large
-                    if audio_upload or archive_upload:
+                    if audio_upload or archive_upload or folder_archive_upload:
                         spool_free = shutil.disk_usage(tempfile.gettempdir()).free
                         if spool_free < declared_size * 2 + MIN_FREE_DISK_BYTES:
                             raise StudioError(ErrorCode.DISK, technical="Not enough temporary disk space for the declared upload size.")

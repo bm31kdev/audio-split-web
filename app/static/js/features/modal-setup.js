@@ -1,5 +1,5 @@
-import { createAnimatedModal } from '../modal-manager.js?v=1.8.11';
-import { createSmoothingControls } from './smoothing-controls.js?v=1.8.11';
+import { createAnimatedModal } from '../modal-manager.js?v=1.8.12';
+import { createSmoothingControls } from './smoothing-controls.js?v=1.8.12';
 
 export function createModalSetup({ appState, deps }) {
   const {
@@ -206,6 +206,28 @@ async function initializeModalComponents() {
       catch (error) { status(userFacingError(error, 'status.actionError'), true); }
     };
     $('#importProjectButton').onclick = () => $('#projectArchiveInput').click();
+    $('#importFolderButton').onclick = () => $('#folderArchiveInput').click();
+    $('#folderArchiveInput').onchange = async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const form = new FormData();
+      form.append('file', file);
+      $('#importFolderButton').disabled = true;
+      try {
+        const imported = await apiJson('/api/library/folders/import', { method: 'POST', body: form });
+        appState.selectedFolderId = imported.id;
+        await refreshLibrary();
+        status(libraryLabels().importedFolder(imported.name, imported.projectCount));
+      } catch (error) {
+        console.error('Folder archive import failed.', error);
+        reportBrowserError(error, 'project');
+        status(error instanceof StudioUiError && error.message ? userFacingError(error, 'status.actionError') : libraryLabels().folderImportError, true);
+      } finally {
+        $('#importFolderButton').disabled = false;
+        event.target.value = '';
+      }
+    };
+
     $('#projectArchiveInput').onchange = async event => {
       const file = event.target.files[0], folderId = appState.selectedFolderId || $('#saveFolderSelect').value;
       if (!file) return;

@@ -3,9 +3,9 @@
   <section class="changelog-dialog release-details-dialog app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="releaseDetailsTitle">
     <header class="changelog-header">
       <div>
-        <p class="eyebrow" data-i18n="releaseDetails.eyebrow">AUDIO SPLIT STUDIO · V1.8</p>
-        <h2 id="releaseDetailsTitle" data-i18n="releaseDetails.title">Nouveautés de la version 1.8</h2>
-        <p data-i18n="releaseDetails.description">Éditez la trajectoire 8D entre les positions, sans ajouter de points.</p>
+        <p class="eyebrow" data-i18n="releaseDetails.eyebrow">AUDIO SPLIT STUDIO · V1.8 BÊTA</p>
+        <h2 id="releaseDetailsTitle" data-i18n="releaseDetails.title">Nouveautés de la version 1.8 bêta</h2>
+        <p data-i18n="releaseDetails.description">Une étape de développement consacrée à la séparation avancée, aux projets et à la spatialisation 8D.</p>
       </div>
       <button type="button" data-button-variant="modal" class="changelog-close release-details-close" data-modal-close data-i18n-title="close" data-i18n-aria-label="close" aria-label="Fermer" title="Fermer">
         <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
@@ -14,9 +14,11 @@
     <div class="release-details-content">
       <section class="release-details-section">
         <h3 data-i18n="releaseDetails.featuresHeading">Nouveautés</h3>
-        <p data-i18n="releaseDetails.features1">Glissez un segment de la trajectoire 8D pour en modifier la courbe. Les positions existantes restent en place et aucun point n’est ajouté.</p>
-        <p data-i18n="releaseDetails.features2">La courbure agit sur le déplacement sonore en préécoute et dans le mix appliqué. Chaque segment possède son propre réglage.</p>
-        <p data-i18n="releaseDetails.features3">Les courbures sont enregistrées dans le projet. Les anciens projets gardent leur trajectoire droite jusqu’à modification.</p>
+        <p data-i18n="releaseDetails.features1">Séparation en six pistes avec HTDemucs 6s : voix, batterie, basse, guitare, piano et autres instruments. Les pistes guitare et piano sont expérimentales et peuvent contenir des fuites d’autres instruments.</p>
+        <p data-i18n="releaseDetails.features2">Les six pistes s’ouvrent dans le mixeur et se sauvegardent dans les projets et leurs archives. Volume, panoramique, effets, courbes et transformations restent indépendants pour chaque piste.</p>
+        <p data-i18n="releaseDetails.features3">Dans le mode 8D, glissez un segment entre deux positions pour modifier sa trajectoire sans créer de point. La courbe réglée est utilisée dans le schéma, la préécoute et le rendu, puis conservée dans le projet.</p>
+        <p data-i18n="releaseDetails.features4">Le traitement peut utiliser le CPU ou un GPU NVIDIA compatible. Le mode automatique détecte CUDA ; en cas de mémoire GPU insuffisante, AudioSplit réessaie avec des segments réduits et explique quand choisir le CPU.</p>
+        <p data-i18n="releaseDetails.features5">La retouche IA conserve le nombre de pistes du projet, y compris les projets six pistes. Les fichiers sources et les projets locaux restent préservés.</p>
       </section>
       <section class="release-details-section release-details-fixes">
         <h3 data-i18n="releaseDetails.fixesHeading">Corrections et compatibilité</h3>

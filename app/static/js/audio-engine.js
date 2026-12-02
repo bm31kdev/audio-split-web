@@ -23,6 +23,8 @@ import { lucideIcon } from './lucide.js?v=1.7.15';
 import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
 import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.15.4';
 import { createTaskIsland } from './ui/task-island.js?v=1.7.15.18';
+import { createSmoothing, updateSmoothing } from './effects/smoothing.js?v=1.8.7';
+import { getSmoothingOptions } from './features/smoothing-state.js?v=1.8.7';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -222,8 +224,10 @@ export function createTrackNodes(context, source, name, cfg, destination) {
   // Serial processors shape the main signal before panning it in the mix.
   const eq = createThreeBandEq(context, gain, cfg.effects);
   const filters = createFilters(context, eq.output, cfg.effects);
-  const compressor = trackHasEffect('compressor', name) ? createCompressor(context, filters.output, cfg.effects.compressor) : null;
-  let processedOutput = compressor?.output || filters.output;
+  const smoothing = getSmoothingOptions().enabled ? createSmoothing(context, filters.output, getSmoothingOptions()) : null;
+  const creativeInput = smoothing?.output || filters.output;
+  const compressor = trackHasEffect('compressor', name) ? createCompressor(context, creativeInput, cfg.effects.compressor) : null;
+  let processedOutput = compressor?.output || creativeInput;
   const modulationEffects = {};
   for (const [key, create] of [['chorus', createChorus], ['flanger', createFlanger], ['phaser', createPhaser], ['tremolo', createTremolo], ['bitcrusher', createBitcrusher], ['gate', createNoiseGate], ['deEsser', createDeEsser], ['limiter', createLimiter], ['exciter', createExciter]]) {
     const effect = trackHasEffect(key, name) ? create(context, processedOutput, cfg.effects[key]) : null;
@@ -249,11 +253,12 @@ export function createTrackNodes(context, source, name, cfg, destination) {
   (ducking?.gain || spatialOutput).connect(meterAnalyser);
   meterAnalyser.connect(destination);
 
-  return { gain, panner, spatializer, meterAnalyser, meterSamples: new Float32Array(meterAnalyser.fftSize), effects: { eq, filters, compressor, width, bassBoost, saturation, reverb, delay, ducking, ...modulationEffects } };
+  return { gain, panner, spatializer, meterAnalyser, meterSamples: new Float32Array(meterAnalyser.fftSize), effects: { eq, filters, smoothing, compressor, width, bassBoost, saturation, reverb, delay, ducking, ...modulationEffects } };
 }
 export function updateTrackEffects(nodes, values, context, voiceLevel = 0) {
   updateThreeBandEq(nodes.effects.eq, values, context, true);
   updateFilters(nodes.effects.filters, values, context, true);
+  if (nodes.effects.smoothing) updateSmoothing(nodes.effects.smoothing, getSmoothingOptions(), context, true);
   if (nodes.effects.compressor) updateCompressor(nodes.effects.compressor, values.compressor, context, true);
   if (nodes.effects.width) updateStereoWidth(nodes.effects.width, values.width, context, true);
   if (nodes.effects.bassBoost) updateBassBoost(nodes.effects.bassBoost, values.bassBoost, context, true);

@@ -545,7 +545,7 @@ section.app-modal-dialog[role="dialog"] *::-webkit-scrollbar {
 .release-details-header { padding-bottom: 20px; }
 .release-details-header .eyebrow { display: inline-flex; align-items: center; gap: 7px; width: fit-content; margin: 0 0 11px; padding: 5px 9px; color: var(--lime); background: #d7ff4b12; border: 1px solid #d7ff4b32; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .11em; }
 .release-details-header h2 { margin: 0; }
-.release-details-content { gap: 20px; padding-top: 18px; }
+.release-details-content { align-content: start; grid-auto-rows: max-content; gap: 20px; padding-top: 18px; }
 .release-details-content p { line-height: 1.6; }
 .release-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 17px; overflow: hidden; background: radial-gradient(ellipse at 92% 10%, #d7ff4b16, transparent 46%), linear-gradient(135deg,#20251b,#17191e 72%); border: 1px solid #596444; border-radius: 15px; }
 .release-overview-copy { display: grid; justify-items: start; gap: 7px; }

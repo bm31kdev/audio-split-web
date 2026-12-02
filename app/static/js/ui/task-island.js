@@ -1,4 +1,4 @@
-import { getLanguage, onLanguageChange } from '../i18n.js?v=1.8.7';
+import { getLanguage, onLanguageChange } from '../i18n.js?v=1.8.8';
 
 export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, formatTime }) {
   const islandTasks = new Map();
@@ -16,6 +16,7 @@ export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, for
       saved: english ? `Project saved at ${detail}` : `Projet sauvegardé à ${detail}`,
       error: english ? 'Autosave failed. Your changes are still pending; try Save again.' : 'Échec de la sauvegarde auto. Vos changements restent en attente ; réessayez d’enregistrer.',
       manualError: english ? 'Could not save the project. Your changes are still pending; try again.' : 'Impossible d’enregistrer le projet. Vos changements restent en attente ; réessayez.',
+      networkError: english ? 'AudioSplit local server is unreachable. Changes remain pending; keep this page open and autosave will retry.' : 'Le serveur local AudioSplit ne répond pas. Vos changements restent en attente ; gardez cette page ouverte, la sauvegarde réessaiera.',
     };
     const message = messages[state] || detail;
     if (state === 'ready') return updateTaskNotice('autosave', '');
@@ -37,6 +38,7 @@ export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, for
       waiting: english ? 'Waiting' : 'En attente',
       complete: english ? 'Complete' : 'Terminé',
       error: english ? 'Failed' : 'Échec',
+      networkError: english ? 'Offline' : 'Hors ligne',
       playing: english ? 'Playing' : 'Lecture',
       paused: english ? 'Paused' : 'En pause',
     })[state] || (english ? 'Notice' : 'Info');
@@ -58,7 +60,7 @@ export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, for
     island.classList.toggle('is-expanded', islandExpanded && tasks.length > 1);
     island.classList.toggle('is-progress', primary?.state === 'progress' || primary?.state === 'dirty');
     island.classList.toggle('is-saving', primary?.state === 'saving');
-    island.classList.toggle('is-error', primary?.state === 'error');
+    island.classList.toggle('is-error', primary?.state === 'error' || primary?.state === 'networkError');
     island.classList.toggle('is-complete', primary?.state === 'complete');
     island.classList.toggle('is-playing', primary?.state === 'playing');
     island.classList.toggle('is-paused', primary?.state === 'paused');
@@ -91,7 +93,7 @@ export function createTaskIsland({ $, getPlaybackSnapshot, timelineDuration, for
       error: '<path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>',
     };
     const secondaryGlyph = $('#statusSecondaryGlyph');
-    const secondaryState = secondary?.state || 'default';
+    const secondaryState = secondary?.state === 'networkError' ? 'error' : secondary?.state || 'default';
     if (secondaryGlyph && secondaryGlyph.dataset.state !== secondaryState) {
       secondaryGlyph.innerHTML = `<svg viewBox="0 0 24 24">${glyphs[secondary?.state] || '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>'}</svg>`;
       secondaryGlyph.dataset.state = secondaryState;

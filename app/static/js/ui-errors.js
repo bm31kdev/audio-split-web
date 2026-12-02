@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=1.8.7';
+import { t } from './i18n.js?v=1.8.8';
 
 export class StudioUiError extends Error {
   constructor(code, message = '', { reference, fromServer = false } = {}) {
@@ -54,7 +54,7 @@ export function supportsDiagnostics() {
 }
 
 export function reportBrowserError(error, operation) {
-  if (error?.fromServer || browserCode(error) === 'cancelled') return;
+  if (error?.fromServer || ['cancelled', 'network'].includes(browserCode(error))) return;
   const description = String(error?.stack || error?.message || error || 'Unknown browser error');
   const detail = description.length <= 12_000 ? description : (description.slice(-12_000).split('\n').slice(1).join('\n') || '[long line omitted]');
   // Diagnostics are best-effort. A stopped local server must not cause a loop.

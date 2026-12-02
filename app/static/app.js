@@ -1,6 +1,6 @@
-import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit, updateSmoothingGraph } from './js/audio-engine.js?v=1.8.7';
-import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.8.7';
-import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.8.7';
+import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit, updateSmoothingGraph } from './js/audio-engine.js?v=1.8.8';
+import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.8.8';
+import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.8.8';
 import { libraryLabels } from './js/library-text.js?v=1.7.15.18';
 import { mountButtonComponent } from './js/button-component.js?v=1.7.15';
 import { snapshotTrackControls, savePayload, renderTracks, resetTrackCurves } from './js/track-state.js?v=1.7.15.22';
@@ -19,8 +19,8 @@ import { hasSpatialStyle } from './js/spatial-audio.js?v=1.7.15.4';
 import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15';
 import { createRefineModal } from './js/stem-refinement.js?v=1.8.3';
 import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.9';
-import { createModalSetup } from './js/features/modal-setup.js?v=1.8.7';
-import { setSmoothingOptions } from './js/features/smoothing-state.js?v=1.8.7';
+import { createModalSetup } from './js/features/modal-setup.js?v=1.8.8';
+import { setSmoothingOptions } from './js/features/smoothing-state.js?v=1.8.8';
 import { createCacheActions } from './js/features/cache-actions.js?v=1.7.15.6';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
@@ -40,6 +40,7 @@ const { clearAudioSplitCache, confirmClearAudioSplitCache } = createCacheActions
 });
 let currentJobId = null, currentSourceName = '', currentMode = 'simple', currentEngine = 'mdx', activeProjectId = null;
 let projectDirty = false, projectSaving = false, projectRevision = 0;
+let projectServerUnavailable = false, autosaveRetryDelay = 10_000, nextAutosaveAt = 0;
 let incompatibleSaveRevision = -1;
 let trackCutStart = null;
 let activeTrackName = null;
@@ -245,7 +246,7 @@ document.querySelectorAll('[data-page]').forEach(button => button.addEventListen
 function markProjectDirty() { window.dispatchEvent(new Event('audiosplit:project-dirty')); }
 window.addEventListener('audiosplit:project-dirty', () => {
   if (!activeProjectId && !currentJobId) return;
-  projectDirty = true; projectRevision += 1; autosaveNotice(activeProjectId ? 'dirty' : 'waiting');
+  projectDirty = true; projectRevision += 1; autosaveNotice(activeProjectId ? (projectServerUnavailable ? 'networkError' : 'dirty') : 'waiting');
 });
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -482,16 +483,25 @@ async function saveCurrentProject({ automatic = false } = {}) {
     if (replacesProjectStems || result.id) currentJobId = null;
     $('#projectNameInput').value = result.name || name;
     setPlaybackLabel(result.name || name);
+    projectServerUnavailable = false;
+    autosaveRetryDelay = 10_000;
+    nextAutosaveAt = 0;
     if (projectRevision === savedRevision) projectDirty = false;
     await refreshLibrary();
     if (projectDirty) autosaveNotice('dirty'); else autosaveNotice('saved', clockTime());
     return true;
   } catch (error) {
-    console.error('Project save failed.', error);
+    const networkUnavailable = error instanceof StudioUiError && error.code === 'network';
+    if (networkUnavailable) {
+      projectServerUnavailable = true;
+      nextAutosaveAt = Date.now() + autosaveRetryDelay;
+      autosaveRetryDelay = Math.min(60_000, autosaveRetryDelay * 2);
+      console.warn('Project save paused because the local AudioSplit server is unreachable.');
+    } else console.error('Project save failed.', error);
     reportBrowserError(error, 'project');
     const message = userFacingError(error, 'status.actionError');
     status(message, true);
-    autosaveNotice(automatic ? 'error' : 'manualError', message);
+    autosaveNotice(networkUnavailable ? 'networkError' : automatic ? 'error' : 'manualError', message);
     return false;
   } finally { projectSaving = false; }
 }
@@ -504,6 +514,9 @@ function clearMixerForReplacement() {
   Object.keys(effectsByTrack).forEach(name => delete effectsByTrack[name]);
   Object.keys(automationByTrack).forEach(name => delete automationByTrack[name]);
   setSmoothingOptions({});
+  projectServerUnavailable = false;
+  autosaveRetryDelay = 10_000;
+  nextAutosaveAt = 0;
   currentJobId = null;
   activeProjectId = null;
   updateStudioProjectButton();
@@ -976,7 +989,7 @@ onLanguageChange(() => {
   syncTransformUi();
   setupAnalysisKeyOptions();
   updateAnalysisOrigins();
-  if (activeProjectId) autosaveNotice(projectDirty ? 'dirty' : 'ready');
+  if (activeProjectId) autosaveNotice(projectServerUnavailable ? 'networkError' : projectDirty ? 'dirty' : 'ready');
   else if (currentJobId) autosaveNotice('waiting');
   if ($('#libraryModal')) renderLibrary();
   const names = Object.keys(tracks);
@@ -996,7 +1009,7 @@ initializeModalComponents();
 window.addEventListener('hashchange', () => showAppPage(location.hash.slice(1), { updateHash: false }));
 window.addEventListener('load', () => showAppPage(location.hash.slice(1) || 'projects'));
 setInterval(() => {
-  if (activeProjectId && projectDirty && !projectSaving) void saveCurrentProject({ automatic: true });
+  if (activeProjectId && projectDirty && !projectSaving && Date.now() >= nextAutosaveAt) void saveCurrentProject({ automatic: true });
 }, 10000);
 window.addEventListener('beforeunload', (event) => {
   if ((activeProjectId && projectDirty) || (currentJobId && !activeProjectId)) {

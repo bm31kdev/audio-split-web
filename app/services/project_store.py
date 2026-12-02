@@ -178,8 +178,21 @@ def validate_project_state(payload: dict) -> None:
     settings = payload.get("settings", {})
     effects = payload.get("effects", {})
     automation = payload.get("automation", {})
-    if not all(isinstance(value, dict) for value in (settings, effects, automation)):
-        raise HTTPException(400, "Project settings, effects, and automation must be JSON objects.")
+    smoothing = payload.get("smoothing", {})
+    if not all(isinstance(value, dict) for value in (settings, effects, automation, smoothing)):
+        raise HTTPException(400, "Project settings, effects, automation, and smoothing must be JSON objects.")
+
+    if set(smoothing) - {"enabled", "intensity", "preserveClarity", "preserveTransients"}:
+        raise HTTPException(400, "Project contains unknown smoothing settings.")
+    if "enabled" in smoothing and not isinstance(smoothing["enabled"], bool):
+        raise HTTPException(400, "Invalid smoothing enabled value in project settings.")
+    if "intensity" in smoothing:
+        intensity = smoothing["intensity"]
+        if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not 0 <= intensity <= 100:
+            raise HTTPException(400, "Invalid smoothing intensity in project settings.")
+    for key in ("preserveClarity", "preserveTransients"):
+        if key in smoothing and not isinstance(smoothing[key], bool):
+            raise HTTPException(400, f"Invalid {key} value in project smoothing settings.")
 
     for track, values in settings.items():
         if track not in allowed_tracks or not isinstance(values, dict):

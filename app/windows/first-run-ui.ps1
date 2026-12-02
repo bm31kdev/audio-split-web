@@ -24,6 +24,8 @@ $text = if ($isEnglish) {
         EstimateAudio = 'Estimated time remaining: about 30 seconds to 2 minutes.';
         EstimateStarting = 'Estimated time remaining: a few seconds.';
         ProfilePending = 'Preparing your PC and connection estimate…';
+        ProfileFormat = 'PC: {0} · {1} logical cores · {2} GB RAM · {3} Mbps download';
+        SpeedUnavailable = 'download speed unavailable';
         Ready = 'AudioSplit Studio is ready'; ReadyDetail = 'Opening the studio in your browser.';
         Cancelled = 'Setup cancelled'; CancelledDetail = 'Run the shortcut again to continue setup.';
         Failed = 'AudioSplit Studio could not start'; FailedDetail = 'Open the local setup log for details.';
@@ -44,6 +46,8 @@ $text = if ($isEnglish) {
         EstimateAudio = 'Temps restant estimé : environ 30 s à 2 min.';
         EstimateStarting = 'Temps restant estimé : quelques secondes.';
         ProfilePending = 'Analyse du PC et de la vitesse de connexion…';
+        ProfileFormat = 'PC : {0} · {1} cœurs · {2} Go RAM · débit descendant {3} Mbit/s';
+        SpeedUnavailable = 'débit non mesuré';
         Ready = 'AudioSplit Studio est prêt'; ReadyDetail = 'Ouverture du studio dans le navigateur.';
         Cancelled = 'Installation annulée'; CancelledDetail = 'Relance le raccourci pour reprendre l''installation.';
         Failed = 'AudioSplit Studio n''a pas pu démarrer'; FailedDetail = 'Ouvre le journal local pour voir les détails.';
@@ -206,6 +210,17 @@ $timer = [System.Windows.Forms.Timer]::new()
 $timer.Interval = 250
 $timer.Add_Tick({
   try {
+    if (Test-Path -LiteralPath $telemetryPath) {
+        try {
+            $telemetry = [System.IO.File]::ReadAllText($telemetryPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            $processor = ([string]$telemetry.Processor -replace '\s+', ' ').Trim()
+            if ($processor.Length -gt 34) { $processor = $processor.Substring(0, 31) + '…' }
+            if ([string]::IsNullOrWhiteSpace($processor)) { $processor = 'CPU' }
+            $memory = if ([double]$telemetry.MemoryGiB -gt 0) { '{0:0.#}' -f [double]$telemetry.MemoryGiB } else { '—' }
+            $speed = if ($null -ne $telemetry.DownloadMbps) { '{0:0.#}' -f [double]$telemetry.DownloadMbps } else { $text.SpeedUnavailable }
+            $profile.Text = $text.ProfileFormat -f $processor, [int]$telemetry.LogicalCores, $memory, $speed
+        } catch { }
+    }
     if (Test-Path -LiteralPath $stagePath) {
         $currentStage = [System.IO.File]::ReadAllText($stagePath, [System.Text.Encoding]::UTF8).Trim()
         Update-StatusFromStage $currentStage
@@ -255,6 +270,7 @@ $powershellPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powersh
 $stdoutPath = Join-Path $logDirectory 'first-run-output.log'
 $stderrPath = Join-Path $logDirectory 'first-run-error.log'
 $stagePath = Join-Path $logDirectory 'first-run-stage.txt'
+$telemetryPath = Join-Path $logDirectory 'first-run-telemetry.json'
 [System.IO.File]::WriteAllText($stdoutPath, '')
 [System.IO.File]::WriteAllText($stderrPath, '')
 # A previous successful launch must not make a failed new launch appear ready.

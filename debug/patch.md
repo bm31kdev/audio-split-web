@@ -66,6 +66,24 @@ J’ai agrandi la fenêtre, aligné le logo et les textes, et séparé visuellem
 
 - `app/windows/first-run-ui.ps1` : tailles, marges, hiérarchie et libellés de la fenêtre.
 
+### PATCH RÉSOLU N°4 — Profil du PC et débit réseau
+
+**Date :** 2 décembre 2026  
+**Statut :** ✅ Résolu
+
+#### Problème constaté
+
+L’écran affichait la même prévision pour tous les ordinateurs et toutes les connexions, sans tenir compte de la machine.
+
+#### Correction apportée
+
+J’ai ajouté la détection locale du nom du processeur, du nombre de cœurs logiques et de la mémoire. Le lanceur mesure aussi le débit descendant en lisant au plus 2 Mio d’un paquet PyPI, sans envoyer de fichier ni de données personnelles. Cette mesure est facultative; si PyPI est inaccessible ou si le test échoue, l’installation continue et indique que le débit n’a pas pu être mesuré.
+
+#### Fichiers concernés
+
+- `install-and-run.ps1` : profil matériel et mesure limitée du débit descendant.
+- `app/windows/first-run-ui.ps1` : affichage du processeur, des cœurs, de la RAM et du débit.
+
 ## Patchs non résolus
 
 Aucun patch non résolu consigné dans ce rapport.

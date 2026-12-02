@@ -12,6 +12,15 @@ $requirementsPath = Join-Path $workspace 'requirements.txt'
 $requirementsLockPath = Join-Path $workspace 'requirements-windows-py311.lock'
 $requirementsStamp = Join-Path $workspace '.venv\.audiosplit-requirements.sha256'
 $runtimeStamp = Join-Path $workspace '.venv\.audiosplit-runtime.sha256'
+$telemetryPath = if ($ProgressFile) { Join-Path (Split-Path -Parent $ProgressFile) 'first-run-telemetry.json' } else { $null }
+
+function Set-SetupTelemetry([System.Collections.IDictionary]$values) {
+    if (-not $telemetryPath) { return }
+    try {
+        $json = $values | ConvertTo-Json -Compress
+        [System.IO.File]::WriteAllText($telemetryPath, $json, [System.Text.UTF8Encoding]::new($false))
+    } catch { }
+}
 
 function Set-SetupStage([string]$stage) {
     if (-not $ProgressFile) { return }
@@ -32,6 +41,66 @@ function Find-Python311 {
     $found = & $launcher.Source -3.11 -c "import sys; print(sys.executable)" 2>$null
     if ($LASTEXITCODE -eq 0 -and $found) { return $found.Trim() }
     return $null
+}
+
+function Get-AudioSplitHardwareProfile {
+    $profile = @{
+        Processor = $env:PROCESSOR_IDENTIFIER
+        LogicalCores = [System.Environment]::ProcessorCount
+        MemoryGiB = 0
+        DownloadMbps = $null
+    }
+    try {
+        $processor = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        if ($processor.Name) { $profile.Processor = [string]$processor.Name }
+        if ($processor.NumberOfLogicalProcessors) { $profile.LogicalCores = [int]$processor.NumberOfLogicalProcessors }
+    } catch { }
+    try {
+        $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        if ($computer.TotalPhysicalMemory) { $profile.MemoryGiB = [math]::Round([double]$computer.TotalPhysicalMemory / 1GB, 1) }
+    } catch { }
+    return $profile
+}
+
+function Measure-DependencyDownloadMbps {
+    # Measure a small range from the same package host used by pip; upload no data.
+    try {
+        $torchLine = Get-Content -LiteralPath $requirementsLockPath | Where-Object { $_ -match '^torch==' } | Select-Object -First 1
+        if ($torchLine -notmatch '^torch==([^ ]+)') { return $null }
+        $torchVersion = $Matches[1]
+        $metadata = Invoke-RestMethod -Uri "https://pypi.org/pypi/torch/$torchVersion/json" -TimeoutSec 10
+        $wheelName = "torch-$torchVersion-cp311-cp311-win_amd64.whl"
+        $wheel = $metadata.urls | Where-Object { $_.filename -eq $wheelName } | Select-Object -First 1
+        if (-not $wheel) { return $null }
+
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        $sampleBytes = 2MB
+        $request = [System.Net.HttpWebRequest]::Create([string]$wheel.url)
+        $request.Method = 'GET'
+        $request.AddRange(0, $sampleBytes - 1)
+        $request.Timeout = 10000
+        $request.ReadWriteTimeout = 10000
+        $response = $request.GetResponse()
+        $stream = $response.GetResponseStream()
+        $buffer = [byte[]]::new(65536)
+        $received = 0
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        try {
+            while ($received -lt $sampleBytes) {
+                $count = $stream.Read($buffer, 0, [math]::Min($buffer.Length, $sampleBytes - $received))
+                if ($count -le 0) { break }
+                $received += $count
+            }
+        } finally {
+            $watch.Stop()
+            $stream.Dispose()
+            $response.Dispose()
+        }
+        if ($received -lt 128KB -or $watch.Elapsed.TotalSeconds -le 0.05) { return $null }
+        return [math]::Round(($received * 8 / 1MB) / $watch.Elapsed.TotalSeconds, 1)
+    } catch {
+        return $null
+    }
 }
 
 function Get-Python311 {
@@ -77,6 +146,11 @@ function Enable-FFmpeg {
 
 Write-Host ''
 Write-Host 'AudioSplit Studio - automatic setup' -ForegroundColor Green
+if ($ProgressFile) {
+    $machineProfile = Get-AudioSplitHardwareProfile
+    $machineProfile.DownloadMbps = Measure-DependencyDownloadMbps
+    Set-SetupTelemetry $machineProfile
+}
 $python311 = Get-Python311
 Enable-FFmpeg
 

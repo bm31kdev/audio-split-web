@@ -86,7 +86,7 @@ $form.Font = [System.Drawing.Font]::new('Segoe UI', 9)
 $iconPath = Join-Path $PSScriptRoot 'logo\audiosplit.ico'
 if (Test-Path -LiteralPath $iconPath) { $form.Icon = [System.Drawing.Icon]::new($iconPath) }
 
-$logoPath = Join-Path $PSScriptRoot 'logo\logov2snas fond !.png'
+$logoPath = Join-Path $PSScriptRoot 'logo\audiosplit-logo.png'
 if (Test-Path -LiteralPath $logoPath) {
     $logo = [System.Drawing.Image]::FromFile($logoPath)
     $picture = [System.Windows.Forms.PictureBox]::new()

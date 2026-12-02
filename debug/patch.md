@@ -122,6 +122,26 @@ J’ai ajouté la détection de Chrome dans les emplacements habituels de Window
 
 - `install-and-run.ps1` : détection du chemin de Chrome et ouverture de l’adresse locale après vérification que le serveur répond.
 
+### PATCH RÉSOLU N°7 — Remplacer le logo du site et de l’installateur
+
+**Date :** 2 décembre 2026
+**Statut :** ✅ Résolu
+
+#### Problème constaté
+
+Le site, l’écran de démarrage et les raccourcis Windows utilisaient encore l’ancien logo AudioSplit.
+
+#### Correction apportée
+
+J’ai remplacé l’image affichée dans l’en-tête et les icônes de navigateur. J’ai également créé une icône Windows multi-tailles avec fond transparent, puis relié celle-ci à l’installateur, au raccourci et à l’écran de démarrage.
+
+#### Fichiers concernés
+
+- `logo/audiosplit-logo.png` : nouvel asset pour le site et le lanceur.
+- `logo/audiosplit.ico` : nouvelle icône Windows multi-tailles.
+- `app/static/index.html` et `app/windows/first-run-ui.ps1` : références du site et du lanceur.
+- `packaging/windows/AudioSplitStudio.iss` : icône de l’installateur et asset inclus; recette locale non suivie par Git.
+
 ## Patchs non résolus
 
 Aucun patch non résolu consigné dans ce rapport.

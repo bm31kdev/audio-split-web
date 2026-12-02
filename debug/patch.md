@@ -4,7 +4,7 @@
 
 ### PATCH RÉSOLU N°1 — Lancement et désinstallation Windows
 
-**Date :** 2 décembre 2026  
+**Date :** 2 décembre 2026
 **Statut :** ✅ Résolu
 
 #### Problème constaté
@@ -83,6 +83,27 @@ J’ai ajouté la détection locale du nom du processeur, du nombre de cœurs lo
 
 - `install-and-run.ps1` : profil matériel et mesure limitée du débit descendant.
 - `app/windows/first-run-ui.ps1` : affichage du processeur, des cœurs, de la RAM et du débit.
+
+### PATCH RÉSOLU N°5 — Estimation variable et relance par raccourci
+
+**Date :** 2 décembre 2026  
+**Statut :** ✅ Résolu
+
+#### Problème constaté
+
+L’estimation précédente était une durée fixe, sans lien avec le débit mesuré ni l’étape d’installation. Le premier raccourci pouvait aussi dépendre d’un chemin de script situé dans le dossier où l’installateur avait été téléchargé.
+
+#### Correction apportée
+
+J’ai calculé une fourchette de durée à partir du débit descendant, du nombre de cœurs, de la mémoire, des composants à installer et de l’état du moteur local. Le compte à rebours se recalcule à chaque étape et signale clairement un dépassement plutôt que de rester bloqué à zéro. Le test de débit ne se lance que si des composants doivent être téléchargés; au démarrage suivant, il est omis. Il lit un petit échantillon de paquet PyPI, sans envoyer de fichier.
+
+J’ai aussi intégré le lanceur dans le dossier installé et pointé le raccourci vers ce fichier local. L’installateur téléchargé peut ainsi être supprimé après l’installation; les lancements suivants passent par le raccourci du menu Démarrer.
+
+#### Fichiers concernés
+
+- `install-and-run.ps1` : estimation par étapes, prise en compte du PC et de l’état des composants.
+- `app/windows/first-run-ui.ps1` : fourchette décomptée, mise à jour par étape et message en cas de dépassement.
+- `packaging/windows/AudioSplitStudio.iss` : inclusion locale du lanceur et création du raccourci; fichier de fabrication non suivi par Git.
 
 ## Patchs non résolus
 

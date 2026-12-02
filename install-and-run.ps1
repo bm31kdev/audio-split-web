@@ -13,6 +13,9 @@ $requirementsLockPath = Join-Path $workspace 'requirements-windows-py311.lock'
 $requirementsStamp = Join-Path $workspace '.venv\.audiosplit-requirements.sha256'
 $runtimeStamp = Join-Path $workspace '.venv\.audiosplit-runtime.sha256'
 $telemetryPath = if ($ProgressFile) { Join-Path (Split-Path -Parent $ProgressFile) 'first-run-telemetry.json' } else { $null }
+$script:machineProfile = $null
+$script:setupEstimate = $null
+$script:lastTelemetryStage = ''
 
 function Set-SetupTelemetry([System.Collections.IDictionary]$values) {
     if (-not $telemetryPath) { return }
@@ -25,6 +28,24 @@ function Set-SetupTelemetry([System.Collections.IDictionary]$values) {
 function Set-SetupStage([string]$stage) {
     if (-not $ProgressFile) { return }
     [System.IO.File]::WriteAllText($ProgressFile, $stage, [System.Text.UTF8Encoding]::new($false))
+    if (-not $script:setupEstimate) { return }
+    $durations = $script:setupEstimate
+    $remaining = switch -Regex ($stage) {
+        '^checking-runtime$' { $durations.Total; break }
+        '^creating-environment$' { $durations.Environment + $durations.Dependencies + $durations.Validation + $durations.Audio + $durations.Server; break }
+        '^installing-dependencies$' { $durations.Dependencies + $durations.Validation + $durations.Audio + $durations.Server; break }
+        '^validating-installation$' { $durations.Validation + $durations.Audio + $durations.Server; break }
+        '^validating-audio$' { $durations.Audio + $durations.Server; break }
+        '^starting-server:' { $durations.Server; break }
+        '^ready$' { 0; break }
+        default { $durations.Total }
+    }
+    $snapshot = @{}
+    foreach ($entry in $script:machineProfile.GetEnumerator()) { $snapshot[$entry.Key] = $entry.Value }
+    $snapshot.Phase = $stage
+    $snapshot.RemainingSeconds = [math]::Max(0, [int][math]::Ceiling($remaining))
+    $snapshot.UpdatedUtc = [DateTime]::UtcNow.ToString('o')
+    Set-SetupTelemetry $snapshot
 }
 
 Set-SetupStage 'checking-runtime'
@@ -77,9 +98,10 @@ function Measure-DependencyDownloadMbps {
         $sampleBytes = 2MB
         $request = [System.Net.HttpWebRequest]::Create([string]$wheel.url)
         $request.Method = 'GET'
-        $request.AddRange(0, $sampleBytes - 1)
-        $request.Timeout = 10000
-        $request.ReadWriteTimeout = 10000
+        $lastByte = $sampleBytes - 1
+        $request.AddRange(0, $lastByte)
+        $request.Timeout = 6000
+        $request.ReadWriteTimeout = 3000
         $response = $request.GetResponse()
         $stream = $response.GetResponseStream()
         $buffer = [byte[]]::new(65536)
@@ -87,6 +109,7 @@ function Measure-DependencyDownloadMbps {
         $watch = [System.Diagnostics.Stopwatch]::StartNew()
         try {
             while ($received -lt $sampleBytes) {
+                if ($watch.Elapsed.TotalSeconds -ge 8) { break }
                 $count = $stream.Read($buffer, 0, [math]::Min($buffer.Length, $sampleBytes - $received))
                 if ($count -le 0) { break }
                 $received += $count
@@ -100,6 +123,41 @@ function Measure-DependencyDownloadMbps {
         return [math]::Round(($received * 8 / 1MB) / $watch.Elapsed.TotalSeconds, 1)
     } catch {
         return $null
+    }
+}
+
+function Get-AudioSplitInstallEstimate($profile, [bool]$pythonMissing, [bool]$ffmpegMissing, [bool]$environmentMissing, [bool]$dependenciesNeeded, [bool]$runtimeValidationNeeded) {
+    $cores = [math]::Max(1, [int]$profile.LogicalCores)
+    $memoryGiB = [double]$profile.MemoryGiB
+    $cpuFactor = if ($cores -le 2) { 1.65 } elseif ($cores -le 4) { 1.25 } elseif ($cores -ge 12) { 0.82 } else { 1.0 }
+    $memoryFactor = if ($memoryGiB -gt 0 -and $memoryGiB -lt 8) { 1.3 } elseif ($memoryGiB -ge 24) { 0.9 } else { 1.0 }
+
+    $downloadMiB = 0
+    if ($dependenciesNeeded) { $downloadMiB += 210 }
+    if ($pythonMissing) { $downloadMiB += 30 }
+    if ($ffmpegMissing) { $downloadMiB += 65 }
+    $speed = if ($profile.DownloadMbps -and [double]$profile.DownloadMbps -gt 0) { [double]$profile.DownloadMbps } else { 5.0 }
+    $downloadSeconds = ($downloadMiB * 8.4) / [math]::Max(0.5, $speed)
+
+    $pythonSeconds = if ($pythonMissing) { 75 } else { 0 }
+    $ffmpegSeconds = if ($ffmpegMissing) { 65 } else { 0 }
+    $environmentSeconds = if ($environmentMissing) { 16 } else { 0 }
+    $dependencyCpuSeconds = if ($dependenciesNeeded) { 72 * $cpuFactor * $memoryFactor } else { 0 }
+    $validationSeconds = if ($dependenciesNeeded) { 12 } else { 4 }
+    $audioSeconds = if ($runtimeValidationNeeded) { 34 * $memoryFactor } else { 0 }
+    $serverSeconds = if ($SkipServer) { 0 } else { 8 }
+    $dependencySeconds = $downloadSeconds + $dependencyCpuSeconds
+    $total = $pythonSeconds + $ffmpegSeconds + $environmentSeconds + $dependencySeconds + $validationSeconds + $audioSeconds + $serverSeconds
+
+    return @{
+        Python = [math]::Ceiling($pythonSeconds)
+        FFmpeg = [math]::Ceiling($ffmpegSeconds)
+        Environment = [math]::Ceiling($environmentSeconds)
+        Dependencies = [math]::Ceiling($dependencySeconds)
+        Validation = [math]::Ceiling($validationSeconds)
+        Audio = [math]::Ceiling($audioSeconds)
+        Server = [math]::Ceiling($serverSeconds)
+        Total = [math]::Max(5, [math]::Ceiling($total))
     }
 }
 
@@ -146,10 +204,33 @@ function Enable-FFmpeg {
 
 Write-Host ''
 Write-Host 'AudioSplit Studio - automatic setup' -ForegroundColor Green
+$requirementsHash = (Get-FileHash -LiteralPath $requirementsPath -Algorithm SHA256).Hash + (Get-FileHash -LiteralPath $requirementsLockPath -Algorithm SHA256).Hash
+$pythonMissing = -not [bool](Find-Python311)
+$ffmpegPresent = [bool](Get-Command ffmpeg -ErrorAction SilentlyContinue)
+if (-not $ffmpegPresent) {
+    $ffmpegPresent = [bool](Get-Item (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\Gyan.FFmpeg.*\*\bin\ffmpeg.exe') -ErrorAction SilentlyContinue)
+}
+$ffmpegMissing = -not $ffmpegPresent
+$environmentMissing = -not (Test-Path -LiteralPath $venvPython)
+$needsDependencyInstall = $environmentMissing -or -not (Test-Path -LiteralPath $requirementsStamp)
+if (-not $needsDependencyInstall) {
+    $installedStamp = Get-Content -LiteralPath $requirementsStamp -Raw -ErrorAction SilentlyContinue
+    $installedHash = if ([string]::IsNullOrWhiteSpace($installedStamp)) { '' } else { $installedStamp.Trim() }
+    $needsDependencyInstall = $installedHash -ne $requirementsHash
+}
+$runtimeValidationNeeded = $needsDependencyInstall -or -not (Test-Path -LiteralPath $runtimeStamp)
+if (-not $runtimeValidationNeeded) {
+    $runtimeStampContent = Get-Content -LiteralPath $runtimeStamp -Raw -ErrorAction SilentlyContinue
+    $runtimeValidationNeeded = [string]::IsNullOrWhiteSpace($runtimeStampContent) -or $runtimeStampContent.Trim() -ne $requirementsHash
+}
+$needsNetworkSpeedSample = $pythonMissing -or $ffmpegMissing -or $needsDependencyInstall
 if ($ProgressFile) {
-    $machineProfile = Get-AudioSplitHardwareProfile
-    $machineProfile.DownloadMbps = Measure-DependencyDownloadMbps
-    Set-SetupTelemetry $machineProfile
+    $script:machineProfile = Get-AudioSplitHardwareProfile
+    if ($needsNetworkSpeedSample) { $script:machineProfile.DownloadMbps = Measure-DependencyDownloadMbps }
+    $script:machineProfile.SetupNeeded = $pythonMissing -or $ffmpegMissing -or $needsDependencyInstall -or $runtimeValidationNeeded
+    $script:machineProfile.SpeedSampled = $needsNetworkSpeedSample
+    $script:setupEstimate = Get-AudioSplitInstallEstimate $script:machineProfile $pythonMissing $ffmpegMissing $environmentMissing $needsDependencyInstall $runtimeValidationNeeded
+    Set-SetupStage 'checking-runtime'
 }
 $python311 = Get-Python311
 Enable-FFmpeg
@@ -163,13 +244,7 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
     $createdVenv = $true
 }
 
-$requirementsHash = (Get-FileHash -LiteralPath $requirementsPath -Algorithm SHA256).Hash + (Get-FileHash -LiteralPath $requirementsLockPath -Algorithm SHA256).Hash
-$needsDependencyInstall = $createdVenv -or -not (Test-Path -LiteralPath $requirementsStamp)
-if (-not $needsDependencyInstall) {
-    $installedStamp = Get-Content -LiteralPath $requirementsStamp -Raw -ErrorAction SilentlyContinue
-    $installedHash = if ([string]::IsNullOrWhiteSpace($installedStamp)) { '' } else { $installedStamp.Trim() }
-    $needsDependencyInstall = $installedHash -ne $requirementsHash
-}
+$needsDependencyInstall = $createdVenv -or $needsDependencyInstall
 
 function Install-AudioSplitDependencies {
     Set-SetupStage 'installing-dependencies'

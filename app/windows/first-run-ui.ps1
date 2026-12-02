@@ -12,7 +12,7 @@ $isEnglish = [System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLa
 $text = if ($isEnglish) {
     @{
         Title = 'AudioSplit Studio'; Heading = 'Starting AudioSplit Studio';
-        Subtitle = 'Local audio studio · one-time setup';
+        Subtitle = 'Local audio studio · starting the audio engine';
         Initial = 'Checking Python 3.11 and FFmpeg.'; Cancel = 'Cancel'; Close = 'Close';
         Preparing = 'Preparing Python and FFmpeg…'; Environment = 'Creating the audio environment…';
         Dependencies = 'Installing audio components. This can take a while…';
@@ -23,9 +23,13 @@ $text = if ($isEnglish) {
         EstimateValidating = 'Estimated time remaining: about 1 minute.';
         EstimateAudio = 'Estimated time remaining: about 30 seconds to 2 minutes.';
         EstimateStarting = 'Estimated time remaining: a few seconds.';
+        EstimatePreparing = 'Calculating an estimate from this PC and its download speed…';
+        EstimateRemaining = 'Estimated remaining: {0}–{1} · may vary';
+        EstimateOverrun = 'Setup is taking longer than estimated; updating the time…';
         ProfilePending = 'Preparing your PC and connection estimate…';
         ProfileFormat = 'PC: {0} · {1} logical cores · {2} GB RAM · {3} Mbps download';
         SpeedUnavailable = 'download speed unavailable';
+        SpeedNotNeeded = 'not measured (already installed)';
         Ready = 'AudioSplit Studio is ready'; ReadyDetail = 'Opening the studio in your browser.';
         Cancelled = 'Setup cancelled'; CancelledDetail = 'Run the shortcut again to continue setup.';
         Failed = 'AudioSplit Studio could not start'; FailedDetail = 'Open the local setup log for details.';
@@ -34,7 +38,7 @@ $text = if ($isEnglish) {
 } else {
     @{
         Title = 'AudioSplit Studio'; Heading = "Démarrage d'AudioSplit Studio";
-        Subtitle = 'Studio audio local · installation unique';
+        Subtitle = 'Studio audio local · démarrage du moteur';
         Initial = 'Vérification de Python 3.11 et FFmpeg.'; Cancel = 'Annuler'; Close = 'Fermer';
         Preparing = 'Préparation de Python et FFmpeg…'; Environment = "Création de l'environnement audio…";
         Dependencies = 'Installation des composants audio. Cela peut prendre un moment…';
@@ -45,9 +49,13 @@ $text = if ($isEnglish) {
         EstimateValidating = 'Temps restant estimé : environ 1 min.';
         EstimateAudio = 'Temps restant estimé : environ 30 s à 2 min.';
         EstimateStarting = 'Temps restant estimé : quelques secondes.';
+        EstimatePreparing = 'Calcul du temps selon le PC et son débit de téléchargement…';
+        EstimateRemaining = 'Temps restant estimé : {0} à {1} · variable';
+        EstimateOverrun = 'La préparation dépasse le temps prévu; le calcul est actualisé…';
         ProfilePending = 'Analyse du PC et de la vitesse de connexion…';
         ProfileFormat = 'PC : {0} · {1} cœurs · {2} Go RAM · débit descendant {3} Mbit/s';
         SpeedUnavailable = 'débit non mesuré';
+        SpeedNotNeeded = 'non mesuré (déjà installé)';
         Ready = 'AudioSplit Studio est prêt'; ReadyDetail = 'Ouverture du studio dans le navigateur.';
         Cancelled = 'Installation annulée'; CancelledDetail = 'Relance le raccourci pour reprendre l''installation.';
         Failed = 'AudioSplit Studio n''a pas pu démarrer'; FailedDetail = 'Ouvre le journal local pour voir les détails.';
@@ -118,7 +126,7 @@ $progress.MarqueeAnimationSpeed = 24
 $form.Controls.Add($progress)
 
 $footer = [System.Windows.Forms.Label]::new()
-$footer.Text = $text.EstimateChecking
+$footer.Text = $text.EstimatePreparing
 $footer.Location = [System.Drawing.Point]::new(30, 159)
 $footer.Size = [System.Drawing.Size]::new(540, 22)
 $footer.ForeColor = [System.Drawing.Color]::FromArgb(207, 255, 74)
@@ -164,6 +172,19 @@ $script:readyCloseAt = [DateTime]::MaxValue
 $script:probePort = $null
 $script:nextProbeAt = [DateTime]::MinValue
 $script:lastStage = ''
+$script:etaPhase = ''
+$script:etaUpdatedAt = ''
+$script:etaDeadline = [DateTime]::MinValue
+$script:etaOverrunAt = [DateTime]::MinValue
+
+function Format-EstimateDuration([int]$seconds) {
+    $seconds = [math]::Max(0, $seconds)
+    if ($seconds -lt 60) { return "$seconds s" }
+    $minutes = [math]::Floor($seconds / 60)
+    $remainingSeconds = $seconds % 60
+    if ($remainingSeconds -lt 10) { return "$minutes min" }
+    return "$minutes min $remainingSeconds s"
+}
 
 function Set-Ready {
     if ($script:ready) { return }
@@ -192,15 +213,14 @@ function Update-StatusFromStage([string]$stage) {
     if ([string]::IsNullOrWhiteSpace($stage) -or $stage -eq $script:lastStage) { return }
     $script:lastStage = $stage
     switch -Regex ($stage) {
-        '^checking-runtime$' { $status.Text = $text.Preparing; $footer.Text = $text.EstimateChecking; break }
-        '^creating-environment$' { $status.Text = $text.Environment; $footer.Text = $text.EstimateEnvironment; break }
-        '^installing-dependencies$' { $status.Text = $text.Dependencies; $footer.Text = $text.EstimateDependencies; break }
-        '^validating-installation$' { $status.Text = $text.Validating; $footer.Text = $text.EstimateValidating; break }
-        '^validating-audio$' { $status.Text = $text.Validating; $footer.Text = $text.EstimateAudio; break }
+        '^checking-runtime$' { $status.Text = $text.Preparing; break }
+        '^creating-environment$' { $status.Text = $text.Environment; break }
+        '^installing-dependencies$' { $status.Text = $text.Dependencies; break }
+        '^validating-installation$' { $status.Text = $text.Validating; break }
+        '^validating-audio$' { $status.Text = $text.Validating; break }
         '^starting-server:(\d+)$' {
             $script:probePort = [int]$Matches[1]
             $status.Text = $text.Starting
-            $footer.Text = $text.EstimateStarting
             break
         }
     }
@@ -217,8 +237,28 @@ $timer.Add_Tick({
             if ($processor.Length -gt 34) { $processor = $processor.Substring(0, 31) + '…' }
             if ([string]::IsNullOrWhiteSpace($processor)) { $processor = 'CPU' }
             $memory = if ([double]$telemetry.MemoryGiB -gt 0) { '{0:0.#}' -f [double]$telemetry.MemoryGiB } else { '—' }
-            $speed = if ($null -ne $telemetry.DownloadMbps) { '{0:0.#}' -f [double]$telemetry.DownloadMbps } else { $text.SpeedUnavailable }
+            $speed = if (-not $telemetry.SpeedSampled) { $text.SpeedNotNeeded } elseif ($null -ne $telemetry.DownloadMbps) { '{0:0.#}' -f [double]$telemetry.DownloadMbps } else { $text.SpeedUnavailable }
             $profile.Text = $text.ProfileFormat -f $processor, [int]$telemetry.LogicalCores, $memory, $speed
+            if (-not $script:ready -and -not $script:failed -and -not $script:cancelling -and $null -ne $telemetry.RemainingSeconds) {
+                $phase = [string]$telemetry.Phase
+                $updatedAt = [string]$telemetry.UpdatedUtc
+                if ($phase -ne $script:etaPhase -or $updatedAt -ne $script:etaUpdatedAt) {
+                    $script:etaPhase = $phase
+                    $script:etaUpdatedAt = $updatedAt
+                    $script:etaDeadline = [DateTime]::Now.AddSeconds([math]::Max(0, [int]$telemetry.RemainingSeconds))
+                }
+                $remaining = [math]::Max(0, [int][math]::Ceiling(($script:etaDeadline - [DateTime]::Now).TotalSeconds))
+                if ($remaining -eq 0 -and $phase -ne 'ready') {
+                    if ([DateTime]::Now -ge $script:etaOverrunAt) {
+                        $footer.Text = $text.EstimateOverrun
+                        $script:etaOverrunAt = [DateTime]::Now.AddSeconds(5)
+                    }
+                } else {
+                    $low = [math]::Max(1, [int][math]::Floor($remaining * 0.8))
+                    $high = [math]::Max($low, [int][math]::Ceiling($remaining * 1.3))
+                    $footer.Text = $text.EstimateRemaining -f (Format-EstimateDuration $low), (Format-EstimateDuration $high)
+                }
+            }
         } catch { }
     }
     if (Test-Path -LiteralPath $stagePath) {
@@ -273,6 +313,7 @@ $stagePath = Join-Path $logDirectory 'first-run-stage.txt'
 $telemetryPath = Join-Path $logDirectory 'first-run-telemetry.json'
 [System.IO.File]::WriteAllText($stdoutPath, '')
 [System.IO.File]::WriteAllText($stderrPath, '')
+[System.IO.File]::WriteAllText($telemetryPath, '')
 # A previous successful launch must not make a failed new launch appear ready.
 [System.IO.File]::WriteAllText($stagePath, 'checking-runtime')
 $arguments = '-NoProfile -ExecutionPolicy RemoteSigned -File "' + $scriptPath + '" -ProgressFile "' + $stagePath + '"'

@@ -20,6 +20,7 @@ import { supportsSpatialSettings } from './js/spatial-compatibility.js?v=1.7.15'
 import { createRefineModal } from './js/stem-refinement.js?v=1.8.3';
 import { createMusicEditor } from './js/features/music-editor.js?v=1.7.15.9';
 import { createModalSetup } from './js/features/modal-setup.js?v=1.8.6';
+import { setSmoothingOptions } from './js/features/smoothing-state.js?v=1.8.7';
 import { createCacheActions } from './js/features/cache-actions.js?v=1.7.15.6';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
@@ -382,6 +383,7 @@ async function openSavedProject(projectId) {
     if (decodedStemBytes + largestDownloadBytes > MAX_DECODED_STEM_BYTES) throw new StudioUiError('memory', t('status.decodeMemoryLimit'));
     ensureAudioContext();
     clearMixerForReplacement();
+    setSmoothingOptions(project.smoothing || {});
     status(getLanguage() === 'en' ? 'Loading project audio…' : 'Chargement de l’audio du projet…');
     const decoded = [];
     for (const name of project.stems) {
@@ -500,6 +502,7 @@ function clearMixerForReplacement() {
   Object.keys(tracks).forEach(name => delete tracks[name]);
   Object.keys(effectsByTrack).forEach(name => delete effectsByTrack[name]);
   Object.keys(automationByTrack).forEach(name => delete automationByTrack[name]);
+  setSmoothingOptions(snapshot.payload.smoothing || {});
   currentJobId = null;
   activeProjectId = null;
   updateStudioProjectButton();

@@ -549,7 +549,6 @@ section.app-modal-dialog[role="dialog"] *::-webkit-scrollbar {
 .release-details-content p { line-height: 1.6; }
 .release-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 17px; overflow: hidden; background: radial-gradient(ellipse at 92% 10%, #d7ff4b16, transparent 46%), linear-gradient(135deg,#20251b,#17191e 72%); border: 1px solid #596444; border-radius: 15px; }
 .release-overview-copy { display: grid; justify-items: start; gap: 7px; }
-.release-status { padding: 4px 7px; color: #17200c; background: var(--lime); border-radius: 5px; font-size: 9px; font-weight: 850; letter-spacing: .1em; }
 .release-overview h3 { margin: 0; color: #f3f5ef; font-size: 17px; line-height: 1.25; }
 .release-overview p { max-width: 390px; color: #c4c9bd; font-size: 12px; }
 .release-overview-stats { display: grid; grid-template-columns: repeat(3,minmax(55px,1fr)); gap: 6px; }

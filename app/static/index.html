@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/logo/audiosplit-logo.png?v=1.8.13">
   <link rel="apple-touch-icon" href="/logo/audiosplit-logo.png?v=1.8.13">
   <!-- Styles are separated by responsibility: shell, mixer, and modal components. -->
-  <link rel="stylesheet" href="/static/styles/base.css?v=1.7.15.4">
+  <link rel="stylesheet" href="/static/styles/base.css?v=1.9.1">
   <link rel="stylesheet" href="/static/styles/mixer.css?v=1.7.15">
   <link rel="stylesheet" href="/static/styles/modals.css?v=1.8.6">
   <link rel="stylesheet" href="/static/styles/buttons.css?v=1.7.15">
@@ -61,6 +61,16 @@
       <button data-button-variant="secondary" id="separateButton" class="primary" disabled data-i18n="file.separate">Séparer la voix et l'accompagnement</button>
       <button data-button-variant="danger" id="cancelSeparationButton" class="cancel-separation hidden" type="button" disabled data-i18n="file.cancel">Annuler la séparation</button>
     </section></section>
+
+    <section id="accountPage" class="app-page hidden" aria-labelledby="accountPageTitle">
+      <section class="card account-page-card">
+        <p class="eyebrow" data-i18n="account.eyebrow">AUDIO SPLIT STUDIO</p>
+        <h2 id="accountPageTitle" data-i18n="account.title">Compte</h2>
+        <p data-i18n="account.description">Les comptes AudioSplit arrivent bientôt.</p>
+        <p class="muted" data-i18n="account.comingSoon">Fonctionnalité en cours de développement</p>
+        <button type="button" data-button-variant="primary" data-page="home" data-i18n="nav.home">Accueil</button>
+      </section>
+    </section>
 
     <!-- Dynamic stem tracks are rendered by app.js after Demucs completes. -->
     <section id="studioPage" class="app-page hidden"><section id="mixer" class="mixer hidden">
@@ -142,6 +152,6 @@
   </footer>
 
   <!-- app.js is an ES module so it can import the audio and modal modules. -->
-  <script type="module" src="/static/app.js?v=1.9.0"></script>
+  <script type="module" src="/static/app.js?v=1.9.1"></script>
 </body>
 </html>

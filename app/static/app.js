@@ -205,12 +205,24 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   void (redo ? undoHistory.redo() : undoHistory.undo()).catch(error => { console.error(`Could not ${redo ? 'redo' : 'undo'} mix change.`, error); status(t(redo ? 'history.redoFailed' : 'history.undoFailed'), true); });
 });
-function showAppPage(page, { updateHash = true } = {}) {
-  const requested = ['home', 'projects', 'studio'].includes(page) ? page : 'projects';
+const pageRoutes = { home: '/', projects: '/projects', studio: '/studio', account: '/account' };
+function pageFromLocation() {
+  const hashPage = location.hash.replace(/^#/, '').split('/')[0];
+  if (['home', 'projects', 'studio', 'account'].includes(hashPage)) return hashPage;
+  return Object.entries(pageRoutes).find(([, route]) => route === location.pathname)?.[0] || 'projects';
+}
+function navigateToPage(page, { replace = false } = {}) {
+  const url = new URL(location.href);
+  url.pathname = pageRoutes[page] || pageRoutes.projects;
+  url.hash = '';
+  history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}`);
+}
+function showAppPage(page, { updateHash = true, updateUrl = updateHash, replace = false } = {}) {
+  const requested = ['home', 'projects', 'studio', 'account'].includes(page) ? page : 'projects';
   // Audio buffers only live in memory. After a browser reload, never reveal an empty studio shell.
   const emptyStudio = requested === 'studio' && !Object.keys(tracks).length;
   const target = emptyStudio ? 'projects' : requested;
-  const pageVisibility = { home: '#homePage', studio: '#studioPage', projects: '#libraryModal' };
+  const pageVisibility = { home: '#homePage', studio: '#studioPage', projects: '#libraryModal', account: '#accountPage' };
   Object.entries(pageVisibility).forEach(([pageName, selector]) => {
     const pageElement = $(selector);
     if (!pageElement) return;
@@ -223,7 +235,7 @@ function showAppPage(page, { updateHash = true } = {}) {
     button.classList.toggle('is-current', active);
     button.setAttribute('aria-current', active ? 'page' : 'false');
   });
-  if (updateHash || emptyStudio) history.replaceState(null, '', `#${target}`);
+  if (updateUrl || emptyStudio || location.hash) navigateToPage(target, { replace: emptyStudio || Boolean(location.hash) || replace });
   if (emptyStudio) {
     requestAnimationFrame(() => status(getLanguage() === 'en'
       ? 'The studio session was cleared when the page reloaded. Reopen a saved project from Projects.'
@@ -1008,8 +1020,9 @@ onLanguageChange(() => {
   setTransportState(playing ? (paused ? 'paused' : 'playing') : 'stopped');
 });
 initializeModalComponents();
-window.addEventListener('hashchange', () => showAppPage(location.hash.slice(1), { updateHash: false }));
-window.addEventListener('load', () => showAppPage(location.hash.slice(1) || 'projects'));
+window.addEventListener('popstate', () => showAppPage(pageFromLocation(), { updateUrl: false, updateHash: false }));
+window.addEventListener('hashchange', () => showAppPage(pageFromLocation(), { updateUrl: true, updateHash: true, replace: true }));
+window.addEventListener('load', () => showAppPage(pageFromLocation(), { updateUrl: true, updateHash: true, replace: true }));
 setInterval(() => {
   if (activeProjectId && projectDirty && !projectSaving && Date.now() >= nextAutosaveAt) void saveCurrentProject({ automatic: true });
 }, 10000);

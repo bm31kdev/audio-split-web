@@ -52,8 +52,12 @@ app.mount("/logo", StaticFiles(directory=ROOT / "logo"), name="logo")
 
 
 @app.get("/")
-def home():
-    # The application shell loads static modules and component fragments itself.
+@app.get("/home")
+@app.get("/projects")
+@app.get("/studio")
+@app.get("/account")
+def app_shell():
+    """Serve the local app shell for every first-class client page."""
     return FileResponse(ROOT / "app" / "static" / "index.html")
 
 

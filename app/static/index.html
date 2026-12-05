@@ -64,10 +64,13 @@
 
     <section id="accountPage" class="app-page hidden" aria-labelledby="accountPageTitle">
       <section class="card account-page-card">
-        <p class="eyebrow" data-i18n="account.eyebrow">AUDIO SPLIT STUDIO</p>
-        <h2 id="accountPageTitle" data-i18n="account.title">Compte</h2>
-        <p data-i18n="account.description">Les comptes AudioSplit arrivent bientôt.</p>
-        <p class="muted" data-i18n="account.comingSoon">Fonctionnalité en cours de développement</p>
+        <div class="account-page-mark" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.2 3.1-5 7-5s6.2 1.8 7 5"/></svg></div>
+        <div class="account-page-copy">
+          <p class="eyebrow" data-i18n="account.eyebrow">AUDIO SPLIT STUDIO</p>
+          <h2 id="accountPageTitle" data-i18n="account.title">Compte</h2>
+          <p class="account-page-description" data-i18n="account.description">Les comptes AudioSplit arrivent bientôt.</p>
+          <div class="account-page-status"><span class="account-status-dot" aria-hidden="true"></span><span data-i18n="account.comingSoon">Fonctionnalité en cours de développement</span></div>
+        </div>
         <button type="button" data-button-variant="primary" data-page="home" data-i18n="nav.home">Accueil</button>
       </section>
     </section>

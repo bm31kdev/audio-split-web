@@ -573,6 +573,15 @@ section.app-modal-dialog[role="dialog"] *::-webkit-scrollbar {
 .release-details-commit::after { content: ' ↗'; }
 .release-fix-grid .release-details-patch::before { color: #c7d0dc; background: #ffffff09; border-color: #ffffff12; }
 .release-details-fixes { margin-top: 0; padding-top: 18px; border-top: 1px solid #343943; }
+.release-text-content { gap: 24px; }
+.release-intro { display: grid; gap: 7px; padding-bottom: 4px; }
+.release-intro h3 { margin: 0; color: #f3f5ef; font-size: 18px; line-height: 1.3; }
+.release-text-list { display: grid; gap: 14px; margin-top: 10px; }
+.release-text-list p { padding-bottom: 14px; border-bottom: 1px solid #292e36; }
+.release-text-list p:last-child { padding-bottom: 0; border-bottom: 0; }
+.release-text-list strong { color: #eff1eb; font-size: 12px; font-weight: 750; }
+.release-fix-list { gap: 12px; }
+.release-fix-list p { padding-bottom: 12px; }
 @media (max-width: 560px) {
   .release-overview { grid-template-columns: minmax(0,1fr); }
   .release-overview-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }

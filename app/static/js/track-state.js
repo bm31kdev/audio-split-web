@@ -2,7 +2,7 @@ import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, 
 import { t } from './i18n.js?v=1.8.12';
 import { lucideIcon } from './lucide.js?v=1.7.15';
 import { hasSpatialStyle, MAX_SPATIAL_WAYPOINTS, spatialIntensity, spatialSpeed, spatialStyle } from './spatial-audio.js?v=1.7.15.4';
-import { getSmoothingOptions } from './features/smoothing-state.js?v=1.8.12';
+import { getSmoothingOptions } from './features/smoothing-state.js?v=1.9.0';
 
 export function snapshotTrackControls(names) {
   return Object.fromEntries(names.map((name) => {

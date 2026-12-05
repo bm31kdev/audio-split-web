@@ -23,8 +23,8 @@ import { lucideIcon } from './lucide.js?v=1.7.15';
 import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
 import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.15.4';
 import { createTaskIsland } from './ui/task-island.js?v=1.7.15.18';
-import { createSmoothing, updateSmoothing } from './effects/smoothing.js?v=1.8.12';
-import { getSmoothingOptions } from './features/smoothing-state.js?v=1.8.12';
+import { createSmoothing, updateSmoothing } from './effects/smoothing.js?v=1.9.0';
+import { getSmoothingOptions } from './features/smoothing-state.js?v=1.9.0';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -224,7 +224,9 @@ export function createTrackNodes(context, source, name, cfg, destination) {
   // Serial processors shape the main signal before panning it in the mix.
   const eq = createThreeBandEq(context, gain, cfg.effects);
   const filters = createFilters(context, eq.output, cfg.effects);
-  const smoothing = getSmoothingOptions().enabled ? createSmoothing(context, filters.output, getSmoothingOptions()) : null;
+  // Keep the smoothing stage in every track graph. It is neutral when disabled,
+  // so toggling it never requires rebuilding the graph or restarting playback.
+  const smoothing = createSmoothing(context, filters.output, getSmoothingOptions());
   const creativeInput = smoothing?.output || filters.output;
   const compressor = trackHasEffect('compressor', name) ? createCompressor(context, creativeInput, cfg.effects.compressor) : null;
   let processedOutput = compressor?.output || creativeInput;

@@ -567,11 +567,18 @@ export function createSettingsModal(trigger) {
   return { close: animated.close };
 }
 
-/** Open the placeholder account page until account services are available. */
+/** Navigate to the dedicated account page until account services are available. */
 export function createAccountModal(trigger) {
   const modal = document.querySelector('#accountModal');
   const animated = createAnimatedModal(modal, '.account-close', trigger);
-  trigger.onclick = animated.show;
+  trigger.onclick = () => {
+    animated.close();
+    const url = new URL(location.href);
+    url.pathname = '/account';
+    url.hash = '';
+    history.pushState(null, '', `${url.pathname}${url.search}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
   return { close: animated.close };
 }
 

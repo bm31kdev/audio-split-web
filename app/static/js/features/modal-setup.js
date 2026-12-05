@@ -14,7 +14,7 @@ export function createModalSetup({ appState, deps }) {
     setAutomationEffectModal, createCurveResetModal, automationLanesForTrack,
     resetTrackCurves, t, createKeyModal, musicalKeys, chooseTargetKey,
     setTransformInputs, createLanguageModal, createShortcutsModal,
-    createSettingsModal, bindDiagnosticsButton, createReleaseDetailsModal,
+    createSettingsModal, createAccountModal, bindDiagnosticsButton, createReleaseDetailsModal,
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
@@ -186,6 +186,7 @@ async function initializeModalComponents() {
     appState.languageModal = createLanguageModal($('#languageButton'));
     appState.shortcutsModal = createShortcutsModal($('#shortcutsButton'));
     appState.settingsModal = createSettingsModal($('#settingsButton'));
+    appState.accountModal = createAccountModal($('#accountButton'));
     const diagnosticsButton = $('#diagnosticsButton');
     if (diagnosticsButton) appState.diagnosticsModal = bindDiagnosticsButton(diagnosticsButton, $('#settingsButton'), appState.settingsModal.close, $('#modalRoot'));
     appState.releaseDetailsModal = createReleaseDetailsModal($('#releaseDetailsButton'));

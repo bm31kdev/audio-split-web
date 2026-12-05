@@ -1,5 +1,5 @@
 import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit, updateSmoothingGraph } from './js/audio-engine.js?v=1.9.0';
-import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.8.12';
+import { createAutomationEffectModal, createAccountModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js?v=1.9.1';
 import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js?v=1.9.0';
 import { libraryLabels } from './js/library-text.js?v=1.7.15.18';
 import { mountButtonComponent } from './js/button-component.js?v=1.7.15';
@@ -26,7 +26,7 @@ window.addEventListener('error', event => { if (event.error) reportBrowserError(
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
 await mountButtonComponent($('#buttonComponentRoot'));
-let fxModal, languageModal, settingsModal, releaseDetailsModal, diagnosticsModal, interactionModal, keyModal, transformModal, automationEffectModal, musicAnalysisModal, shortcutsModal;
+let fxModal, languageModal, settingsModal, accountModal, releaseDetailsModal, diagnosticsModal, interactionModal, keyModal, transformModal, automationEffectModal, musicAnalysisModal, shortcutsModal;
 let panCurvesModal;
 let resolveInteractionModalReady;
 const interactionModalReady = new Promise(resolve => { resolveInteractionModalReady = resolve; });
@@ -87,6 +87,7 @@ const modalState = {
   get fxModal() { return fxModal; }, set fxModal(value) { fxModal = value; },
   get languageModal() { return languageModal; }, set languageModal(value) { languageModal = value; },
   get settingsModal() { return settingsModal; }, set settingsModal(value) { settingsModal = value; },
+  get accountModal() { return accountModal; }, set accountModal(value) { accountModal = value; },
   get releaseDetailsModal() { return releaseDetailsModal; }, set releaseDetailsModal(value) { releaseDetailsModal = value; },
   get diagnosticsModal() { return diagnosticsModal; }, set diagnosticsModal(value) { diagnosticsModal = value; },
   get interactionModal() { return interactionModal; }, set interactionModal(value) { interactionModal = value; },
@@ -118,7 +119,7 @@ const initializeModalComponents = createModalSetup({
     setAutomationEffectModal, createCurveResetModal, automationLanesForTrack,
     resetTrackCurves, t, createKeyModal, musicalKeys, chooseTargetKey,
     setTransformInputs, createLanguageModal, createShortcutsModal,
-    createSettingsModal, bindDiagnosticsButton, createReleaseDetailsModal,
+    createSettingsModal, createAccountModal, bindDiagnosticsButton, createReleaseDetailsModal,
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
@@ -1018,5 +1019,5 @@ window.addEventListener('beforeunload', (event) => {
     event.returnValue = '';
   }
 });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') { fxModal?.close(); languageModal?.close(); settingsModal?.close(); releaseDetailsModal?.close(); diagnosticsModal?.close(); shortcutsModal?.close(); keyModal?.close(); panCurvesModal?.close(); interactionModal?.close(); transformModal?.close(); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { fxModal?.close(); languageModal?.close(); settingsModal?.close(); accountModal?.close(); releaseDetailsModal?.close(); diagnosticsModal?.close(); shortcutsModal?.close(); keyModal?.close(); panCurvesModal?.close(); interactionModal?.close(); transformModal?.close(); } });
 window.addEventListener('resize',()=>Object.entries(tracks).forEach(([name, buffer])=>buffer&&drawWaveform(name,buffer)));

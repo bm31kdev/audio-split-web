@@ -5,6 +5,7 @@
 const messages = {
 
   fr: {
+    'account.triggerTitle': 'Ouvrir le compte', 'account.eyebrow': 'AUDIO SPLIT STUDIO', 'account.title': 'Compte', 'account.description': 'Les comptes AudioSplit arrivent bientôt.', 'account.comingSoon': 'Fonctionnalité en cours de développement', 'account.message': 'Les comptes, la synchronisation et les profils arriveront bientôt.',
     'status.finishedOnDevice': 'Séparation terminée · périphérique utilisé : {device}.', 'status.cachedOnDevice': 'Résultat chargé depuis le cache · calcul précédent : {device}.',
     'status.cacheWaiting': 'Une piste termine son chargement… nouvelle tentative.',
     'releaseDetails.gpuFix': 'Le périphérique CPU ou GPU NVIDIA est sélectionnable. Le mode automatique détecte CUDA avec PyTorch et indique le périphérique réellement utilisé.', 'releaseDetails.gpuCommit': 'Commit ef81d60 · GitHub', 'releaseDetails.pathFix': 'Le tracé 8D reste visible pendant le déplacement des courbes ; le repère pointillé signale le passage à l’arrière.', 'releaseDetails.pathCommit': 'Commit 006cbb6 · GitHub',
@@ -160,6 +161,7 @@ const messages = {
   },
 
   en: {
+    'account.triggerTitle': 'Open account', 'account.eyebrow': 'AUDIO SPLIT STUDIO', 'account.title': 'Account', 'account.description': 'AudioSplit accounts are coming soon.', 'account.comingSoon': 'Feature in development', 'account.message': 'Accounts, sync, and profiles will be available soon.',
     'status.finishedOnDevice': 'Separation complete · device used: {device}.', 'status.cachedOnDevice': 'Loaded from cache · original computation used: {device}.',
     'status.cacheWaiting': 'A track is finishing its load… retrying.',
     'releaseDetails.gpuFix': 'Choose CPU or an NVIDIA GPU. Automatic mode checks CUDA through PyTorch and reports the device actually used.', 'releaseDetails.gpuCommit': 'Commit ef81d60 · GitHub', 'releaseDetails.pathFix': 'The 8D path stays visible while you reshape it; a dashed line marks its rear section.', 'releaseDetails.pathCommit': 'Commit 006cbb6 · GitHub',

@@ -22,7 +22,7 @@ export async function loadComponent(name) {
 
 /** Mount every modal in one shared root to keep index.html intentionally small. */
 export async function mountModalComponents(root) {
-  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, smoothTracksModal, curveResetModal] = await Promise.all([
+  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, accountModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, smoothTracksModal, curveResetModal] = await Promise.all([
     loadComponent('fx-modal.html'),
     loadComponent('language-modal.html'),
     loadComponent('library-modal.html'),
@@ -32,6 +32,7 @@ export async function mountModalComponents(root) {
     loadComponent('automation-effect-modal.html'),
     loadComponent('music-analysis-modal.html'),
     loadComponent('settings-modal.html'),
+    loadComponent('account-modal.html'),
     loadComponent('release-details-modal.html'),
     loadComponent('shortcuts-modal.html'),
     loadComponent('spatial-modal.html'),
@@ -39,7 +40,7 @@ export async function mountModalComponents(root) {
     loadComponent('smooth-tracks-modal.html'),
     loadComponent('curve-reset-modal.html'),
   ]);
-  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${smoothTracksModal}${curveResetModal}`;
+  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${accountModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${smoothTracksModal}${curveResetModal}`;
 }
 
 /**
@@ -562,6 +563,14 @@ export function createShortcutsModal(trigger) {
 export function createSettingsModal(trigger) {
   const modal = document.querySelector('#settingsModal');
   const animated = createAnimatedModal(modal, '.settings-close', trigger);
+  trigger.onclick = animated.show;
+  return { close: animated.close };
+}
+
+/** Open the placeholder account page until account services are available. */
+export function createAccountModal(trigger) {
+  const modal = document.querySelector('#accountModal');
+  const animated = createAnimatedModal(modal, '.account-close', trigger);
   trigger.onclick = animated.show;
   return { close: animated.close };
 }

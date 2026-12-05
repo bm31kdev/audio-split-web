@@ -4,7 +4,17 @@ export function createCacheActions({ apiJson, t, status, getLanguage, formatByte
     const button = document.querySelector('#clearCacheButton');
     if (button) button.disabled = true;
     try {
-      const data = await apiJson(`/api/cache?lang=${getLanguage()}`, { method: 'DELETE' });
+      let data;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          data = await apiJson(`/api/cache?lang=${getLanguage()}`, { method: 'DELETE' });
+          break;
+        } catch (error) {
+          if (error?.code !== 'conflict' || attempt === 4) throw error;
+          status(t('status.cacheWaiting'));
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      }
       const total = data.removedJobs + data.removedUploads;
       status(t('status.cacheCleared', { count: total, plural: total > 1 ? 's' : '' }));
     } catch (error) {

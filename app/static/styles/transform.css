@@ -35,6 +35,15 @@
 .transform-actions { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; padding-top: 2px; }
 .transform-actions button { min-height: 40px; padding: 0 14px; font-size: 11px; }
 .refine-modal { z-index: 70; }
+.refine-player { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, #1d2418, #15181e); border: 1px solid #3c4930; border-radius: 12px; }
+.refine-player-play { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; padding: 0; border-radius: 50%; }
+.refine-player-play .refine-pause-icon { display: none; }
+.refine-player-play[data-playing="true"] .refine-play-icon { display: none; }
+.refine-player-play[data-playing="true"] .refine-pause-icon { display: block; }
+.refine-player-play svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.refine-player-main { display: grid; min-width: 0; flex: 1; gap: 5px; }
+.refine-player-main input[type="range"] { width: 100%; height: 5px; accent-color: var(--lime); cursor: pointer; }
+.refine-player-times { display: flex; justify-content: space-between; color: #aeb5bf; font: 10px Consolas, monospace; }
 .smooth-tracks-modal { z-index: 71; }
 .smooth-tracks-content { display: grid; gap: 12px; min-height: 0; padding: 2px 26px 18px; }
 .smooth-scope-card, .smooth-level-preview, .smooth-settings-card { min-width: 0; border: 1px solid #343943; border-radius: 12px; background: #15171d; }

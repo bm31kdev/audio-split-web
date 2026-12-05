@@ -9,6 +9,8 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   const run = find('#refineRun'), cancel = find('#refineCancel'), apply = find('#refineApply');
   const status = find('#refineStatus'), progress = find('#refineProgress'), comparison = find('#refineComparison');
   const trackSelect = find('#refineTrack'), audio = find('#refineAudio'), copyHint = find('#refineCopyHint');
+  const playButton = find('#refinePlay'), seek = find('#refineSeek');
+  const currentTimeOutput = find('#refineCurrentTime'), durationOutput = find('#refineDuration');
   const discard = find('#refineDiscard'), originalMixHint = find('#refineOriginalMixHint');
   const versionButtons = [...modal.querySelectorAll('[data-refine-version]')];
   let source, candidate, requestId, pollTimer, islandNotice, queuedTime = 0;
@@ -56,6 +58,30 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
     audio.removeAttribute('src');
     audio.load();
     queuedTime = 0;
+    syncPlayer();
+  }
+
+  function formatPlayerTime(value) {
+    if (!Number.isFinite(value) || value < 0) return '0:00';
+    const seconds = Math.floor(value);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  function syncPlayer() {
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    const current = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+    if (seek) {
+      seek.max = String(duration || 100);
+      seek.value = String(Math.min(current, duration || 100));
+      seek.disabled = !duration;
+    }
+    if (currentTimeOutput) currentTimeOutput.textContent = formatPlayerTime(current);
+    if (durationOutput) durationOutput.textContent = formatPlayerTime(duration);
+    if (playButton) {
+      playButton.dataset.playing = String(!audio.paused);
+      playButton.setAttribute('aria-label', t(!audio.paused ? 'refine.pause' : 'refine.play'));
+      playButton.setAttribute('title', t(!audio.paused ? 'refine.pause' : 'refine.play'));
+    }
   }
 
   const clearProgress = () => {
@@ -250,10 +276,24 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   audio.addEventListener('loadedmetadata', () => {
     audio.currentTime = Math.min(queuedTime, audio.duration);
     queuedTime = 0;
+    syncPlayer();
   });
   audio.addEventListener('play', onAudition);
+  audio.addEventListener('play', syncPlayer);
+  audio.addEventListener('pause', syncPlayer);
+  audio.addEventListener('ended', syncPlayer);
+  audio.addEventListener('timeupdate', syncPlayer);
   audio.addEventListener('error', () => {
     if (candidate && audio.hasAttribute('src')) message('refine.audioError', null, true);
+  });
+  playButton?.addEventListener('click', () => {
+    if (!audio.src) return;
+    if (audio.paused) void audio.play().catch(() => message('refine.audioError', null, true));
+    else audio.pause();
+  });
+  seek?.addEventListener('input', () => {
+    if (Number.isFinite(audio.duration)) audio.currentTime = Number(seek.value);
+    syncPlayer();
   });
 
   apply.addEventListener('click', async () => {

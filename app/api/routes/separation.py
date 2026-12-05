@@ -255,14 +255,16 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     require_direct_storage_path(JOBS / model_name)
     require_direct_storage_path(UPLOADS)
     segment = engine_config["segment"]
-    # A second pass uses more overlapping windows to smooth segment boundaries.
-    overlap = "0.35" if refinement else engine_config["overlap"]
+    # Refinement favors separation quality over speed: more overlap and one
+    # deterministic shift reduce bleed and boundary artifacts between stems.
+    overlap = "0.5" if refinement else engine_config["overlap"]
+    shifts = "1" if refinement else "0"
     filenames = {
         "simple": {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav"},
         "detailed": {"vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"},
         "six_stems": {"vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "guitar": "guitar.wav", "piano": "piano.wav", "other": "other.wav"},
     }[mode]
-    pipeline_key = hashlib.sha256(f"demucs=4.0.1|{mode}|{engine}|{model_name}|{segment}|{overlap}|shifts=0|jobs=1|device={device}".encode()).hexdigest()[:12]
+    pipeline_key = hashlib.sha256(f"demucs=4.0.1|{mode}|{engine}|{model_name}|{segment}|{overlap}|shifts={shifts}|jobs=1|device={device}".encode()).hexdigest()[:12]
 
     # Hashing the upload and pipeline settings gives each configuration a safe cache entry.
     job_id = uuid.uuid4().hex
@@ -336,13 +338,12 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
 
     # Use the current virtual-environment Python to avoid calling a global Demucs.
     cpu_count = max(1, os.cpu_count() or 1)
-    # Retouch runs HTDemucs FT on CPU. Process two independent chunks in
-    # parallel on quad-core machines while dividing OpenMP threads between
-    # them; this preserves the model and its overlap while using idle cores.
-    cpu_workers = 2 if refinement and cpu_count >= 4 else 1
+    # Keep refinement deterministic and memory-friendly. More overlap and one
+    # shift already increase compute; parallel workers would add contention.
+    cpu_workers = 1
     command = DEMUCS_ENGINE.build_command(
         python=sys.executable, model=model_name, segment=segment, overlap=overlap,
-        device=device, jobs=cpu_workers, output=JOBS, source=source, mode=mode,
+        device=device, jobs=cpu_workers, output=JOBS, source=source, mode=mode, shifts=shifts,
     )
     update_separation_state(request_id, status="queued", progress=0)
     async with demucs_semaphore:

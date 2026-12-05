@@ -14,6 +14,7 @@ class SeparationEngine(Protocol):
     def build_command(
         self, *, python: str, model: str, segment: str, overlap: str,
         device: str, jobs: int, output: Path, source: Path, mode: str,
+        shifts: str = "0",
     ) -> list[str]: ...
 
 
@@ -23,10 +24,11 @@ class DemucsSeparationEngine:
     def build_command(
         self, *, python: str, model: str, segment: str, overlap: str,
         device: str, jobs: int, output: Path, source: Path, mode: str,
+        shifts: str = "0",
     ) -> list[str]:
         command = [
             python, "-m", "demucs", "--name", model, "--device", device,
-            "--segment", segment, "--overlap", overlap, "--shifts", "0",
+            "--segment", segment, "--overlap", overlap, "--shifts", shifts,
             "--jobs", str(jobs), "--out", str(output),
         ]
         if mode == "simple":

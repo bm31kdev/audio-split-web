@@ -72,8 +72,8 @@ const messages = {
     'language.eyebrow': 'LANGUE', 'language.heading': 'Choisir la langue', 'language.description': 'Choisissez la langue de l’interface.', 'language.french': 'Français', 'language.english': 'English', 'close': 'Fermer',
 
         'releaseDetails.eyebrow': "AUDIO SPLIT STUDIO · V1.9",
-    'releaseDetails.title': "Nouveautés de la version 1.9",
-    'releaseDetails.description': "Une version centrée sur la fiabilité, la précision et un espace de travail plus clair.",
+    'releaseDetails.title': "Version finalisée 1.9",
+    'releaseDetails.description': "La version 1.9 est finalisée. Le détail des nouveautés sera ajouté ici.",
     'releaseDetails.status': "VERSION BÊTA",
     'releaseDetails.heroTitle': "Un studio plus fiable, de la séparation au rendu",
     'releaseDetails.heroText': "La version 1.9 consolide les projets locaux, les traitements audio et les parcours de séparation avec une interface plus lisible.",
@@ -226,8 +226,8 @@ const messages = {
     'shortcuts.eyebrow': 'AUDIO SPLIT STUDIO', 'shortcuts.title': 'Keyboard shortcuts', 'shortcuts.description': 'Select Change to assign keys. Your choices are saved on this computer.', 'shortcuts.triggerTitle': 'Show keyboard shortcuts', 'shortcuts.space': 'Space', 'shortcuts.play': 'Play / pause', 'shortcuts.seek': 'Seek backward / forward 10 s', 'shortcuts.seekBack': 'Seek back 10 s', 'shortcuts.seekForward': 'Seek forward 10 s', 'shortcuts.seekBackLarge': 'Seek back 30 s', 'shortcuts.seekForwardLarge': 'Seek forward 30 s', 'shortcuts.start': 'Go to the beginning', 'shortcuts.end': 'Go to the end', 'shortcuts.change': 'Change', 'shortcuts.listening': 'Press a key…', 'shortcuts.listeningHint': 'Press the key to assign. Esc cancels.', 'shortcuts.cancelled': 'Shortcut change canceled.', 'shortcuts.duplicate': 'This key combination is already assigned to another command.', 'shortcuts.invalidKey': 'Choose a key without Ctrl, Alt, or a system modifier.', 'shortcuts.saved': 'Shortcut saved on this computer.', 'shortcuts.reset': 'Reset shortcuts', 'shortcuts.resetDone': 'Default shortcuts restored.', 'shortcuts.keyboardHelp': 'Each key combination can only be assigned to one command.', 'shortcuts.undoKeys': 'Ctrl + Z', 'shortcuts.undo': 'Undo the last change', 'shortcuts.redoKeys': 'Ctrl + Y', 'shortcuts.redo': 'Redo the last change', 'shortcuts.ctrlWheel': 'Ctrl + scroll', 'shortcuts.zoom': 'Zoom the track under the pointer', 'shortcuts.doubleR': 'R · twice', 'shortcuts.cutTrack': 'Hover a track and press R twice to cut it', 'shortcuts.cutTarget': 'The track under the pointer is detected automatically. No track needs to be selected here.', 'shortcuts.cutNote': 'During playback, place the pointer over the target track and press R at the start, then again at the end. One sequence affects only one track.', 'shortcuts.cutHoverRequired': 'Hover a track and press R to mark the cut start.', 'shortcuts.cutFirstPress': 'Cut start marked on {track}. Keep the pointer on that track and press R again at the end.', 'shortcuts.cutTrackUnavailable': 'Track {track} is not loaded in this project.', 'shortcuts.cutTooShort': 'Press R again at least 0.06 seconds after the first press.', 'shortcuts.cutAppliedTrack': 'Cut created on {track}.', 'shortcuts.studioHint': 'Space: play/pause · ←/→: ±10 s',
 
         'releaseDetails.eyebrow': "AUDIO SPLIT STUDIO · V1.9",
-    'releaseDetails.title': "What’s new in version 1.9",
-    'releaseDetails.description': "A release focused on reliability, precision, and a clearer workspace.",
+    'releaseDetails.title': "Finalized version 1.9",
+    'releaseDetails.description': "Version 1.9 is finalized. Detailed release notes will be added here.",
     'releaseDetails.status': "BETA RELEASE",
     'releaseDetails.heroTitle': "A more reliable studio, from stems to final render",
     'releaseDetails.heroText': "Version 1.9 strengthens local projects, audio processing, and separation workflows with a clearer interface.",

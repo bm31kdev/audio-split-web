@@ -7,7 +7,8 @@ export function createCacheActions({ apiJson, t, status, getLanguage, formatByte
       let data;
       for (let attempt = 0; attempt < 5; attempt += 1) {
         try {
-          data = await apiJson(`/api/cache?lang=${getLanguage()}`, { method: 'DELETE' });
+          const force = attempt === 4 ? '&force=true' : '';
+          data = await apiJson(`/api/cache?lang=${getLanguage()}${force}`, { method: 'DELETE' });
           break;
         } catch (error) {
           if (error?.code !== 'conflict' || attempt === 4) throw error;

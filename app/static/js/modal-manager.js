@@ -54,7 +54,10 @@ export function createAnimatedModal(modal, closeSelector, returnFocus, beforeClo
     if (modal.getAttribute('aria-hidden') === 'true' || !beforeClose()) return;
     modal.classList.remove('is-open');
     closeTimer = setTimeout(() => {
-      if (modal.contains(document.activeElement) || document.activeElement === document.body) focusReturnTarget?.focus();
+      if (modal.contains(document.activeElement)) {
+        if (focusReturnTarget && !modal.contains(focusReturnTarget)) focusReturnTarget.focus();
+        else document.activeElement.blur();
+      } else if (document.activeElement === document.body) focusReturnTarget?.focus();
       modal.setAttribute('aria-hidden', 'true');
     }, 240);
   };

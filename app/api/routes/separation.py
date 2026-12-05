@@ -98,10 +98,15 @@ def device_is_cpu(command: list[str]) -> bool:
 
 @router.delete("/api/cache")
 @serialized_cache_operation
-async def clear_cache(lang: str = "fr"):
+async def clear_cache(lang: str = "fr", force: bool = False):
     # Both folders contain generated local data only: no user source is touched.
     expire_stem_leases()
-    if pending_stem_deliveries:
+    active_statuses = {"preparing", "queued", "downloading_model", "model_loading", "running"}
+    if active_processes or any(state.get("status") in active_statuses for state in separation_states.values()):
+        raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
+    # A confirmed cache action may clear stale delivery leases left by a
+    # completed browser session; no active separation is allowed above.
+    if pending_stem_deliveries and not force:
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # Validate both roots before scheduling any removal.
     require_direct_storage_path(JOBS)

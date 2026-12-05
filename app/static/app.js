@@ -209,7 +209,12 @@ const pageRoutes = { home: '/', projects: '/projects', studio: '/studio', accoun
 function pageFromLocation() {
   const hashPage = location.hash.replace(/^#/, '').split('/')[0];
   if (['home', 'projects', 'studio', 'account'].includes(hashPage)) return hashPage;
+  if (/^\/projects\/[^/]+$/.test(location.pathname)) return 'projects';
   return Object.entries(pageRoutes).find(([, route]) => route === location.pathname)?.[0] || 'projects';
+}
+function projectIdFromLocation() {
+  const match = location.pathname.match(/^\/projects\/([^/]+)$/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 function navigateToPage(page, { replace = false } = {}) {
   const url = new URL(location.href);
@@ -1019,10 +1024,22 @@ onLanguageChange(() => {
   }
   setTransportState(playing ? (paused ? 'paused' : 'playing') : 'stopped');
 });
-initializeModalComponents();
+const modalInitialization = initializeModalComponents();
 window.addEventListener('popstate', () => showAppPage(pageFromLocation(), { updateUrl: false, updateHash: false }));
 window.addEventListener('hashchange', () => showAppPage(pageFromLocation(), { updateUrl: true, updateHash: true, replace: true }));
-window.addEventListener('load', () => showAppPage(pageFromLocation(), { updateUrl: true, updateHash: true, replace: true }));
+window.addEventListener('load', async () => {
+  const directProjectId = projectIdFromLocation();
+  showAppPage(pageFromLocation(), { updateUrl: !directProjectId, updateHash: !directProjectId, replace: true });
+  if (!directProjectId) return;
+  try {
+    await modalInitialization;
+    await openSavedProject(directProjectId);
+  } catch (error) {
+    console.error('Could not open project from URL.', error);
+    status(userFacingError(error, 'status.actionError'), true);
+    showAppPage('projects');
+  }
+});
 setInterval(() => {
   if (activeProjectId && projectDirty && !projectSaving && Date.now() >= nextAutosaveAt) void saveCurrentProject({ automatic: true });
 }, 10000);

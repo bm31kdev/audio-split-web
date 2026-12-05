@@ -57,6 +57,17 @@ function Install-WingetPackage([string]$id) {
 }
 
 function Find-Python311 {
+    # Reuse the project's existing virtual environment when the Windows
+    # launcher (py.exe) is unavailable. This is the normal case after an
+    # installer-based setup and avoids a false "No installed Python found".
+    if (Test-Path -LiteralPath $venvPython) {
+        try {
+            $venvVersion = & $venvPython -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $venvVersion.Trim() -eq '3.11') {
+                return (Resolve-Path -LiteralPath $venvPython).Path
+            }
+        } catch { }
+    }
     $launcher = Get-Command py -ErrorAction SilentlyContinue
     if (-not $launcher) { return $null }
     $found = & $launcher.Source -3.11 -c "import sys; print(sys.executable)" 2>$null

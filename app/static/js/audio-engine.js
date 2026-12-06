@@ -115,9 +115,12 @@ export function settings(name, offset = playheadOffset) {
   const volumeControl = document.querySelector(`[data-control="${name}"][data-param="volume"]`);
   const panControl = document.querySelector(`[data-control="${name}"][data-param="pan"]`);
   const muteControl = document.querySelector(`[data-mute="${name}"]`);
-  const rawVolume = Number(volumeControl?.value ?? 100);
-  const volume = automationValue(name, 'volume', offset, rawVolume) / 100;
-  const pan = Number(panControl?.value ?? 0) / 100;
+  const rawVolumeValue = Number(volumeControl?.value ?? 100);
+  const rawVolume = Number.isFinite(rawVolumeValue) ? rawVolumeValue : 100;
+  const automatedVolume = Number(automationValue(name, 'volume', offset, rawVolume));
+  const volume = Math.max(0, Math.min(2, (Number.isFinite(automatedVolume) ? automatedVolume : rawVolume) / 100));
+  const rawPan = Number(panControl?.value ?? 0);
+  const pan = Math.max(-1, Math.min(1, (Number.isFinite(rawPan) ? rawPan : 0) / 100));
   const solo = document.querySelector(`[data-solo="${name}"]`)?.getAttribute('aria-pressed') === 'true';
   const anySolo = document.querySelector('[data-solo][aria-pressed="true"]') !== null;
   const muted = muteControl?.getAttribute('aria-pressed') === 'true';
@@ -259,6 +262,19 @@ export function createTrackNodes(context, source, name, cfg, destination) {
   meterAnalyser.connect(destination);
 
   return { gain, panner, spatializer, meterAnalyser, meterSamples: new Float32Array(meterAnalyser.fftSize), effects: { eq, filters, smoothing, compressor, width, bassBoost, saturation, reverb, delay, ducking, ...modulationEffects } };
+}
+
+// A malformed saved effect must not silence every other track. Keep a small
+// dry graph available so playback can continue while the project is repaired.
+function createDryTrackNodes(context, source, cfg, destination) {
+  const gain = context.createGain();
+  const panner = context.createStereoPanner();
+  const meterAnalyser = context.createAnalyser();
+  meterAnalyser.fftSize = 2048;
+  gain.gain.value = Number.isFinite(cfg.volume) && !cfg.muted ? cfg.volume : 0;
+  panner.pan.value = Number.isFinite(cfg.pan) ? cfg.pan : 0;
+  source.connect(gain).connect(panner).connect(meterAnalyser).connect(destination);
+  return { gain, panner, spatializer: null, meterAnalyser, meterSamples: new Float32Array(meterAnalyser.fftSize), effects: {} };
 }
 export function updateTrackEffects(nodes, values, context, voiceLevel = 0) {
   updateThreeBandEq(nodes.effects.eq, values, context, true);
@@ -852,10 +868,18 @@ export function startPlaybackSources(offset = playheadOffset) {
   playbackEndTimer = undefined;
   liveMaster = createMasterLimiter(audioCtx);
   for (const [name, buffer] of entries) {
-    const source = audioCtx.createBufferSource(), cfg = settings(name, offset), nodes = createTrackNodes(audioCtx, source, name, cfg, liveMaster);
+    const source = audioCtx.createBufferSource(), cfg = settings(name, offset);
+    let nodes;
+    try {
+      nodes = createTrackNodes(audioCtx, source, name, cfg, liveMaster);
+      schedulePan(nodes.panner, name, cfg, audioCtx.currentTime, offset, Math.max(0, buffer.duration - offset));
+      scheduleBinauralOrbit(nodes.spatializer, automationByTrack[name]?.spatial3d, audioCtx.currentTime, offset, Math.max(0, buffer.duration - offset), time => combinedPan(getAutomationPan(name, time), cfg));
+    } catch (error) {
+      console.warn(`Falling back to a dry graph for ${name}.`, error);
+      try { disposeTrackNodes(nodes); } catch {}
+      nodes = createDryTrackNodes(audioCtx, source, cfg, liveMaster);
+    }
     source.buffer = buffer;
-    schedulePan(nodes.panner, name, cfg, audioCtx.currentTime, offset, Math.max(0, buffer.duration - offset));
-    scheduleBinauralOrbit(nodes.spatializer, automationByTrack[name]?.spatial3d, audioCtx.currentTime, offset, Math.max(0, buffer.duration - offset), time => combinedPan(getAutomationPan(name, time), cfg));
     source.onended = () => {
       if (token !== playbackToken) return;
       completedSources += 1;

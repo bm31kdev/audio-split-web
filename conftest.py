@@ -1,8 +1,4 @@
-"""Repository-level pytest policy.
-
-The application tests themselves stay local, but this small configuration is
-tracked so every checkout gets the same marker and timeout behaviour.
-"""
+"""Repository-wide pytest markers, timeouts, and Windows event-loop policy."""
 
 import asyncio
 import sys

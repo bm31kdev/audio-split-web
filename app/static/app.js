@@ -223,6 +223,12 @@ function navigateToPage(page, { replace = false } = {}) {
   url.hash = '';
   history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}`);
 }
+function navigateToProject(projectId, { replace = false } = {}) {
+  const url = new URL(location.href);
+  url.pathname = `/studio/${encodeURIComponent(projectId)}`;
+  url.hash = '';
+  history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}`);
+}
 function showAppPage(page, { updateHash = true, updateUrl = updateHash, replace = false } = {}) {
   const requested = ['home', 'projects', 'studio', 'account'].includes(page) ? page : 'projects';
   // Audio buffers only live in memory. After a browser reload, never reveal an empty studio shell.
@@ -453,7 +459,10 @@ async function openSavedProject(projectId) {
     }
     autosaveNotice('ready');
     requestAnimationFrame(() => { project.stems.forEach(name => drawWaveform(name, tracks[name])); project.stems.forEach(refreshAutomation); });
-    showAppPage('studio', { updateUrl: projectIdFromLocation() !== project.id }); status(getLanguage() === 'en' ? 'Project loaded from local storage.' : 'Projet chargé depuis le stockage local.');
+    showAppPage('studio', { updateUrl: false });
+    const canonicalProjectPath = `/studio/${encodeURIComponent(project.id)}`;
+    if (location.pathname !== canonicalProjectPath) navigateToProject(project.id);
+    status(getLanguage() === 'en' ? 'Project loaded from local storage.' : 'Projet chargé depuis le stockage local.');
     undoHistory.reset();
   } catch (error) {
     console.error('Could not load local project.', error);

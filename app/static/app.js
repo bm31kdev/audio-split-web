@@ -1,4 +1,4 @@
-import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, automationValue, disposeTrackNodes, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, updateSmoothingGraph } from './js/audio-engine.js';
+import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, automationValue, disposeTrackNodes, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, generateAutomationCurvePoints, updateSmoothingGraph } from './js/audio-engine.js';
 import { createAutomationEffectModal, createAccountModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js';
 import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js';
 import { libraryLabels } from './js/library-text.js';
@@ -22,6 +22,7 @@ import { createCacheActions } from './js/features/cache-actions.js';
 import { createLocationRouting } from './js/features/location-routing.js';
 import { createLibraryView } from './js/features/library-view.js';
 import { createMixExporter } from './js/features/mix-export.js';
+import { createSeparationWorkflow } from './js/features/separation-workflow.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -496,145 +497,31 @@ async function openProjectSavePanel() {
   }
 }
 const { exportMix } = createMixExporter({ getInteractionModal });
-async function separateAudio() {
-  const file = $('#fileInput').files[0];
-  if (!file) return;
-  const fileAnalysisPromise = currentAnalysisFile === file ? analysisPromise : Promise.resolve(null);
-  const button = $('#separateButton');
-  if (button.disabled) return;
-  button.disabled = true;
-  if (!(await confirmCurrentMixReplacement())) {
-    button.disabled = !$('#fileInput').files[0];
-    return;
-  }
-  const cacheButton = $('#clearCacheButton');
-  const cancelButton = $('#cancelSeparationButton');
-  const mode = document.querySelector('input[name="splitMode"]:checked').value;
-  const engine = mode === 'six_stems' ? 'htdemucs_6s' : normalizeSeparationEngine($('#separationEngineSelect')?.value || getSavedSeparationEngine());
-  let computeDevice = 'auto';
-  try { computeDevice = localStorage.getItem('audiosplit.computeDevice') || 'auto'; } catch { /* use automatic device selection */ }
-  if (cacheButton) cacheButton.disabled = true;
-  separationCancelRequested = false;
-  activeSeparationRequestId = window.crypto?.randomUUID
-    ? window.crypto.randomUUID().replaceAll('-', '')
-    : Array.from(window.crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
-  const requestId = activeSeparationRequestId;
-  syncTransformUi();
-  cancelButton.disabled = false;
-  cancelButton.classList.remove('hidden');
-  startSeparationProgressPolling(requestId);
-  const engineNames = { mdx: 'MDX', mdx_fast: 'MDX rapide', mdx_extra: 'MDX Extra', mdx_extra_fast: 'MDX Extra rapide', htdemucs: 'HTDemucs', htdemucs_fast: 'HTDemucs rapide', htdemucs_ft: 'HTDemucs FT', hdemucs_mmi: 'HDemucs MMI', htdemucs_6s: 'HTDemucs 6 pistes (expérimental)' };
-  status(t('status.separatingEngine', { engine: engineNames[engine] }), false, true);
-  const form = new FormData();
-  form.append('file', file);
-  form.append('mode', mode);
-  form.append('engine', engine);
-  form.append('device', computeDevice);
-  form.append('language', getLanguage());
-  form.append('request_id', requestId);
-
-  try {
-    status(t('status.uploadingProgress', { percent: 0 }), false, true);
-    const data = await uploadFormDataWithProgress('/api/separate', form, percent => {
-      status(percent >= 100 ? t('status.uploadReceived') : t('status.uploadingProgress', { percent }), false, true);
-    });
-    // The server is done separating. Do not keep showing its 100% state while
-    // the browser downloads and decodes the generated stems.
-    stopSeparationProgressPolling();
-    cancelButton.disabled = true;
-    cancelButton.classList.add('hidden');
-    const estimatedDecodedBytes = data.duration * 44_100 * 2 * 4 * Object.keys(data.stems).length;
-    const estimatedPeakDecodeBytes = estimatedDecodedBytes * (1 + 0.5 / Object.keys(data.stems).length);
-    if (estimatedPeakDecodeBytes > MAX_DECODED_STEM_BYTES) throw new StudioUiError('memory', t('status.decodeMemoryLimit'));
-
-    // Decoding completes before the mixer is rendered, preventing a half-ready UI.
-    ensureAudioContext();
-    clearMixerForReplacement();
-    status(getLanguage() === 'en' ? 'Loading separated tracks…' : 'Chargement des pistes séparées…', false, true);
-    const names = Object.keys(data.stems);
-    const decoded = [];
-    for (const name of names) {
-      const stemResponse = await fetch(`${data.stems[name]}?lang=${getLanguage()}`);
-      if (!stemResponse.ok) throw new StudioUiError('file', t('status.trackMissing', { track: t(stemInfo[name].titleKey) }));
-      const bytes = await stemResponse.arrayBuffer();
-      decoded.push([name, await getAudioContext().decodeAudioData(bytes)]);
-    }
-
-    // Keep the import screen quiet during separation; let the user review the
-    // analysis only when the separated audio is ready to enter the Studio.
-    await fileAnalysisPromise;
-    const analysisAccepted = currentAnalysisFile === file && musicAnalysisModal
-      ? await musicAnalysisModal.open()
-      : false;
-
-    currentJobId = data.jobId;
-    currentSourceName = file.name;
-    setPlaybackLabel(file.name.replace(/\.[^.]+$/, ''));
-    currentMode = mode;
-    currentEngine = engine;
-    activeProjectId = null;
-    updateStudioProjectButton();
-    projectDirty = false;
-    const detectedBpm = analysisAccepted ? Number($('#analysisBpm').value) : NaN;
-    const sourceBpm = Number.isFinite(detectedBpm) && detectedBpm >= 40 && detectedBpm <= 240 ? detectedBpm : null;
-    const sourceKey = analysisAccepted ? ($('#analysisKey').value || currentMusicAnalysis?.key || null) : null;
-    currentMixTransform = { tempoRatio: 1, pitchSemitones: 0, pitchTrack: defaultPitchTrack(decoded.map(([name]) => name)), sourceBpm, targetBpm: sourceBpm, sourceKey, targetKey: sourceKey };
-    renderedTransform = { ...currentMixTransform };
-    setTransformInputs(currentMixTransform);
-    if ($('#projectNameInput')) $('#projectNameInput').value = file.name.replace(/\.[^.]+$/, '');
-    decoded.forEach(([name, buffer]) => {
-      tracks[name] = buffer;
-      ensureAutomation(name, buffer.duration);
-    });
-    renderTracks(names);
-    undoHistory.reset();
-    setTransportState();
-    $('#mixer').classList.remove('hidden');
-    showAppPage('studio');
-    syncTransformUi();
-    requestAnimationFrame(() => {
-      decoded.forEach(([name, buffer]) => drawWaveform(name, buffer));
-      names.forEach(refreshAutomation);
-    });
-    $('#exportButton').disabled = false;
-    autosaveNotice('waiting');
-    const deviceName = data.device?.name || (data.device?.type === 'cuda' ? 'NVIDIA GPU' : 'CPU');
-    try { localStorage.setItem('audiosplit.lastDeviceUsed', deviceName); } catch { /* session status is still shown */ }
-    const deviceLabel = $('#separationDeviceLastUsed');
-    if (deviceLabel) deviceLabel.textContent = t('engine.deviceLastUsed', { device: deviceName });
-    status(t(data.cacheHit ? 'status.cachedOnDevice' : 'status.finishedOnDevice', { device: deviceName }));
-  } catch (error) {
-    const cancelled = error?.code === 'cancelled' || separationCancelRequested;
-    if (!cancelled) {
-      console.error('Audio separation failed.', error);
-      reportBrowserError(error, 'separation');
-    }
-    status(cancelled ? t('status.cancelled') : userFacingError(error, 'status.separationError'), !cancelled);
-  } finally {
-    stopSeparationProgressPolling();
-    activeSeparationRequestId = null;
-    syncTransformUi();
-    cancelButton.disabled = true;
-    cancelButton.classList.add('hidden');
-    button.disabled = !$('#fileInput').files[0];
-    if (cacheButton) cacheButton.disabled = false;
-  }
-}
-
-$('#cancelSeparationButton').onclick = async () => {
-  const button = $('#cancelSeparationButton'), requestId = activeSeparationRequestId;
-  if (!requestId || button.disabled) return;
-  button.disabled = true;
-  try {
-    await apiJson(`/api/separations/${requestId}/cancel?lang=${getLanguage()}`, { method: 'POST' });
-    separationCancelRequested = true;
-    status(t('status.canceling'), false, true);
-  } catch (error) {
-    console.error('Could not cancel separation.', error);
-    button.disabled = false;
-    status(userFacingError(error, 'status.cancelError'), true);
-  }
+const separationState = {
+  get currentAnalysisFile() { return currentAnalysisFile; },
+  get analysisPromise() { return analysisPromise; },
+  get musicAnalysisModal() { return musicAnalysisModal; },
+  get currentMusicAnalysis() { return currentMusicAnalysis; },
+  get currentJobId() { return currentJobId; }, set currentJobId(value) { currentJobId = value; },
+  get currentSourceName() { return currentSourceName; }, set currentSourceName(value) { currentSourceName = value; },
+  get currentMode() { return currentMode; }, set currentMode(value) { currentMode = value; },
+  get currentEngine() { return currentEngine; }, set currentEngine(value) { currentEngine = value; },
+  get activeProjectId() { return activeProjectId; }, set activeProjectId(value) { activeProjectId = value; },
+  get projectDirty() { return projectDirty; }, set projectDirty(value) { projectDirty = value; },
+  get currentMixTransform() { return currentMixTransform; }, set currentMixTransform(value) { currentMixTransform = value; },
+  get renderedTransform() { return renderedTransform; }, set renderedTransform(value) { renderedTransform = value; },
+  get activeSeparationRequestId() { return activeSeparationRequestId; }, set activeSeparationRequestId(value) { activeSeparationRequestId = value; },
+  get separationCancelRequested() { return separationCancelRequested; }, set separationCancelRequested(value) { separationCancelRequested = value; },
 };
+const { separateAudio, cancelSeparation } = createSeparationWorkflow({
+  state: separationState,
+  deps: {
+    confirmCurrentMixReplacement, normalizeSeparationEngine, getSavedSeparationEngine,
+    clearMixerForReplacement, defaultPitchTrack, setTransformInputs, renderTracks,
+    undoHistory, showAppPage, syncTransformUi, autosaveNotice, updateStudioProjectButton,
+  },
+});
+$('#cancelSeparationButton').onclick = cancelSeparation;
 
 $('#separateButton').onclick = () => { void separateAudio(); };
 $('#playButton').onclick = () => { trackCutStart = null; void playMix(); };

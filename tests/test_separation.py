@@ -283,7 +283,7 @@ def test_refinement_runs_again_from_the_saved_original(client, saved_project, fa
     assert set(result["stems"]) == {"vocals", "accompaniment"}
     command = fake_audio_tools[-1]
     assert command[command.index("--name") + 1] == "htdemucs_ft"
-    assert command[command.index("--overlap") + 1] == "0.35"
+    assert command[command.index("--overlap") + 1] == "0.5"
     assert client.get(result["stems"]["vocals"]).content == wav_bytes
     assert client.get(f"/api/library/projects/{saved_project['id']}").json()["engine"] == "mdx"
     assert client.post("/api/separations/refine", json={"jobId": uuid4().hex}).status_code == 404

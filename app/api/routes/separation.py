@@ -389,6 +389,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         if complete_stems(stem_dir, filenames.values()):
             job_stems[job_id] = stem_dir
             job_sources[job_id] = source
+            job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
             pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
             update_separation_state(request_id, status="completed", progress=100)
             return {"jobId": job_id, "cacheHit": True, "duration": duration, "device": {"type": device, "name": device_name}, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}

@@ -263,6 +263,11 @@ async function initializeModalComponents() {
     // Page routing is handled once by app.js after modal initialization.
     // Do not force the library page here: it would overwrite /studio/<project-id>
     // while a direct project URL is being restored.
+    // The library component is mounted asynchronously, so reveal the current
+    // route again after its DOM exists.
+    const path = location.pathname;
+    const page = path === '/projects' ? 'projects' : path === '/account' ? 'account' : path === '/studio' || path.startsWith('/studio/') ? 'studio' : path === '/' || path === '/home' ? 'home' : null;
+    if (page) showAppPage(page, { updateUrl: false, updateHash: false, allowEmptyStudio: page === 'studio' });
   } catch (error) {
     // A missing component should not block audio separation or mixing.
     console.error('Modal components could not be loaded.', error);

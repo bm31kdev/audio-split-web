@@ -205,6 +205,7 @@ async def run_demucs_with_progress(
             launch = partial(subprocess.Popen, command, stdout=log, stderr=subprocess.STDOUT, env=runtime_env, cwd=ROOT)
             process = await run_in_threadpool(launch)
             active_processes[request_id] = process
+            job_registry.set_process(request_id, process, generation=generation)
             update_separation_state(request_id, status="model_loading", progress=0, generation=generation)
 
             while process.poll() is None:
@@ -260,6 +261,7 @@ async def run_demucs_with_progress(
                 await run_in_threadpool(process.wait)
         finally:
             active_processes.pop(request_id, None)
+            job_registry.set_process(request_id, None, generation=generation)
 
     output = read_log_tail(log_path)
     was_cancelled = request_id in cancelled_separations

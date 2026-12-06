@@ -309,9 +309,8 @@ async def save_project(folder_id: str, payload: dict):
     payload = strip_transient_automation_fields(payload)
     parent = folder_path(folder_id)
     job_id = str(payload.get("jobId", ""))
-    record = job_registry.get(job_id)
-    source = record.source if record and record.source else job_sources.get(job_id)
-    stems = record.stems if record and record.stems else job_stems.get(job_id)
+    artifacts = job_registry.get_job_artifacts(job_id)
+    source, stems = artifacts[:2] if artifacts else (job_sources.get(job_id), job_stems.get(job_id))
     if not source or not is_storage_file(source) or not stems or not is_direct_storage_path(stems) or not stems.is_dir():
         raise StudioError(ErrorCode.FILE, status=404, messages=("La séparation n’est plus disponible. Relancez-la avant d’enregistrer.", "The separation is unavailable. Separate the track again before saving."))
     title = str(payload.get("name", "")).strip()

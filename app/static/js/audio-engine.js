@@ -258,10 +258,14 @@ export function createTrackNodes(context, source, name, cfg, destination) {
   const ducking = name !== 'vocals' ? createVoiceDucker(context, spatialOutput) : null;
   const meterAnalyser = context.createAnalyser();
   meterAnalyser.fftSize = 2048;
+  const dryOutput = context.createGain();
+  dryOutput.gain.value = 0;
+  source.connect(dryOutput);
+  dryOutput.connect(meterAnalyser);
   (ducking?.gain || spatialOutput).connect(meterAnalyser);
   meterAnalyser.connect(destination);
 
-  return { gain, panner, spatializer, meterAnalyser, meterSamples: new Float32Array(meterAnalyser.fftSize), effects: { eq, filters, smoothing, compressor, width, bassBoost, saturation, reverb, delay, ducking, ...modulationEffects } };
+  return { gain, panner, spatializer, dryOutput, meterAnalyser, meterSamples: new Float32Array(meterAnalyser.fftSize), effects: { eq, filters, smoothing, compressor, width, bassBoost, saturation, reverb, delay, ducking, ...modulationEffects } };
 }
 
 // A malformed saved effect must not silence every other track. Keep a small
@@ -299,9 +303,16 @@ function monitorPlaybackSignal() {
   const error = new Error('Audio playback started but produced no signal. Check the output device and track graph.');
   console.error('Audio playback produced no signal.', error);
   reportBrowserError(error, 'playback-silent');
+  let recovered = false;
+  for (const [name, nodes] of liveNodes) {
+    if (!nodes.dryOutput) continue;
+    const cfg = settings(name);
+    nodes.dryOutput.gain.setTargetAtTime(cfg.muted ? 0 : cfg.volume, audioCtx.currentTime, 0.015);
+    recovered = true;
+  }
   status(getLanguage() === 'en'
-    ? 'Playback started but no audio signal was detected. Check the output device and track settings.'
-    : 'La lecture a démarré mais aucun signal audio n’a été détecté. Vérifiez la sortie audio et les réglages des pistes.', true);
+    ? (recovered ? 'No signal was detected in the effect graph. Direct track playback was enabled.' : 'Playback started but no audio signal was detected. Check the output device and track settings.')
+    : (recovered ? 'Aucun signal n’a été détecté dans la chaîne d’effets. La lecture directe des pistes a été activée.' : 'La lecture a démarré mais aucun signal audio n’a été détecté. Vérifiez la sortie audio et les réglages des pistes.'), true);
 }
 export function updateTrackEffects(nodes, values, context, voiceLevel = 0) {
   updateThreeBandEq(nodes.effects.eq, values, context, true);

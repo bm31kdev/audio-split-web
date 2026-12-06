@@ -21,7 +21,7 @@ from ...config import (
 from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, is_cuda_out_of_memory, with_message
 from ...services.state import (
     active_processes, cancelled_separations, demucs_semaphore, job_sources, job_stems,
-    pending_stem_deliveries, separation_states,
+    pending_stem_deliveries, separation_states, job_registry,
 )
 from ...services.runtime import (
     acknowledge_stem_delivery, expire_stem_leases, measure_tree_bytes, probe_duration,
@@ -229,11 +229,12 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     request_id = request_id or uuid.uuid4().hex
     if not isinstance(request_id, str) or not safe_id(request_id):
         raise StudioError(ErrorCode.INVALID_REQUEST, language=language, technical="Invalid separation identifier.")
+    record = job_registry.register(request_id, status="preparing")
     if request_id in cancelled_separations:
         cancelled_separations.discard(request_id)
         update_separation_state(request_id, status="cancelled", progress=0)
         raise StudioError(ErrorCode.CANCELLED, language=language)
-    update_separation_state(request_id, status="preparing", progress=0)
+    update_separation_state(request_id, status="preparing", progress=0, generation=record.generation)
     # Validate the extension before creating a job folder on disk.
     suffix = Path(file.filename or "audio").suffix.lower()
     if suffix not in ALLOWED:

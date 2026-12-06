@@ -9,7 +9,6 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from .api.middleware.request_body import RequestBodyLimitMiddleware
 from .api.middleware.security import register_security_middleware
-from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .services import diagnostics
@@ -26,7 +25,11 @@ from .api.routes.transforms import router as transform_router
 
 @asynccontextmanager
 async def application_lifespan(_app: FastAPI):
-    recovered, discarded = await run_in_threadpool(project_routes.recover_interrupted_project_writes)
+    # Recovery only scans local project manifests and is intentionally kept
+    # synchronous here. Sending this short operation through AnyIO's worker
+    # pool makes Starlette's TestClient hang during lifespan startup on some
+    # Windows/AnyIO combinations.
+    recovered, discarded = project_routes.recover_interrupted_project_writes()
     project_routes.project_recovery_status = {"restored": recovered, "discarded": discarded}
     if recovered or discarded:
         logging.getLogger(__name__).info(

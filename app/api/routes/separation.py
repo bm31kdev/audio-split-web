@@ -219,8 +219,8 @@ async def refine_separation(payload: dict):
         if len(candidates) == 1:
             source = candidates[0]
     elif isinstance(job_id, str) and safe_id(job_id):
-        source = job_sources.get(job_id)
-        stem_dir = job_stems.get(job_id)
+        artifacts = job_registry.get_job_artifacts(job_id)
+        source, stem_dir = artifacts[:2] if artifacts else (job_sources.get(job_id), job_stems.get(job_id))
         if stem_dir:
             mode = (
                 "simple" if is_storage_file(stem_dir / "no_vocals.wav")

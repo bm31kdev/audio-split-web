@@ -383,6 +383,24 @@ def test_separate_play_export_and_reopen_project(checked_page, studio_url, wav_b
     expect(page.locator('[data-mute="vocals"]')).to_have_attribute("aria-pressed", "true")
 
 
+def test_studio_keyboard_shortcuts_seek_the_playhead(checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Shortcut test.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+    expect(page.locator("#musicAnalysisModal")).to_have_attribute("aria-hidden", "true")
+
+    playhead = page.locator('[data-playhead="vocals"]')
+    page.evaluate("document.activeElement.blur()")
+    page.keyboard.press("ArrowRight")
+    expect(playhead).to_have_attribute("aria-valuenow", "99")
+    page.keyboard.press("Home")
+    expect(playhead).to_have_attribute("aria-valuenow", "0")
+
+
 def test_spatial_route_stays_visible_when_bending_a_segment(checked_page, studio_url, wav_bytes):
     page = checked_page
     page.goto(f"{studio_url}/#home")

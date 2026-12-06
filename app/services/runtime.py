@@ -167,9 +167,11 @@ def update_separation_state(request_id: str, **values) -> None:
     # dictionary is updated below until all older routes have migrated.
     generation = values.pop("generation", None)
     job_registry.update(request_id, generation=generation, **values)
+    job_registry.prune()
     if request_id not in separation_states and len(separation_states) >= 128:
         for old_id, old_state in list(separation_states.items()):
-            if old_id not in active_processes and old_state.get("status") in {"completed", "failed", "cancelled"}:
+            old_record = job_registry.get(old_id)
+            if old_record is None and old_state.get("status") in {"completed", "failed", "cancelled"}:
                 separation_states.pop(old_id, None)
                 if len(separation_states) < 128:
                     break

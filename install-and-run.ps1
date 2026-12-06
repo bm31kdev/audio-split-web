@@ -336,6 +336,22 @@ function Test-PortAvailable([int]$port) {
     }
 }
 
+function Stop-AudioSplitInstances {
+    # A shortcut launch is a restart action: stop only AudioSplit uvicorn
+    # processes, never unrelated Python or PowerShell processes.
+    try {
+        $processes = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Name -in @('python.exe', 'pythonw.exe', 'uvicorn.exe') -and
+                [string]$_.CommandLine -match 'uvicorn\s+app\.main:app'
+            }
+        foreach ($process in $processes) {
+            Stop-Process -Id ([int]$process.ProcessId) -Force -ErrorAction SilentlyContinue
+        }
+        if ($processes) { Start-Sleep -Milliseconds 500 }
+    } catch { }
+}
+
 function Find-AudioSplitEndpoint {
     foreach ($port in 8000..8010) {
         $url = "http://127.0.0.1:$port"
@@ -375,38 +391,27 @@ function Open-AudioSplitPage([string]$url, [string]$chromePath) {
     }
 }
 
+Stop-AudioSplitInstances
 $endpoint = Find-AudioSplitEndpoint
 $chromePath = Get-AudioSplitChromePath
 Set-SetupStage "starting-server:$($endpoint.Port)"
 $serverPort = $endpoint.Port
-if ($endpoint.Reuse) {
-    Write-Host 'AudioSplit Studio is already running; opening the existing instance.' -ForegroundColor Yellow
-    Open-AudioSplitPage (Get-AudioSplitLaunchUrl $endpoint.Url) $chromePath
-    exit 0
+Write-Host "Starting AudioSplit Studio in the background at $($endpoint.Url)" -ForegroundColor Green
+$serverLogDirectory = Join-Path $env:LOCALAPPDATA 'AudioSplit Studio\logs'
+New-Item -ItemType Directory -Path $serverLogDirectory -Force | Out-Null
+$serverStdout = Join-Path $serverLogDirectory 'server-output.log'
+$serverStderr = Join-Path $serverLogDirectory 'server-error.log'
+$serverArguments = "-m uvicorn app.main:app --host 127.0.0.1 --port $serverPort"
+$serverProcess = Start-Process -FilePath $venvPython -ArgumentList $serverArguments -WorkingDirectory $workspace -WindowStyle Hidden -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr -PassThru
+$ready = $false
+for ($attempt = 0; $attempt -lt 60; $attempt++) {
+    if ($serverProcess.HasExited) { break }
+    if ((Test-AudioSplitServer $serverPort) -eq 'current') { $ready = $true; break }
+    Start-Sleep -Milliseconds 500
 }
-
-Write-Host "Opening AudioSplit Studio at $($endpoint.Url)" -ForegroundColor Green
-$browserJob = Start-Job -ArgumentList $endpoint.Url, $chromePath -ScriptBlock {
-    param($url, $chromePath)
-    for ($attempt = 0; $attempt -lt 60; $attempt++) {
-        try {
-            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 1
-            if ($response.StatusCode -eq 200) {
-                $launchUrl = "$($url.TrimEnd('/'))/?launch=$([guid]::NewGuid().ToString('N'))"
-                if ($chromePath -and (Test-Path -LiteralPath $chromePath -PathType Leaf)) {
-                    Start-Process -FilePath $chromePath -ArgumentList @('--new-tab', $launchUrl)
-                } else {
-                    Start-Process $launchUrl
-                }
-                return
-            }
-        } catch { }
-        Start-Sleep -Milliseconds 500
-    }
+if (-not $ready) {
+    if (-not $serverProcess.HasExited) { Stop-Process -Id $serverProcess.Id -Force -ErrorAction SilentlyContinue }
+    throw "AudioSplit Studio server did not start on port $serverPort. See $serverStderr."
 }
-try {
-    & $venvPython -m uvicorn app.main:app --host 127.0.0.1 --port $serverPort
-} finally {
-    Stop-Job $browserJob -ErrorAction SilentlyContinue
-    Remove-Job $browserJob -Force -ErrorAction SilentlyContinue
-}
+Set-SetupStage 'ready'
+Open-AudioSplitPage (Get-AudioSplitLaunchUrl $endpoint.Url) $chromePath

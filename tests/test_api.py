@@ -8,6 +8,7 @@ def test_home_static_assets_and_documented_routes(client):
     assert home.status_code == 200
     assert "AudioSplit Studio" in home.text
     assert client.get("/static/app.js").is_success
+    assert client.get("/logo/audiosplit-logo.png").headers["cache-control"] == "no-cache"
     for fragment in ("curve-reset-modal.html", "spatial-modal.html", "refine-modal.html"):
         assert client.get(f"/static/components/{fragment}").is_success
     assert home.headers["x-content-type-options"] == "nosniff"

@@ -1,4 +1,4 @@
-import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, MAX_EXPORT_WORKING_BYTES, WAV_RIFF_MAX_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, getAutomationPan, automationValue, combinedPan, disposeTrackNodes, createTrackNodes, updateTrackEffects, schedulePan, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, createMasterLimiter, effectTailSeconds, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, scheduleBinauralOrbit, updateSmoothingGraph } from './js/audio-engine.js';
+import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, startSeparationProgressPolling, stopSeparationProgressPolling, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, automationValue, disposeTrackNodes, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, ensureAutomation, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, uploadFormDataWithProgress, generateAutomationCurvePoints, updateSmoothingGraph } from './js/audio-engine.js';
 import { createAutomationEffectModal, createAccountModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js';
 import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js';
 import { libraryLabels } from './js/library-text.js';
@@ -7,9 +7,6 @@ import { snapshotTrackControls, savePayload, renderTracks, resetTrackCurves } fr
 import { reportBrowserError, StudioUiError, userFacingError } from './js/ui-errors.js';
 import { bindDiagnosticsButton } from './js/diagnostics-modal.js';
 import { lucideIcon } from './js/lucide.js';
-import { scheduleOfflineDeEsser } from './js/effects/de-esser.js';
-import { scheduleOfflineNoiseGate } from './js/effects/noise-gate.js';
-import { scheduleOfflineVoiceDucking } from './js/effects/voice-ducking.js';
 import { analyzeAudioFile, formatDbfs, formatDuration } from './js/music-analysis.js';
 import { enhanceStyledDropdowns } from './js/styled-dropdowns.js';
 import { getShortcutAction } from './js/keyboard-shortcuts.js';
@@ -24,6 +21,7 @@ import { setSmoothingOptions } from './js/features/smoothing-state.js';
 import { createCacheActions } from './js/features/cache-actions.js';
 import { createLocationRouting } from './js/features/location-routing.js';
 import { createLibraryView } from './js/features/library-view.js';
+import { createMixExporter } from './js/features/mix-export.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -478,23 +476,6 @@ function clearMixerForReplacement() {
   $('#tracks').replaceChildren();
   $('#exportButton').disabled = true;
 }
-function encodeWavInWorker(buffer, confirmPeak) {
-  const worker = new Worker(new URL('./js/wav-encoder-worker.js', import.meta.url), { type: 'module' });
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => new Float32Array(buffer.getChannelData(channel)));
-  return new Promise((resolve, reject) => {
-    worker.onmessage = async ({ data }) => {
-      if (Number.isFinite(data.peak)) {
-        try { worker.postMessage({ type: await confirmPeak(data.peak) ? 'continue' : 'cancel' }); }
-        catch (error) { worker.terminate(); reject(error); }
-        return;
-      }
-      worker.terminate();
-      if (data.error) reject(new Error(data.error)); else resolve(data);
-    };
-    worker.onerror = (event) => { worker.terminate(); reject(new Error(event.message || 'WAV encoding worker failed.')); };
-    worker.postMessage({ channels, sampleRate: buffer.sampleRate }, channels.map(channel => channel.buffer));
-  });
-}
 async function openProjectSavePanel() {
   if (!Object.keys(tracks).length) return;
   try {
@@ -514,79 +495,7 @@ async function openProjectSavePanel() {
     status(userFacingError(error, 'status.actionError'), true);
   }
 }
-async function exportMix() {
-  // OfflineAudioContext renders the current mix without recording speaker output.
-  if (!Object.keys(tracks).length) return;
-  const button = $('#exportButton');
-  if (button.disabled) return;
-  button.disabled = true;
-  try {
-    stop(); const duration = Math.max(...Object.values(tracks).map(b => b.duration)), rate = tracks.vocals.sampleRate;
-    const renderDuration = duration + effectTailSeconds(), renderLength = Math.ceil(renderDuration * rate);
-    const decodedBytes = Object.values(tracks).reduce((total, buffer) => total + buffer.length * buffer.numberOfChannels * 4, 0);
-    const renderBytes = renderLength * 2 * 4, wavBytes = renderLength * 2 * 2 + 44;
-    const workingBytes = decodedBytes + renderBytes * 2 + wavBytes * 2;
-    if (workingBytes > MAX_EXPORT_WORKING_BYTES) throw new StudioUiError('memory', t('status.exportMemoryLimit'));
-    if (wavBytes - 44 + 36 > WAV_RIFF_MAX_BYTES) throw new StudioUiError('file', t('status.exportTooLarge'));
-    const offline = new OfflineAudioContext(2, renderLength, rate), master = createMasterLimiter(offline);
-    const offlineNodes = new Map();
-    for (const [name, buffer] of Object.entries(tracks)) {
-      const source = offline.createBufferSource(), cfg = settings(name, 0), nodes = createTrackNodes(offline, source, name, cfg, master);
-      source.buffer = buffer;
-      schedulePan(nodes.panner, name, cfg, 0, 0, buffer.duration);
-      scheduleBinauralOrbit(nodes.spatializer, automationByTrack[name]?.spatial3d, 0, 0, buffer.duration, time => combinedPan(getAutomationPan(name, time), cfg));
-      source.start();
-      offlineNodes.set(name, nodes);
-    }
-    // Offline rendering has no animation frame, so schedule the vocal envelope in advance.
-    if (tracks.vocals) {
-      const vocalSettings = settings('vocals', 0);
-      const vocalGain = vocalSettings.muted ? 0 : vocalSettings.volume;
-      for (const [name, nodes] of offlineNodes) {
-        if (nodes.effects.ducking) scheduleOfflineVoiceDucking(nodes.effects.ducking, tracks.vocals, settings(name, 0).effects.ducking, offline, vocalGain);
-      }
-    }
-    for (const [name, nodes] of offlineNodes) if (nodes.effects.deEsser) scheduleOfflineDeEsser(nodes.effects.deEsser, tracks[name], settings(name, 0).effects.deEsser);
-    for (const [name, nodes] of offlineNodes) if (nodes.effects.gate) scheduleOfflineNoiseGate(nodes.effects.gate, tracks[name], settings(name, 0).effects.gate, offline);
-    // Schedule keyframed faders and processors on the same offline timeline as playback.
-    for (const [name, nodes] of offlineNodes) {
-      const lanes = automationByTrack[name]?.lanes || {};
-      if (lanes.volume?.length && tracks[name].duration > 0.02) {
-        const trackDuration = tracks[name].duration;
-        const sampleCount = Math.min(120_001, Math.max(2, Math.ceil(trackDuration * 60) + 1));
-        const curve = new Float32Array(sampleCount);
-        const base = settings(name, 0);
-        for (let index = 0; index < sampleCount; index += 1) {
-          const time = trackDuration * index / (sampleCount - 1);
-          curve[index] = base.muted ? 0 : settings(name, time).volume;
-        }
-        nodes.gain.gain.cancelScheduledValues(0);
-        nodes.gain.gain.setValueCurveAtTime(curve, 0, trackDuration);
-      }
-      const keyframeTimes = [...new Set(Object.entries(lanes).filter(([key]) => key !== 'volume').flatMap(([, points]) => points.map(point => Math.max(0, Math.min(tracks[name].duration, point.time)))))].sort((a, b) => a - b);
-      for (const time of keyframeTimes) updateTrackEffects(nodes, settings(name, time).effects, { currentTime: time }, 0);
-    }
-    status(t('status.rendering'));
-    const rendered = await offline.startRendering();
-    const result = await encodeWavInWorker(rendered, async peak => {
-      if (peak < 0.98) return true;
-      const peakDb = 20 * Math.log10(peak);
-      const formattedPeak = new Intl.NumberFormat(getLanguage() === 'en' ? 'en-US' : 'fr-FR', { maximumFractionDigits: 1 }).format(peakDb);
-      const dialogs = await getInteractionModal();
-      return dialogs.confirm({ title: t('interaction.exportWarningTitle'), description: t('status.exportPeakWarning', { peak: formattedPeak }), acceptLabel: t('interaction.exportAnyway'), cancelLabel: t('interaction.cancel') });
-    });
-    if (result.cancelled) { status(t('status.exportCancelled')); return; }
-    const url = URL.createObjectURL(result.blob), link = document.createElement('a');
-    link.href = url; link.download = 'audiosplit-mix-stereo.wav'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status(result.normalized ? t('status.exportedNormalized') : t('status.exported'));
-  } catch (error) {
-    console.error('Audio export failed.', error);
-    reportBrowserError(error, 'export');
-    status(userFacingError(error, 'status.exportError'), true);
-  } finally {
-    button.disabled = !Object.keys(tracks).length;
-  }
-}
+const { exportMix } = createMixExporter({ getInteractionModal });
 async function separateAudio() {
   const file = $('#fileInput').files[0];
   if (!file) return;

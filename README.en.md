@@ -73,10 +73,11 @@ Run the checks from PowerShell:
 
 ```powershell
 \.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-\.venv\Scripts\python.exe -m ruff check app
+\.venv\Scripts\python.exe -m ruff check app tests
+\.venv\Scripts\python.exe -m pytest -m "not slow"
 ```
 
-GitHub Actions runs Ruff and checks JavaScript syntax on pushes and pull requests.
+GitHub Actions runs Ruff, the fast pytest suite, and JavaScript syntax checks on pushes and pull requests. Tests marked `slow` are excluded by default.
 
 ## License
 

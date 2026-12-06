@@ -15,7 +15,7 @@ from ..config import ROOT, MAX_AUDIO_DURATION_SECONDS
 from ..errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
 from .project_store import is_direct_storage_path, is_storage_file
 from .state import (
-    active_processes, cache_operation_lock, cancelled_separations,
+    cache_operation_lock, cancelled_separations,
     pending_stem_deliveries, separation_states,
 )
 from .state import job_registry
@@ -206,7 +206,6 @@ async def run_demucs_with_progress(
         try:
             launch = partial(subprocess.Popen, command, stdout=log, stderr=subprocess.STDOUT, env=runtime_env, cwd=ROOT)
             process = await run_in_threadpool(launch)
-            active_processes[request_id] = process
             job_registry.set_process(request_id, process, generation=generation)
             update_separation_state(request_id, status="model_loading", progress=0, generation=generation)
 
@@ -262,7 +261,6 @@ async def run_demucs_with_progress(
                 process.kill()
                 await run_in_threadpool(process.wait)
         finally:
-            active_processes.pop(request_id, None)
             job_registry.set_process(request_id, None, generation=generation)
 
     output = read_log_tail(log_path)

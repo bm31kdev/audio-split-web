@@ -20,7 +20,7 @@ from ...config import (
 )
 from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, is_cuda_out_of_memory, with_message
 from ...services.state import (
-    active_processes, cancelled_separations, demucs_semaphore, job_sources, job_stems,
+    cancelled_separations, demucs_semaphore, job_sources, job_stems,
     pending_stem_deliveries, separation_states, job_registry,
 )
 from ...services.runtime import (
@@ -104,7 +104,7 @@ async def clear_cache(lang: str = "fr", force: bool = False):
     expire_stem_leases()
     active_statuses = {"preparing", "queued", "downloading_model", "model_loading", "running"}
     registry_active = job_registry.active()
-    if active_processes or any(record.status in active_statuses for record in registry_active):
+    if any(record.status in active_statuses for record in registry_active):
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # A confirmed cache action may clear stale delivery leases left by a
     # completed browser session; no active separation is allowed above.
@@ -164,7 +164,6 @@ def cancel_separation(request_id: str, lang: str = "fr"):
         cancelled_separations.pop()
     cancelled_separations.add(request_id)
     _, process = job_registry.request_cancel(request_id)
-    process = process or active_processes.get(request_id)
     if process and process.poll() is None:
         try:
             # Demucs can be inside a long-running native Torch call that does

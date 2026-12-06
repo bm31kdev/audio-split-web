@@ -92,7 +92,7 @@ def fake_audio_tools(monkeypatch, storage, wav_bytes):
             return CompletedProcess(command, 1, "", "Invalid audio")
         return CompletedProcess(command, 0, str(duration), "")
 
-    async def separate(command, request_id, source_dir, runtime_env):
+    async def separate(command, request_id, source_dir, runtime_env, *, generation=None):
         calls.append(command)
         source = Path(command[-1])
         model = command[command.index("--name") + 1]

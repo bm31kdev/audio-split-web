@@ -1044,12 +1044,12 @@ window.addEventListener('load', async () => {
   showAppPage(directProjectId ? 'studio' : pageFromLocation(), { updateUrl: !directProjectId, updateHash: !directProjectId, replace: true, allowEmptyStudio: Boolean(directProjectId) });
   if (!directProjectId) return;
   try {
-    await modalInitialization;
+    await modalInitialization.catch(error => console.warn('Modal initialization did not complete before direct project loading.', error));
     await openSavedProject(directProjectId);
   } catch (error) {
     console.error('Could not open project from URL.', error);
     status(userFacingError(error, 'status.actionError'), true);
-    showAppPage('projects');
+    showAppPage('studio', { updateUrl: false, allowEmptyStudio: true });
   }
 });
 setInterval(() => {

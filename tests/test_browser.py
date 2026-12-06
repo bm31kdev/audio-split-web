@@ -122,7 +122,7 @@ def test_network_save_errors_skip_the_secondary_openapi_probe(checked_page, stud
     page.route("**/openapi.json", lambda route: openapi_requests.append(route.request.url) or route.continue_())
     page.goto(f"{studio_url}/#home")
     message = page.evaluate("""async () => {
-      const { StudioUiError, userFacingError, reportBrowserError } = await import('/static/js/ui-errors.js?v=1.8.8');
+      const { StudioUiError, userFacingError, reportBrowserError } = await import('/static/js/ui-errors.js');
       const error = new StudioUiError('network');
       reportBrowserError(error, 'project');
       return userFacingError(error, 'status.actionError');

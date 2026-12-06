@@ -1,4 +1,4 @@
-import { getSmoothingOptions, setSmoothingOptions } from './smoothing-state.js?v=1.9.0';
+import { getSmoothingOptions, setSmoothingOptions } from './smoothing-state.js';
 
 export function createSmoothingControls({ getTrackCount, onChange, t }) {
   const modal = document.querySelector('#smoothTracksModal');

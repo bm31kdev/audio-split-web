@@ -1,7 +1,7 @@
-import { apiJson } from './audio-engine.js?v=1.9.16';
-import { applyTranslations, t } from './i18n.js?v=1.9.0';
-import { createAnimatedModal, loadComponent } from './modal-manager.js?v=1.7.15.18';
-import { supportsDiagnostics, userFacingError } from './ui-errors.js?v=1.7.15.18';
+import { apiJson } from './audio-engine.js';
+import { applyTranslations, t } from './i18n.js';
+import { createAnimatedModal, loadComponent } from './modal-manager.js';
+import { supportsDiagnostics, userFacingError } from './ui-errors.js';
 
 export function bindDiagnosticsButton(trigger, settingsTrigger, closeSettings, root) {
   let diagnosticsModal;

@@ -1,6 +1,18 @@
+from pathlib import Path
+
 import pytest
 
 from app.api.middleware import request_body
+
+
+def test_frontend_assets_do_not_use_independent_versioned_urls():
+    static_root = Path(__file__).resolve().parents[1] / "app" / "static"
+    versioned_assets = [
+        path.relative_to(static_root).as_posix()
+        for path in static_root.rglob("*")
+        if path.suffix in {".css", ".html", ".js"} and "?v=" in path.read_text(encoding="utf-8")
+    ]
+    assert versioned_assets == []
 
 
 def test_home_static_assets_and_documented_routes(client):
@@ -8,6 +20,7 @@ def test_home_static_assets_and_documented_routes(client):
     assert home.status_code == 200
     assert "AudioSplit Studio" in home.text
     assert client.get("/static/app.js").is_success
+    assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
     assert client.get("/logo/audiosplit-logo.png").headers["cache-control"] == "no-cache"
     for fragment in ("curve-reset-modal.html", "spatial-modal.html", "refine-modal.html"):
         assert client.get(f"/static/components/{fragment}").is_success

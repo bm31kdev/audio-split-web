@@ -146,13 +146,18 @@ def separation_status(request_id: str):
 def cancel_separation(request_id: str, lang: str = "fr"):
     if not safe_id(request_id):
         raise HTTPException(404, "Separation not found.")
-    state = separation_states.get(request_id, {})
+    record = job_registry.get(request_id)
+    state = {
+        "status": record.status,
+        "progress": record.progress,
+    } if record else separation_states.get(request_id, {})
     if state.get("status") in {"completed", "failed", "cancelled"}:
         raise with_message(ErrorCode.CONFLICT, lang, "Cette séparation est déjà terminée.", "This separation has already finished.")
     if request_id not in cancelled_separations and len(cancelled_separations) >= 128:
         cancelled_separations.pop()
     cancelled_separations.add(request_id)
-    process = active_processes.get(request_id)
+    _, process = job_registry.request_cancel(request_id)
+    process = process or active_processes.get(request_id)
     if process and process.poll() is None:
         try:
             # Demucs can be inside a long-running native Torch call that does
@@ -160,7 +165,12 @@ def cancel_separation(request_id: str, lang: str = "fr"):
             process.kill()
         except OSError:
             pass
-    update_separation_state(request_id, status="canceling", progress=state.get("progress", 0))
+    update_separation_state(
+        request_id,
+        status="canceling",
+        progress=state.get("progress", 0),
+        generation=record.generation if record else None,
+    )
     return {"accepted": True}
 
 

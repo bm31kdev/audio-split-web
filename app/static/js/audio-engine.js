@@ -112,12 +112,15 @@ export function automationValue(name, parameter, time, fallback) {
 }
 export function settings(name, offset = playheadOffset) {
   // Read the native controls on demand so live playback and offline export agree.
-  const rawVolume = +document.querySelector(`[data-control="${name}"][data-param="volume"]`).value;
+  const volumeControl = document.querySelector(`[data-control="${name}"][data-param="volume"]`);
+  const panControl = document.querySelector(`[data-control="${name}"][data-param="pan"]`);
+  const muteControl = document.querySelector(`[data-mute="${name}"]`);
+  const rawVolume = Number(volumeControl?.value ?? 100);
   const volume = automationValue(name, 'volume', offset, rawVolume) / 100;
-  const pan = +document.querySelector(`[data-control="${name}"][data-param="pan"]`).value / 100;
+  const pan = Number(panControl?.value ?? 0) / 100;
   const solo = document.querySelector(`[data-solo="${name}"]`)?.getAttribute('aria-pressed') === 'true';
   const anySolo = document.querySelector('[data-solo][aria-pressed="true"]') !== null;
-  const muted = document.querySelector(`[data-mute="${name}"]`).getAttribute('aria-pressed') === 'true';
+  const muted = muteControl?.getAttribute('aria-pressed') === 'true';
   const effects = { ...(effectsByTrack[name] || effectDefaults) };
   Object.keys(effects).forEach(key => { effects[key] = automationValue(name, key, offset, effects[key]); });
   return { volume, pan, solo, muted: muted || (anySolo && !solo), effects };
@@ -865,6 +868,7 @@ export function startPlaybackSources(offset = playheadOffset) {
     liveNodes.set(name, { source, ...nodes });
   }
   if (liveNodes.has('vocals')) voiceMeter = createVoiceMeter(audioCtx, liveNodes.get('vocals').gain);
+  if (!liveNodes.size) throw new Error('No decoded audio track is available for playback.');
 }
 export function createMasterLimiter(context) {
   const limiter = context.createDynamicsCompressor();

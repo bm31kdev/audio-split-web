@@ -1,4 +1,4 @@
-import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, automationValue, disposeTrackNodes, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, generateAutomationCurvePoints, updateSmoothingGraph } from './js/audio-engine.js';
+import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, disposeTrackNodes, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, generateAutomationCurvePoints, updateSmoothingGraph } from './js/audio-engine.js';
 import { createAutomationEffectModal, createAccountModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js';
 import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js';
 import { libraryLabels } from './js/library-text.js';
@@ -9,7 +9,6 @@ import { bindDiagnosticsButton } from './js/diagnostics-modal.js';
 import { lucideIcon } from './js/lucide.js';
 import { analyzeAudioFile, formatDbfs, formatDuration } from './js/music-analysis.js';
 import { enhanceStyledDropdowns } from './js/styled-dropdowns.js';
-import { getShortcutAction } from './js/keyboard-shortcuts.js';
 import { createUndoHistory } from './js/undo-history.js';
 import { createSpatialSceneModal } from './js/spatial-scene.js';
 import { createRefineModal } from './js/stem-refinement.js';
@@ -26,6 +25,7 @@ import { createProjectSaver } from './js/features/project-saver.js';
 import { createSpatialActions } from './js/features/spatial-actions.js';
 import { createRefinementWorkflow } from './js/features/refinement-workflow.js';
 import { createMixerReset } from './js/features/mixer-reset.js';
+import { createShortcutController } from './js/features/shortcut-controller.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -434,103 +434,13 @@ spatialActions = createSpatialActions({
   deps: { undoHistory, markProjectDirty },
 });
 
-function rememberActiveTrack(event) {
-  const target = event.target instanceof Element ? event.target : null;
-  const track = target?.closest('.track[data-track]');
-  if (track && tracks[track.dataset.track]) activeTrackName = track.dataset.track;
-}
-document.addEventListener('pointermove', event => {
-  lastPointerPosition = { x: event.clientX, y: event.clientY };
-  rememberActiveTrack(event);
-});
-document.addEventListener('pointerdown', event => {
-  lastPointerPosition = { x: event.clientX, y: event.clientY };
-  rememberActiveTrack(event);
-});
-document.addEventListener('focusin', rememberActiveTrack);
-document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.repeat || event.key === 'Escape') return;
-  const target = event.target instanceof HTMLElement ? event.target : null;
-  const action = getShortcutAction(event);
-  if (!action) return;
-  if (target?.closest('input, textarea, select, [contenteditable="true"], [role="slider"]')) return;
-  if (action === 'playPause' && target?.closest('button, a') && !target.closest('#playButton, #stopButton')) return;
-  if (document.querySelector('.fx-modal[aria-hidden="false"], .language-modal[aria-hidden="false"], .changelog-modal[aria-hidden="false"], .interaction-modal[aria-hidden="false"], .key-modal[aria-hidden="false"]')) return;
-  if ($('#studioPage')?.classList.contains('hidden') || $('#mixer')?.classList.contains('hidden') || !Object.keys(tracks).length) return;
-
-  if (action === 'vocalCut') {
-    event.preventDefault();
-    // Infer the active track from the pointer or the last track the user touched.
-    if (!playing || paused || !audioCtx) { trackCutStart = null; return; }
-    if (lastPointerPosition) rememberActiveTrack({ target: document.elementFromPoint(lastPointerPosition.x, lastPointerPosition.y) });
-    const trackName = activeTrackName || (Object.keys(tracks).length === 1 ? Object.keys(tracks)[0] : null);
-    if (!trackName) {
-      trackCutStart = null;
-      status(t('shortcuts.cutHoverRequired'));
-      return;
-    }
-    const targetTrack = tracks[trackName];
-    if (!targetTrack) {
-      trackCutStart = null;
-      status(t('shortcuts.cutTrackUnavailable', { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals') }), true);
-      return;
-    }
-    const duration = targetTrack.duration;
-    const now = Math.max(0, Math.min(duration, audioCtx.currentTime - playStartedAt));
-    if (trackCutStart === null || trackCutStart.track !== trackName) {
-      trackCutStart = { time: now, track: trackName };
-      document.querySelector(`[data-track="${trackName}"]`)?.classList.add('is-shortcut-cut-target');
-      window.setTimeout(() => document.querySelector(`[data-track="${trackName}"]`)?.classList.remove('is-shortcut-cut-target'), 900);
-      status(t('shortcuts.cutFirstPress', { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals') }));
-      return;
-    }
-
-    const start = trackCutStart.time;
-    trackCutStart = null;
-    const end = now;
-    if (end - start < 0.06) { status(t('shortcuts.cutTooShort')); return; }
-
-    const volumeInput = document.querySelector(`[data-control="${trackName}"][data-param="volume"]`);
-    const automation = automationByTrack[trackName];
-    if (!volumeInput || !automation) return;
-    automation.lanes ||= {};
-    const lane = automation.lanes.volume || [];
-    const baseAtStart = automationValue(trackName, 'volume', start, Number(volumeInput.value));
-    const baseAtEnd = automationValue(trackName, 'volume', end, Number(volumeInput.value));
-    const fade = Math.min(0.045, (end - start) / 3);
-    const cutPoints = [
-      { time: start, value: baseAtStart },
-      { time: start + fade, value: 0 },
-      { time: end - fade, value: 0 },
-      { time: end, value: baseAtEnd },
-    ];
-    automation.lanes.volume = lane.filter(point => point.time < start || point.time > end).concat(cutPoints).sort((a, b) => a.time - b.time);
-    automation.activeLane = 'volume';
-    automation.selected = automation.lanes.volume.indexOf(cutPoints[0]);
-    refreshAutomation(trackName);
-    markProjectDirty();
-    document.querySelector(`[data-track="${trackName}"]`)?.classList.add('is-shortcut-cut-target');
-    window.setTimeout(() => document.querySelector(`[data-track="${trackName}"]`)?.classList.remove('is-shortcut-cut-target'), 900);
-    status(t('shortcuts.cutAppliedTrack', { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals') }));
-  } else if (action === 'playPause') {
-    event.preventDefault();
-    trackCutStart = null;
-    void playMix();
-  } else if (action === 'seekBack10' || action === 'seekForward10') {
-    event.preventDefault();
-    const now = playing && !paused && audioCtx ? Math.max(0, audioCtx.currentTime - playStartedAt) : playheadOffset;
-    seekMix(now + (action === 'seekForward10' ? 10 : -10));
-  } else if (action === 'seekBack30' || action === 'seekForward30') {
-    event.preventDefault();
-    const now = playing && !paused && audioCtx ? Math.max(0, audioCtx.currentTime - playStartedAt) : playheadOffset;
-    seekMix(now + (action === 'seekForward30' ? 30 : -30));
-  } else if (action === 'goToStart') {
-    event.preventDefault();
-    seekMix(0);
-  } else if (action === 'goToEnd') {
-    event.preventDefault();
-    seekMix(timelineDuration());
-  }
+createShortcutController({
+  state: {
+    get activeTrackName() { return activeTrackName; }, set activeTrackName(value) { activeTrackName = value; },
+    get lastPointerPosition() { return lastPointerPosition; }, set lastPointerPosition(value) { lastPointerPosition = value; },
+    get trackCutStart() { return trackCutStart; }, set trackCutStart(value) { trackCutStart = value; },
+  },
+  deps: { markProjectDirty },
 });
 applyTranslations();
 setTransportState();

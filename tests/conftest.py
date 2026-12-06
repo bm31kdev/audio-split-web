@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.services import diagnostics, project_store, runtime, state
-from app.api.routes import projects as project_routes, separation as separation_routes, transforms as transform_routes
+from app.api.routes import project_archives, projects as project_routes, separation as separation_routes, transforms as transform_routes
 @pytest.fixture
 def storage(tmp_path, monkeypatch):
     dirs = SimpleNamespace(
@@ -28,7 +28,7 @@ def storage(tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", str(dirs.scratch))
     journal = diagnostics.TechnicalJournal(dirs.logs)
     monkeypatch.setattr(diagnostics, "journal", journal)
-    for module in (project_routes, project_store):
+    for module in (project_archives, project_routes, project_store):
         monkeypatch.setattr(module, "LIBRARY", dirs.library)
     for module in (project_routes, separation_routes):
         monkeypatch.setattr(module, "UPLOADS", dirs.uploads)

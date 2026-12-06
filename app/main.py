@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .services import diagnostics
 from .api.routes import projects as project_routes
-from .api.routes.project_archive_exports import router as project_archive_export_router
+from .api.routes.project_archives import router as project_archive_router
 from .config import ROOT
 from .api.routes.diagnostics import router as diagnostic_router
 from .errors import (
@@ -68,7 +68,7 @@ def app_shell():
 
 
 app.include_router(separation_router)
-app.include_router(project_archive_export_router)
+app.include_router(project_archive_router)
 app.include_router(project_router)
 app.include_router(transform_router)
 app.include_router(diagnostic_router)

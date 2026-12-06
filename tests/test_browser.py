@@ -91,7 +91,7 @@ def test_navigation_language_and_cache_confirmation(checked_page, studio_url, st
 def test_telegram_footer_link_is_available_in_both_languages(checked_page, studio_url):
     page = checked_page
     page.goto(f"{studio_url}/#home")
-    link = page.locator(".site-footer a")
+    link = page.locator('.site-footer a[href="https://t.me/audisplit"]')
     expect(link).to_have_attribute("href", "https://t.me/audisplit")
     expect(link).to_have_attribute("target", "_blank")
     expect(link).to_contain_text("Rejoindre sur Telegram")

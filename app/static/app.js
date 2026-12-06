@@ -25,6 +25,7 @@ import { createProjectLoader } from './js/features/project-loader.js';
 import { createProjectSaver } from './js/features/project-saver.js';
 import { createSpatialActions } from './js/features/spatial-actions.js';
 import { createRefinementWorkflow } from './js/features/refinement-workflow.js';
+import { createMixerReset } from './js/features/mixer-reset.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -355,31 +356,22 @@ projectSaver = createProjectSaver({
   },
   deps: { sameRenderParameters, updateStudioProjectButton, refreshLibrary, showAppPage },
 });
-function clearMixerForReplacement() {
-  // Release decoded buffers before loading a replacement so both mixes are
-  // never resident in memory at the same time.
-  stop();
-  undoHistory.reset();
-  Object.keys(tracks).forEach(name => delete tracks[name]);
-  Object.keys(effectsByTrack).forEach(name => delete effectsByTrack[name]);
-  Object.keys(automationByTrack).forEach(name => delete automationByTrack[name]);
-  setSmoothingOptions({});
-  projectServerUnavailable = false;
-  autosaveRetryDelay = 10_000;
-  nextAutosaveAt = 0;
-  currentJobId = null;
-  activeProjectId = null;
-  updateStudioProjectButton();
-  projectDirty = false;
-  currentMixTransform = { tempoRatio: 1, pitchSemitones: 0, sourceBpm: null, targetBpm: null };
-  renderedTransform = { ...currentMixTransform };
-  setTransformInputs(currentMixTransform);
-  $('#mixer').classList.add('hidden');
-  $('#transformPanel').classList.add('hidden');
-  transformModal?.close();
-  $('#tracks').replaceChildren();
-  $('#exportButton').disabled = true;
-}
+let mixerReset;
+function clearMixerForReplacement() { return mixerReset.clearMixerForReplacement(); }
+mixerReset = createMixerReset({
+  state: {
+    get projectServerUnavailable() { return projectServerUnavailable; }, set projectServerUnavailable(value) { projectServerUnavailable = value; },
+    get autosaveRetryDelay() { return autosaveRetryDelay; }, set autosaveRetryDelay(value) { autosaveRetryDelay = value; },
+    get nextAutosaveAt() { return nextAutosaveAt; }, set nextAutosaveAt(value) { nextAutosaveAt = value; },
+    set currentJobId(value) { currentJobId = value; },
+    set activeProjectId(value) { activeProjectId = value; },
+    set projectDirty(value) { projectDirty = value; },
+    get currentMixTransform() { return currentMixTransform; }, set currentMixTransform(value) { currentMixTransform = value; },
+    set renderedTransform(value) { renderedTransform = value; },
+    get transformModal() { return transformModal; },
+  },
+  deps: { undoHistory, updateStudioProjectButton, setTransformInputs },
+});
 const { exportMix } = createMixExporter({ getInteractionModal });
 const separationState = {
   get currentAnalysisFile() { return currentAnalysisFile; },

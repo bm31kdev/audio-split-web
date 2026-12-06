@@ -380,9 +380,13 @@ def test_separate_play_export_and_reopen_project(checked_page, studio_url, wav_b
     project_id = open_project.get_attribute("data-open-project")
     assert project_id
 
-    page.reload()
-    page.locator(f'[data-open-project="{project_id}"]').click()
+    page.goto(f"{studio_url}/studio/{project_id}")
     expect(page.locator("#mixer")).to_be_visible()
+    expect(page.locator("[data-track]")).to_have_count(len(track_names))
+    expect(page.locator('[data-mute="vocals"]')).to_have_attribute("aria-pressed", "true")
+    page.reload()
+    expect(page.locator("#mixer")).to_be_visible()
+    expect(page.locator("[data-track]")).to_have_count(len(track_names))
     expect(page.locator('[data-mute="vocals"]')).to_have_attribute("aria-pressed", "true")
 
 

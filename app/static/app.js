@@ -1039,7 +1039,10 @@ onLanguageChange(() => {
 const modalInitialization = initializeModalComponents();
 window.addEventListener('popstate', () => showAppPage(pageFromLocation(), { updateUrl: false, updateHash: false }));
 window.addEventListener('hashchange', () => showAppPage(pageFromLocation(), { updateUrl: true, updateHash: true, replace: true }));
-window.addEventListener('load', async () => {
+let initialRouteStarted = false;
+async function restoreInitialRoute() {
+  if (initialRouteStarted) return;
+  initialRouteStarted = true;
   const directProjectId = projectIdFromLocation();
   showAppPage(directProjectId ? 'studio' : pageFromLocation(), { updateUrl: !directProjectId, updateHash: !directProjectId, replace: true, allowEmptyStudio: Boolean(directProjectId) });
   if (!directProjectId) return;
@@ -1051,7 +1054,10 @@ window.addEventListener('load', async () => {
     status(userFacingError(error, 'status.actionError'), true);
     showAppPage('studio', { updateUrl: false, allowEmptyStudio: true });
   }
-});
+}
+window.addEventListener('DOMContentLoaded', restoreInitialRoute, { once: true });
+window.addEventListener('load', restoreInitialRoute, { once: true });
+if (document.readyState === 'interactive' || document.readyState === 'complete') void restoreInitialRoute();
 setInterval(() => {
   if (activeProjectId && projectDirty && !projectSaving && Date.now() >= nextAutosaveAt) void saveCurrentProject({ automatic: true });
 }, 10000);

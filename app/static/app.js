@@ -23,6 +23,7 @@ import { createLocationRouting } from './js/features/location-routing.js';
 import { createLibraryView } from './js/features/library-view.js';
 import { createMixExporter } from './js/features/mix-export.js';
 import { createSeparationWorkflow } from './js/features/separation-workflow.js';
+import { createProjectLoader } from './js/features/project-loader.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -301,93 +302,33 @@ async function renameLibraryItem(url, oldName) {
   try { await apiJson(url, { method: 'PATCH', body: JSON.stringify({ name: value.trim() }) }); await refreshLibrary(); }
   catch (error) { status(userFacingError(error, 'status.actionError'), true); }
 }
-async function confirmCurrentMixReplacement() {
-  if (transformBusy) {
-    status(getLanguage() === 'en' ? 'Wait for the tempo/pitch render to finish before replacing the current mix.' : 'Attendez la fin du rendu tempo/tonalité avant de remplacer le mix actuel.', true);
-    return false;
-  }
-  if (activeProjectId) {
-    if (!projectDirty) return true;
-    if (projectSaving) {
-      status(getLanguage() === 'en' ? 'The current project is still saving. Try again in a moment.' : 'Le projet actuel est encore en cours de sauvegarde. Réessayez dans un instant.', true);
-      return false;
-    }
-    return saveCurrentProject({ automatic: true });
-  }
-  if (currentJobId) {
-    const dialogs = await getInteractionModal();
-    return dialogs.confirm({ title: t('interaction.replaceTitle'), description: t('interaction.replaceMessage') });
-  }
-  return true;
-}
-async function openSavedProject(projectId) {
-  try {
-    if (!(await confirmCurrentMixReplacement())) return;
-    const project = await apiJson(`/api/library/projects/${projectId}`);
-    const decodedStemBytes = Object.values(project.stemDecodedBytes || {}).reduce((sum, value) => sum + Number(value || 0), 0);
-    const largestDownloadBytes = Math.max(0, ...Object.values(project.stemFileBytes || {}).map(value => Number(value || 0)));
-    if (decodedStemBytes + largestDownloadBytes > MAX_DECODED_STEM_BYTES) throw new StudioUiError('memory', t('status.decodeMemoryLimit'));
-    ensureAudioContext();
-    clearMixerForReplacement();
-    setSmoothingOptions(project.smoothing || {});
-    status(getLanguage() === 'en' ? 'Loading project audio…' : 'Chargement de l’audio du projet…');
-    const decoded = [];
-    for (const name of project.stems) {
-      const response = await fetch(project.audio[name]);
-      if (!response.ok) throw new StudioUiError('file', t('status.trackMissing', { track: t(stemInfo[name].titleKey) }));
-      const bytes = await response.arrayBuffer();
-      decoded.push([name, await getAudioContext().decodeAudioData(bytes)]);
-    }
-    currentMixTransform = { tempoRatio: 1, pitchSemitones: 0, sourceBpm: null, targetBpm: null, ...(project.transform || {}) };
-    currentMixTransform.pitchTrack = defaultPitchTrack(project.stems, currentMixTransform.pitchTrack);
-    decoded.forEach(([name, buffer]) => {
-      tracks[name] = buffer; effectsByTrack[name] = { ...effectDefaults, ...(project.effects?.[name] || {}) };
-      const curve = project.automation?.[name] || { points: [{ time: 0, pan: 0 }, { time: buffer.duration, pan: 0 }], selected: 0 };
-      const ratio = Number(currentMixTransform.tempoRatio) || 1;
-      // Saved automation points use the transformed timeline; restore source time before rendering it again.
-      const automationScale = time => time / ratio;
-      automationByTrack[name] = { ...curve, points: curve.points.map(point => ({ ...point, time: automationScale(point.time) })), lanes: Object.fromEntries(Object.entries(curve.lanes || {}).map(([parameter, points]) => [parameter, points.map(point => ({ ...point, time: automationScale(point.time) }))])) };
-    });
-    renderedTransform = { ...currentMixTransform, tempoRatio: 1, pitchSemitones: 0 };
-    setTransformInputs(currentMixTransform);
-    currentSourceName = project.sourceName || project.name;
-    setPlaybackLabel(project.name || currentSourceName);
-    currentMode = project.mode || 'simple'; currentEngine = normalizeSeparationEngine(project.engine || getSavedSeparationEngine());
-    document.querySelector(`input[name="splitMode"][value="${currentMode}"]`).checked = true;
-    currentJobId = null; activeProjectId = project.id; selectedFolderId = project.folderId || selectedFolderId; projectDirty = false;
-    updateStudioProjectButton();
-    $('#fileName').textContent = currentSourceName;
-    $('#projectNameInput').value = project.name;
-    renderTracks(project.stems, project.settings || {});
-    $('#mixer').classList.remove('hidden'); $('#exportButton').disabled = false;
-    setTransportState();
-    syncTransformUi();
-    if (!sameRenderParameters(currentMixTransform, renderedTransform)) {
-      status(getLanguage() === 'en' ? 'Restoring saved tempo and pitch settings…' : 'Restauration du tempo et de la tonalité du projet…');
-      try { await renderTransform(currentMixTransform); }
-      catch (error) {
-        reportBrowserError(error, 'transform');
-        const detail = userFacingError(error, 'transform.error');
-        currentMixTransform = { tempoRatio: 1, pitchSemitones: 0, sourceBpm: currentMixTransform.sourceBpm, targetBpm: currentMixTransform.sourceBpm, pitchTrack: currentMixTransform.pitchTrack };
-        renderedTransform = { ...currentMixTransform };
-        setTransformInputs(currentMixTransform);
-        syncTransformUi();
-        status(getLanguage() === 'en' ? `Saved tempo/pitch settings could not be restored: ${detail}. The original project audio is loaded.` : `Les réglages de tempo/tonalité n’ont pas pu être restaurés : ${detail}. L’audio original du projet est chargé.`, true);
-      }
-    }
-    autosaveNotice('ready');
-    requestAnimationFrame(() => { project.stems.forEach(name => drawWaveform(name, tracks[name])); project.stems.forEach(refreshAutomation); });
-    showAppPage('studio', { updateUrl: false });
-    const canonicalProjectPath = `/studio/${encodeURIComponent(project.id)}`;
-    if (location.pathname !== canonicalProjectPath) navigateToProject(project.id);
-    status(getLanguage() === 'en' ? 'Project loaded from local storage.' : 'Projet chargé depuis le stockage local.');
-    undoHistory.reset();
-  } catch (error) {
-    console.error('Could not load local project.', error);
-    reportBrowserError(error, 'project');
-    status(userFacingError(error, 'status.actionError'), true);
-  }
-}
+let projectLoader;
+function confirmCurrentMixReplacement() { return projectLoader.confirmCurrentMixReplacement(); }
+function openSavedProject(projectId) { return projectLoader.openSavedProject(projectId); }
+projectLoader = createProjectLoader({
+  state: {
+    get transformBusy() { return transformBusy; },
+    get projectSaving() { return projectSaving; },
+    get activeProjectId() { return activeProjectId; },
+    get projectDirty() { return projectDirty; },
+    get currentJobId() { return currentJobId; },
+    get currentMixTransform() { return currentMixTransform; }, set currentMixTransform(value) { currentMixTransform = value; },
+    get renderedTransform() { return renderedTransform; }, set renderedTransform(value) { renderedTransform = value; },
+    get currentSourceName() { return currentSourceName; }, set currentSourceName(value) { currentSourceName = value; },
+    get currentMode() { return currentMode; }, set currentMode(value) { currentMode = value; },
+    get currentEngine() { return currentEngine; }, set currentEngine(value) { currentEngine = value; },
+    set currentJobId(value) { currentJobId = value; },
+    set activeProjectId(value) { activeProjectId = value; },
+    set projectDirty(value) { projectDirty = value; },
+    get selectedFolderId() { return selectedFolderId; }, set selectedFolderId(value) { selectedFolderId = value; },
+  },
+  deps: {
+    getInteractionModal, saveCurrentProject, normalizeSeparationEngine, getSavedSeparationEngine,
+    clearMixerForReplacement, defaultPitchTrack, updateStudioProjectButton, renderTracks,
+    setTransformInputs, syncTransformUi, sameRenderParameters, renderTransform,
+    showAppPage, navigateToProject, undoHistory,
+  },
+});
 async function saveCurrentProject({ automatic = false } = {}) {
   if (transformBusy) {
     status(getLanguage() === 'en' ? 'Wait for the tempo/pitch render to finish before saving.' : 'Attendez la fin du rendu tempo/tonalité avant d’enregistrer.', true);

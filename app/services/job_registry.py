@@ -40,6 +40,7 @@ class JobRegistry:
     def __init__(self, *, max_records: int = 128, retention_seconds: float = 3600.0):
         self._lock = threading.RLock()
         self._records: dict[str, JobRecord] = {}
+        self._deliveries: dict[str, tuple[set[str], float]] = {}
         self._max_records = max_records
         self._retention_seconds = retention_seconds
 

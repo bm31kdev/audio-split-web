@@ -24,6 +24,7 @@ import { createSeparationWorkflow } from './js/features/separation-workflow.js';
 import { createProjectLoader } from './js/features/project-loader.js';
 import { createProjectSaver } from './js/features/project-saver.js';
 import { createSpatialActions } from './js/features/spatial-actions.js';
+import { createRefinementWorkflow } from './js/features/refinement-workflow.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -410,39 +411,28 @@ $('#separateButton').onclick = () => { void separateAudio(); };
 $('#playButton').onclick = () => { trackCutStart = null; void playMix(); };
 $('#stopButton').onclick = () => { trackCutStart = null; stop(); };
 $('#exportButton').onclick = exportMix;
-function getRefineSource() {
-  if ((!currentJobId && !activeProjectId) || transformBusy || activeSeparationRequestId) return null;
-  const projectIsSource = Boolean(activeProjectId && !currentJobId);
-  const base = currentJobId ? `/api/jobs/${currentJobId}` : `/api/library/projects/${activeProjectId}`;
-  return {
-    projectId: projectIsSource ? activeProjectId : null,
-    jobId: currentJobId || null,
-    saveProjectId: activeProjectId,
-    audio: Object.fromEntries(Object.keys(tracks).map(name => [name, `${base}/${name}`])),
-  };
-}
-
-async function applyRefinedStems(result, source) {
-  const current = getRefineSource();
-  if (!current || current.projectId !== source.projectId || current.jobId !== source.jobId || current.saveProjectId !== source.saveProjectId
-      || !sameRenderParameters(renderedTransform, currentMixTransform)) throw new StudioUiError('conflict', t('refine.sourceChanged'));
-  if (projectSaving || (activeProjectId && projectDirty && !(await saveCurrentProject({ automatic: true })))) {
-    throw new StudioUiError('conflict', t('refine.savePending'));
-  }
-  if (!(await renderTransform(currentMixTransform, { sourceJobId: result.jobId }))) throw new Error(t('refine.error'));
-  const sourceProjectId = source.saveProjectId || source.projectId;
-  currentJobId = result.jobId;
-  currentEngine = 'htdemucs_ft';
-  activeProjectId = sourceProjectId || null;
-  if (sourceProjectId) {
-    const originalFolder = libraryData.folders.find(folder => folder.projects.some(project => project.id === sourceProjectId));
-    if (originalFolder) selectedFolderId = originalFolder.id;
-  }
-  updateStudioProjectButton();
-  undoHistory.reset();
-  markProjectDirty();
-  status(t('refine.applied'));
-}
+let refinementWorkflow;
+function getRefineSource() { return refinementWorkflow.getRefineSource(); }
+function applyRefinedStems(result, source) { return refinementWorkflow.applyRefinedStems(result, source); }
+refinementWorkflow = createRefinementWorkflow({
+  state: {
+    get currentJobId() { return currentJobId; }, set currentJobId(value) { currentJobId = value; },
+    get activeProjectId() { return activeProjectId; }, set activeProjectId(value) { activeProjectId = value; },
+    get transformBusy() { return transformBusy; },
+    get activeSeparationRequestId() { return activeSeparationRequestId; },
+    get currentMixTransform() { return currentMixTransform; },
+    get renderedTransform() { return renderedTransform; },
+    get projectSaving() { return projectSaving; },
+    get projectDirty() { return projectDirty; },
+    set currentEngine(value) { currentEngine = value; },
+    get libraryData() { return libraryData; },
+    set selectedFolderId(value) { selectedFolderId = value; },
+  },
+  deps: {
+    sameRenderParameters, saveCurrentProject, renderTransform,
+    updateStudioProjectButton, undoHistory, markProjectDirty,
+  },
+});
 
 let spatialActions;
 function transformMixTo8D(options) { return spatialActions.transformMixTo8D(options); }

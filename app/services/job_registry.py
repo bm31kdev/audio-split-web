@@ -91,6 +91,14 @@ class JobRegistry:
     def set_artifacts(self, request_id: str, *, source: Path, stems: Path, generation: int | None = None) -> bool:
         return self.update(request_id, generation=generation, source=source, stems=stems)
 
+    def set_delivery(self, job_id: str, stems: set[str], expires_at: float) -> None:
+        with self._lock:
+            self._deliveries[job_id] = (set(stems), expires_at)
+
+    def has_deliveries(self) -> bool:
+        with self._lock:
+            return bool(self._deliveries)
+
     def active(self) -> list[JobRecord]:
         with self._lock:
             return [self._copy(record) for record in self._records.values() if record.status not in TERMINAL_STATUSES]

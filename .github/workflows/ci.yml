@@ -27,8 +27,8 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install Ruff
-        run: python -m pip install ruff
+      - name: Install development dependencies
+        run: python -m pip install -r requirements-dev.txt
 
       - name: Lint Python with Ruff
         run: python -m ruff check app

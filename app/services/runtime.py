@@ -209,7 +209,8 @@ async def run_demucs_with_progress(
             update_separation_state(request_id, status="model_loading", progress=0, generation=generation)
 
             while process.poll() is None:
-                if request_id in cancelled_separations:
+                record = job_registry.get(request_id)
+                if (record and record.cancel_requested) or request_id in cancelled_separations:
                     try:
                         process.kill()
                     except OSError:
@@ -264,16 +265,18 @@ async def run_demucs_with_progress(
             job_registry.set_process(request_id, None, generation=generation)
 
     output = read_log_tail(log_path)
-    was_cancelled = request_id in cancelled_separations
+    record = job_registry.get(request_id)
+    was_cancelled = bool(record and record.cancel_requested) or request_id in cancelled_separations
     if was_cancelled:
         cancelled_separations.discard(request_id)
-        update_separation_state(request_id, status="cancelled", progress=0)
+        job_registry.clear_cancel(request_id, generation=generation)
+        update_separation_state(request_id, status="cancelled", progress=0, generation=generation)
     elif timed_out:
-        update_separation_state(request_id, status="failed", error="timeout")
+        update_separation_state(request_id, status="failed", error="timeout", generation=generation)
     elif process is not None and process.returncode == 0:
-        update_separation_state(request_id, status="finalizing", progress=99)
+        update_separation_state(request_id, status="finalizing", progress=99, generation=generation)
     else:
-        update_separation_state(request_id, status="failed", error="demucs")
+        update_separation_state(request_id, status="failed", error="demucs", generation=generation)
     return (process.returncode if process is not None else 1), output, was_cancelled, timed_out
 
 

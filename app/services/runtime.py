@@ -188,7 +188,10 @@ def extract_demucs_progress_values(output: str) -> list[int]:
     return [max(0, min(100, int(value))) for value in percentages]
 
 
-async def run_demucs_with_progress(command: list[str], request_id: str, source_dir: Path, runtime_env: dict) -> tuple[int, str, bool, bool]:
+async def run_demucs_with_progress(
+    command: list[str], request_id: str, source_dir: Path, runtime_env: dict,
+    *, generation: int | None = None,
+) -> tuple[int, str, bool, bool]:
     """Run Demucs as a cancellable process and retain bounded progress output."""
     log_path = source_dir / "demucs.log"
     process = None
@@ -202,7 +205,7 @@ async def run_demucs_with_progress(command: list[str], request_id: str, source_d
             launch = partial(subprocess.Popen, command, stdout=log, stderr=subprocess.STDOUT, env=runtime_env, cwd=ROOT)
             process = await run_in_threadpool(launch)
             active_processes[request_id] = process
-            update_separation_state(request_id, status="model_loading", progress=0)
+            update_separation_state(request_id, status="model_loading", progress=0, generation=generation)
 
             while process.poll() is None:
                 if request_id in cancelled_separations:
@@ -242,20 +245,12 @@ async def run_demucs_with_progress(command: list[str], request_id: str, source_d
                         current_bar = progress_values[-1]
                         combined = (completed_bars * 100 + current_bar) / model_count
                         audio_progress = max(audio_progress, max(0, min(99, int(combined))))
-                    update_separation_state(
-                        request_id,
-                        status="running",
-                        progress=audio_progress,
-                    )
+                    update_separation_state(request_id, status="running", progress=audio_progress, generation=generation)
                 elif "downloading:" in output.lower() or "downloaded " in output.lower():
                     progress = extract_demucs_progress(output)
-                    update_separation_state(
-                        request_id,
-                        status="downloading_model",
-                        progress=max(0, min(99, progress)) if progress is not None else 0,
-                    )
+                    update_separation_state(request_id, status="downloading_model", progress=max(0, min(99, progress)) if progress is not None else 0, generation=generation)
                 else:
-                    update_separation_state(request_id, status="model_loading", progress=0)
+                    update_separation_state(request_id, status="model_loading", progress=0, generation=generation)
                 await asyncio.sleep(0.35)
 
             try:

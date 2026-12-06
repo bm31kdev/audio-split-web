@@ -461,8 +461,8 @@ def stem(job_id: str, stem: str, lang: str = "fr"):
     if stem not in {"vocals", "accompaniment", "drums", "bass", "guitar", "piano", "other"} or not safe_id(job_id):
         raise HTTPException(404)
     filename = "no_vocals.wav" if stem == "accompaniment" else f"{stem}.wav"
-    record = job_registry.get(job_id)
-    stem_dir = record.stems if record and record.stems else job_stems.get(job_id)
+    artifacts = job_registry.get_job_artifacts(job_id)
+    stem_dir = artifacts[1] if artifacts else job_stems.get(job_id)
     if not stem_dir:
         raise StudioError(ErrorCode.FILE, status=404, language=lang, technical="The separated track is no longer cached.")
     path = stem_dir / filename

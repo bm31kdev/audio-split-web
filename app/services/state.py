@@ -2,7 +2,6 @@ import asyncio
 from .job_registry import JobRegistry
 
 # Process-local state is intentionally ephemeral; project data lives in JSON files.
-cancelled_separations: set[str] = set()
 demucs_semaphore = asyncio.Semaphore(1)
 cache_operation_lock = asyncio.Lock()
 

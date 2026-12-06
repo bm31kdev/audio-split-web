@@ -20,7 +20,7 @@ from ...config import (
 )
 from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, is_cuda_out_of_memory, with_message
 from ...services.state import (
-    cancelled_separations, demucs_semaphore,
+    demucs_semaphore,
     job_registry,
 )
 from ...services.runtime import (
@@ -130,14 +130,14 @@ def separation_status(request_id: str):
     if not safe_id(request_id):
         raise HTTPException(404, "Separation not found.")
     record = job_registry.get(request_id)
+    if record and record.cancel_requested and record.status == "cancelled":
+        return {"status": "canceling", "progress": record.progress}
     state = {
         "status": record.status,
         "progress": record.progress,
         "generation": record.generation,
         **record.metadata,
     } if record else None
-    if state is None and request_id in cancelled_separations:
-        return {"status": "canceling", "progress": 0}
     if state is None:
         # The browser starts polling before the multipart upload has finished.
         # FastAPI only enters the upload handler after parsing that body, so a
@@ -155,11 +155,13 @@ def cancel_separation(request_id: str, lang: str = "fr"):
         "status": record.status,
         "progress": record.progress,
     } if record else {}
-    if state.get("status") in {"completed", "failed", "cancelled"}:
+    if state.get("status") in {"completed", "failed", "cancelled"} and not (
+        record and record.status == "cancelled" and record.cancel_requested
+    ):
         raise with_message(ErrorCode.CONFLICT, lang, "Cette séparation est déjà terminée.", "This separation has already finished.")
-    if request_id not in cancelled_separations and len(cancelled_separations) >= 128:
-        cancelled_separations.pop()
-    cancelled_separations.add(request_id)
+    before_start = record is None
+    if before_start:
+        record = job_registry.register(request_id, status="cancelled")
     _, process = job_registry.request_cancel(request_id)
     if process and process.poll() is None:
         try:
@@ -170,9 +172,9 @@ def cancel_separation(request_id: str, lang: str = "fr"):
             pass
     update_separation_state(
         request_id,
-        status="canceling",
+        status="cancelled" if before_start else "canceling",
         progress=state.get("progress", 0),
-        generation=record.generation if record else None,
+        generation=record.generation,
     )
     return {"accepted": True}
 
@@ -243,11 +245,12 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     request_id = request_id or uuid.uuid4().hex
     if not isinstance(request_id, str) or not safe_id(request_id):
         raise StudioError(ErrorCode.INVALID_REQUEST, language=language, technical="Invalid separation identifier.")
-    record = job_registry.register(request_id, status="preparing")
-    if request_id in cancelled_separations:
-        cancelled_separations.discard(request_id)
-        update_separation_state(request_id, status="cancelled", progress=0)
+    previous = job_registry.get(request_id)
+    if previous and previous.cancel_requested:
+        job_registry.clear_cancel(request_id, generation=previous.generation)
+        update_separation_state(request_id, status="cancelled", progress=0, generation=previous.generation)
         raise StudioError(ErrorCode.CANCELLED, language=language)
+    record = job_registry.register(request_id, status="preparing")
     update_separation_state(request_id, status="preparing", progress=0, generation=record.generation)
     # Validate the extension before creating a job folder on disk.
     suffix = Path(file.filename or "audio").suffix.lower()
@@ -323,10 +326,10 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     except BaseException:
         discard_generated_directory(UPLOADS, source_dir)
         raise
-    if request_id in cancelled_separations:
-        cancelled_separations.discard(request_id)
+    if job_registry.is_cancel_requested(request_id, generation=record.generation):
+        job_registry.clear_cancel(request_id, generation=record.generation)
         discard_generated_directory(UPLOADS, source_dir)
-        update_separation_state(request_id, status="cancelled", progress=0)
+        update_separation_state(request_id, status="cancelled", progress=0, generation=record.generation)
         raise StudioError(ErrorCode.CANCELLED, language=language)
 
     # All options use official, non-quantized Demucs checkpoints that work
@@ -375,10 +378,10 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     )
     update_separation_state(request_id, status="queued", progress=0)
     async with demucs_semaphore:
-        if request_id in cancelled_separations:
-            cancelled_separations.discard(request_id)
+        if job_registry.is_cancel_requested(request_id, generation=record.generation):
+            job_registry.clear_cancel(request_id, generation=record.generation)
             discard_generated_directory(UPLOADS, source_dir)
-            update_separation_state(request_id, status="cancelled", progress=0)
+            update_separation_state(request_id, status="cancelled", progress=0, generation=record.generation)
             raise StudioError(ErrorCode.CANCELLED, language=language)
         # Another request may have finished this exact track while this one waited.
         if complete_stems(stem_dir, filenames.values()):

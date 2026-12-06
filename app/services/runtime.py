@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from ..config import ROOT, MAX_AUDIO_DURATION_SECONDS
 from ..errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
 from .project_store import is_direct_storage_path, is_storage_file
-from .state import cache_operation_lock, cancelled_separations, job_registry
+from .state import cache_operation_lock, job_registry
 
 def serialized_cache_operation(endpoint):
     """Keep cache deletion from racing an import, separation, or project copy."""
@@ -186,7 +186,7 @@ async def run_demucs_with_progress(
             update_separation_state(request_id, status="model_loading", progress=0, generation=generation)
 
             while process.poll() is None:
-                if job_registry.is_cancel_requested(request_id, generation=generation) or request_id in cancelled_separations:
+                if job_registry.is_cancel_requested(request_id, generation=generation):
                     try:
                         process.kill()
                     except OSError:
@@ -241,9 +241,8 @@ async def run_demucs_with_progress(
 
     output = read_log_tail(log_path)
     record = job_registry.get(request_id)
-    was_cancelled = bool(record and record.cancel_requested) or request_id in cancelled_separations
+    was_cancelled = bool(record and record.cancel_requested)
     if was_cancelled:
-        cancelled_separations.discard(request_id)
         job_registry.clear_cancel(request_id, generation=generation)
         update_separation_state(request_id, status="cancelled", progress=0, generation=generation)
     elif timed_out:

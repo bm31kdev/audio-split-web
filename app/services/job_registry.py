@@ -40,6 +40,7 @@ class JobRegistry:
     def __init__(self, *, max_records: int = 128, retention_seconds: float = 3600.0):
         self._lock = threading.RLock()
         self._records: dict[str, JobRecord] = {}
+        self._artifacts: dict[str, tuple[Path, Path, str]] = {}
         self._deliveries: dict[str, tuple[set[str], float]] = {}
         self._max_records = max_records
         self._retention_seconds = retention_seconds
@@ -95,6 +96,14 @@ class JobRegistry:
 
     def set_artifacts(self, request_id: str, *, source: Path, stems: Path, generation: int | None = None) -> bool:
         return self.update(request_id, generation=generation, source=source, stems=stems)
+
+    def set_job_artifacts(self, job_id: str, request_id: str, *, source: Path, stems: Path) -> None:
+        with self._lock:
+            self._artifacts[job_id] = (source, stems, request_id)
+
+    def get_job_artifacts(self, job_id: str) -> tuple[Path, Path, str] | None:
+        with self._lock:
+            return self._artifacts.get(job_id)
 
     def set_delivery(self, job_id: str, stems: set[str], expires_at: float) -> None:
         with self._lock:

@@ -23,6 +23,7 @@ import { createModalSetup } from './js/features/modal-setup.js';
 import { setSmoothingOptions } from './js/features/smoothing-state.js';
 import { createCacheActions } from './js/features/cache-actions.js';
 import { createLocationRouting } from './js/features/location-routing.js';
+import { createLibraryView } from './js/features/library-view.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -252,7 +253,6 @@ window.addEventListener('audiosplit:project-dirty', () => {
   projectDirty = true; projectRevision += 1; autosaveNotice(activeProjectId ? (projectServerUnavailable ? 'networkError' : 'dirty') : 'waiting');
 });
 
-const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 function formatBytes(value) { let size = Number(value || 0), unit = 'B'; for (const next of ['KiB', 'MiB', 'GiB']) { if (size < 1024) break; size /= 1024; unit = next; } return `${size.toFixed(unit === 'B' ? 0 : 1)} ${unit}`; }
 function normalizeSeparationEngine(engine) {
   const legacyAliases = { fast: 'mdx', studio: 'htdemucs' };
@@ -262,98 +262,39 @@ function getSavedSeparationEngine() {
   try { return normalizeSeparationEngine(localStorage.getItem('audiosplit.separationEngine') || 'mdx'); }
   catch { return 'mdx'; }
 }
-function libraryActionIcon(action) {
-  const names = { open: 'folder-open', duplicate: 'copy', export: 'download', rename: 'pencil', delete: 'trash-2' };
-  return lucideIcon(names[action], { size: 17 });
-}
 let libraryData = { folders: [] }, selectedFolderId = null;
+let libraryView;
+function renderLibrary() { return libraryView.renderLibrary(); }
 function updateStudioProjectButton() {
   const button = $('#saveMixAsProjectButton');
   const label = button?.querySelector('span');
   if (label) label.textContent = activeProjectId ? libraryLabels().manageProject : libraryLabels().saveFromStudio;
 }
+const libraryViewState = {
+  get libraryData() { return libraryData; },
+  get selectedFolderId() { return selectedFolderId; },
+  set selectedFolderId(value) { selectedFolderId = value; },
+  get activeProjectId() { return activeProjectId; },
+  set activeProjectId(value) { activeProjectId = value; },
+  get currentJobId() { return currentJobId; },
+  set currentJobId(value) { currentJobId = value; },
+  get projectDirty() { return projectDirty; },
+  set projectDirty(value) { projectDirty = value; },
+};
+libraryView = createLibraryView({
+  state: libraryViewState,
+  deps: {
+    $, libraryLabels, getLanguage, t, formatBytes, updateStudioProjectButton, tracks,
+    apiJson, getInteractionModal, userFacingError, status, lucideIcon,
+    renameLibraryItem, refreshLibrary, openSavedProject, saveCurrentProject,
+  },
+});
 async function refreshLibrary() {
   libraryData = await apiJson('/api/library');
   if (!libraryData.folders.some(folder => folder.id === selectedFolderId)) selectedFolderId = libraryData.folders[0]?.id || null;
   renderLibrary();
 }
-function renderLibrary() {
-  const labels = libraryLabels(), workspace = $('#libraryWorkspace'), select = $('#saveFolderSelect');
-  const warnings = libraryData.warnings || [];
-  const recovery = libraryData.recovery || {};
-  const warningHtml = warnings.length ? `<p class="library-warning" role="alert">${getLanguage() === 'en' ? `${warnings.length} local item${warnings.length === 1 ? '' : 's'} could not be read. A manifest backup was checked when available.` : `${warnings.length} élément${warnings.length === 1 ? '' : 's'} local${warnings.length === 1 ? '' : 'aux'} n’a pu être lu. Une sauvegarde de manifeste a été essayée lorsqu’elle était disponible.`}</p>` : '';
-  const recoveryHtml = recovery.restored ? `<p class="library-recovery" role="status">${t('library.recovered', { count: recovery.restored })}</p>` : recovery.discarded ? `<p class="library-recovery" role="status">${t('library.cleaned', { count: recovery.discarded })}</p>` : '';
-  $('#libraryTitle').textContent = labels.title;
-  $('#libraryDescription').textContent = labels.description;
-  $('#newFolderName').placeholder = labels.folder;
-  $('#createFolderButton').textContent = labels.create;
-  $('#importProjectButton').textContent = labels.importArchive;
-  $('#saveProjectHeading').textContent = labels.currentTitle;
-  $('#saveProjectHint').textContent = labels.hint || (getLanguage() === 'en' ? 'A project includes separated tracks and all mixer settings.' : 'Un projet contient les pistes séparées et tous les réglages du mixeur.');
-  updateStudioProjectButton();
-  $('#projectNameInput').placeholder = labels.name;
-  $('#saveProjectButton').textContent = activeProjectId ? labels.update : labels.save;
-  $('#saveProjectPanel').classList.toggle('hidden', !Object.keys(tracks).length || (!currentJobId && !activeProjectId));
-  const storage = libraryData.storage || {};
-  const storageLabel = getLanguage() === 'en' ? 'Projects' : 'Projets';
-  $('#libraryStorage').innerHTML = `<span>${storageLabel} : <strong>${formatBytes(storage.libraryBytes)}</strong> / ${formatBytes(storage.libraryLimitBytes)}</span><span>${getLanguage() === 'en' ? 'Separations to clear' : 'Séparations temporaires'} : <strong>${formatBytes(storage.jobBytes)}</strong></span><span>${getLanguage() === 'en' ? 'Imported audio copies to clear' : 'Copies audio temporaires'} : <strong>${formatBytes(storage.uploadBytes)}</strong> / ${formatBytes(storage.cacheLimitBytes)} ${getLanguage() === 'en' ? 'cache limit total' : 'limite cache totale'}</span><span>${getLanguage() === 'en' ? 'Free disk space' : 'Espace disque libre'} : <strong>${formatBytes(storage.freeBytes)}</strong></span>`;
-  $('#projectSearchInput').placeholder = getLanguage() === 'en' ? 'Search projects…' : 'Rechercher un projet…';
-  const sortSelect = $('#projectSortSelect');
-  const previousSort = sortSelect.value;
-  sortSelect.setAttribute('aria-label', getLanguage() === 'en' ? 'Sort projects' : 'Trier les projets');
-  sortSelect.innerHTML = getLanguage() === 'en' ? '<option value="updated">Recently updated</option><option value="name">Name</option><option value="size">Size</option><option value="created">Created</option>' : '<option value="updated">Plus récents</option><option value="name">Nom</option><option value="size">Taille</option><option value="created">Date de création</option>';
-  sortSelect.value = previousSort || 'updated';
-  select.innerHTML = libraryData.folders.length ? libraryData.folders.map(folder => `<option value="${folder.id}" ${folder.id === selectedFolderId ? 'selected' : ''}>${escapeHtml(folder.name)}</option>`).join('') : `<option value="">${labels.select}</option>`;
-  const current = libraryData.folders.find(folder => folder.id === selectedFolderId);
-  const query = $('#projectSearchInput').value.trim().toLocaleLowerCase();
-  const allProjects = libraryData.folders.flatMap(folder => folder.projects.map(project => ({ ...project, folderName: folder.name })));
-  const matches = allProjects.filter(project => !query || `${project.name} ${project.sourceName || ''} ${project.folderName}`.toLocaleLowerCase().includes(query));
-  const sortBy = sortSelect.value || 'updated';
-  matches.sort((a, b) => sortBy === 'name' ? a.name.localeCompare(b.name) : sortBy === 'size' ? (b.sizeBytes || 0) - (a.sizeBytes || 0) : sortBy === 'created' ? String(b.createdAt).localeCompare(String(a.createdAt)) : String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  if (!current) { workspace.innerHTML = `${warningHtml}${recoveryHtml}<p class="library-empty">${labels.empty}</p>`; return; }
-  const projectCards = query ? [...matches] : [...current.projects];
-  projectCards.sort((a, b) => sortBy === 'name'
-    ? a.name.localeCompare(b.name)
-    : sortBy === 'size'
-      ? (b.sizeBytes || 0) - (a.sizeBytes || 0)
-      : sortBy === 'created'
-        ? String(b.createdAt).localeCompare(String(a.createdAt))
-        : String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  const projectsWithFolder = projectCards.map(project => ({ ...project, folderName: project.folderName || current.name }));
-  const actionButton = (projectId, action, label, variant = 'modal') => `<button type="button" class="library-action" data-button-size="library-action" data-button-variant="${variant}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-${action}-project="${projectId}">${libraryActionIcon(action)}</button>`;
-  const projectHtml = projectsWithFolder.length ? projectsWithFolder.map(project => `<article class="library-project"><div class="library-project-info"><h4>${escapeHtml(project.name)}</h4><p>${escapeHtml(project.folderName)} · ${escapeHtml(project.sourceName || '')} · ${formatBytes(project.sizeBytes)} · ${new Date(project.updatedAt).toLocaleDateString(getLanguage() === 'en' ? 'en-US' : 'fr-FR')}</p></div><div class="library-project-actions">${actionButton(project.id, 'open', labels.open)}${actionButton(project.id, 'duplicate', getLanguage() === 'en' ? 'Duplicate project' : 'Dupliquer le projet')}${actionButton(project.id, 'export', labels.exportArchive)}${actionButton(project.id, 'rename', labels.rename)}${actionButton(project.id, 'delete', labels.remove, 'danger')}</div></article>`).join('') : `<p class="library-empty">${query ? (getLanguage() === 'en' ? 'No projects match your search.' : 'Aucun projet ne correspond à cette recherche.') : labels.noProjects}</p>`;
-  workspace.innerHTML = `${warningHtml}${recoveryHtml}<nav class="library-folders">${libraryData.folders.map(folder => `<button type="button" data-button-variant="modal" data-folder="${folder.id}" class="library-folder ${folder.id === current.id ? 'active' : ''}"><span>${escapeHtml(folder.name)}</span><small>${folder.projects.length}</small></button>`).join('')}</nav><section class="library-projects"><div class="library-folder-heading"><h3>${query ? (getLanguage() === 'en' ? 'Search results' : 'Résultats de recherche') : escapeHtml(current.name)}</h3><div>${!query ? `<button type="button" data-button-variant="modal" data-export-folder="${current.id}">${libraryActionIcon('export')}<span>${labels.exportFolder}</span></button><button type="button" data-button-variant="modal" data-rename-folder="${current.id}">${labels.rename}</button><button type="button" data-button-variant="danger" data-delete-folder="${current.id}">${labels.remove}</button>` : ''}</div></div>${projectHtml}</section>`;
-  workspace.querySelectorAll('[data-folder]').forEach(button => button.onclick = () => { selectedFolderId = button.dataset.folder; renderLibrary(); });
-  workspace.querySelectorAll('[data-export-folder]').forEach(button => button.onclick = () => { window.location.href = `/api/library/folders/${button.dataset.exportFolder}/archive`; });
-  workspace.querySelectorAll('[data-rename-folder]').forEach(button => button.onclick = () => void renameLibraryItem(`/api/library/folders/${button.dataset.renameFolder}`, current.name));
-  workspace.querySelectorAll('[data-delete-folder]').forEach(button => button.onclick = async () => {
-    const dialogs = await getInteractionModal();
-    const confirmation = await dialogs.prompt({ title: labels.remove, description: labels.confirmFolder, inputLabel: t('interaction.folderExact'), expectedValue: current.name, exactHint: t('interaction.exactHint'), danger: true, acceptLabel: labels.remove });
-    if (confirmation !== current.name) return;
-    try {
-      await apiJson(`/api/library/folders/${button.dataset.deleteFolder}`, { method: 'DELETE', body: JSON.stringify({ confirmation }) });
-      if (activeProjectId && current.projects.some(project => project.id === activeProjectId)) { activeProjectId = null; currentJobId = null; }
-      selectedFolderId = null;
-      await refreshLibrary();
-    } catch (error) { status(userFacingError(error, 'status.actionError'), true); }
-  });
-  workspace.querySelectorAll('[data-open-project]').forEach(button => button.onclick = () => void openSavedProject(button.dataset.openProject));
-  workspace.querySelectorAll('[data-export-project]').forEach(button => button.onclick = () => { window.location.href = `/api/library/projects/${button.dataset.exportProject}/archive`; });
-  workspace.querySelectorAll('[data-rename-project]').forEach(button => button.onclick = () => { const project = allProjects.find(item => item.id === button.dataset.renameProject); void renameLibraryItem(`/api/library/projects/${project.id}`, project.name); });
-  workspace.querySelectorAll('[data-duplicate-project]').forEach(button => button.onclick = async () => { try { if (activeProjectId === button.dataset.duplicateProject && projectDirty && !(await saveCurrentProject())) return; const copy = await apiJson(`/api/library/projects/${button.dataset.duplicateProject}/duplicate`, { method: 'POST', body: '{}' }); selectedFolderId = copy.folderId; await refreshLibrary(); status(getLanguage() === 'en' ? 'Project duplicated.' : 'Projet dupliqué.'); } catch (error) { status(userFacingError(error, 'status.actionError'), true); } });
-  workspace.querySelectorAll('[data-delete-project]').forEach(button => button.onclick = async () => {
-    const project = allProjects.find(item => item.id === button.dataset.deleteProject);
-    if (!project) return;
-    const dialogs = await getInteractionModal();
-    const confirmation = await dialogs.prompt({ title: labels.remove, description: labels.confirmProject, inputLabel: t('interaction.projectExact'), expectedValue: project.name, exactHint: t('interaction.exactHint'), danger: true, acceptLabel: labels.remove });
-    if (confirmation !== project.name) return;
-    try {
-      await apiJson(`/api/library/projects/${project.id}`, { method: 'DELETE', body: JSON.stringify({ confirmation }) });
-      if (activeProjectId === project.id) { activeProjectId = null; currentJobId = null; projectDirty = false; }
-      await refreshLibrary();
-    } catch (error) { status(userFacingError(error, 'status.actionError'), true); }
-  });
-}
+
 async function renameLibraryItem(url, oldName) {
   const dialogs = await getInteractionModal();
   const value = await dialogs.prompt({ title: t('interaction.renameTitle'), description: t('interaction.renameDescription'), inputLabel: t('interaction.newName'), value: oldName, acceptLabel: t('interaction.rename') });

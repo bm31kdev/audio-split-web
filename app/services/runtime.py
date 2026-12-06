@@ -53,12 +53,14 @@ def serialized_cache_operation(endpoint):
 
 def expire_stem_leases() -> None:
     now = asyncio.get_running_loop().time()
+    job_registry.expire_deliveries(now)
     expired = [job_id for job_id, (_, expires_at) in pending_stem_deliveries.items() if expires_at <= now]
     for job_id in expired:
         pending_stem_deliveries.pop(job_id, None)
 
 
 def acknowledge_stem_delivery(job_id: str, stem_name: str) -> None:
+    job_registry.acknowledge_delivery(job_id, stem_name)
     lease = pending_stem_deliveries.get(job_id)
     if not lease:
         return

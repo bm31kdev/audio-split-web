@@ -260,7 +260,9 @@ async function initializeModalComponents() {
     $('#projectSortSelect').onchange = () => renderLibrary();
     bindFxButtons();
     try { await refreshLibrary(); } catch (error) { console.info('Local project library is not available yet.', error); }
-    showAppPage(location.hash.slice(1) || 'projects');
+    // Page routing is handled once by app.js after modal initialization.
+    // Do not force the library page here: it would overwrite /studio/<project-id>
+    // while a direct project URL is being restored.
   } catch (error) {
     // A missing component should not block audio separation or mixing.
     console.error('Modal components could not be loaded.', error);

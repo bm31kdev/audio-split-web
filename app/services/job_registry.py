@@ -155,6 +155,20 @@ class JobRegistry:
         with self._lock:
             return [self._copy(record) for record in self._records.values()]
 
+    def snapshot(self) -> dict[str, dict[str, Any]]:
+        """Return a diagnostic-safe snapshot without exposing process handles."""
+        with self._lock:
+            return {
+                record.request_id: {
+                    "generation": record.generation,
+                    "status": record.status,
+                    "progress": record.progress,
+                    "cancelRequested": record.cancel_requested,
+                    "touchedAt": record.touched_at,
+                }
+                for record in self._records.values()
+            }
+
     def clear(self) -> None:
         with self._lock:
             self._records.clear()

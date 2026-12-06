@@ -243,6 +243,14 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     if engine not in SUPPORTED_ENGINES:
         raise with_message(ErrorCode.MODEL, language, "Ce modèle est indisponible. Choisissez un modèle dans Paramètres.", "This model is unavailable. Select a model in Settings.", status=400)
     engine = normalize_engine(engine)
+    # A previous UI selection can outlive a mode change. Keep the request
+    # usable instead of returning a confusing compatibility error: the six-
+    # stem engine is reserved for six_stems, while the regular modes use the
+    # stable HTDemucs configuration.
+    if mode == "six_stems":
+        engine = "htdemucs_6s"
+    elif engine == "htdemucs_6s":
+        engine = "htdemucs"
     engine_config = ENGINE_CONFIGS[engine]
     if not engine_config.get("selectable", True):
         raise with_message(ErrorCode.MODEL, language, "Ce modèle n’est pas encore disponible dans l’application.", "This model is not available in the application yet.", status=400)

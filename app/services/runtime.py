@@ -211,8 +211,7 @@ async def run_demucs_with_progress(
             update_separation_state(request_id, status="model_loading", progress=0, generation=generation)
 
             while process.poll() is None:
-                record = job_registry.get(request_id)
-                if (record and record.cancel_requested) or request_id in cancelled_separations:
+                if job_registry.is_cancel_requested(request_id, generation=generation) or request_id in cancelled_separations:
                     try:
                         process.kill()
                     except OSError:

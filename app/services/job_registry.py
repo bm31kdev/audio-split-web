@@ -99,6 +99,26 @@ class JobRegistry:
         with self._lock:
             return bool(self._deliveries)
 
+    def acknowledge_delivery(self, job_id: str, stem: str) -> None:
+        with self._lock:
+            lease = self._deliveries.get(job_id)
+            if lease is None:
+                return
+            remaining, expires_at = lease
+            remaining.discard(stem)
+            if remaining:
+                self._deliveries[job_id] = (remaining, expires_at)
+            else:
+                self._deliveries.pop(job_id, None)
+
+    def expire_deliveries(self, now: float | None = None) -> list[str]:
+        with self._lock:
+            current = time.monotonic() if now is None else now
+            expired = [job_id for job_id, (_, expires_at) in self._deliveries.items() if expires_at <= current]
+            for job_id in expired:
+                self._deliveries.pop(job_id, None)
+            return expired
+
     def active(self) -> list[JobRecord]:
         with self._lock:
             return [self._copy(record) for record in self._records.values() if record.status not in TERMINAL_STATUSES]

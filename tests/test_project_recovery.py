@@ -116,8 +116,7 @@ def test_restart_after_a_real_process_exit_during_project_save(client, open_clie
         project_routes.UPLOADS = source.parent.parent
         project_routes.JOBS = stems.parent.parent
         diagnostics.journal = diagnostics.TechnicalJournal(logs)
-        state.job_sources[job_id] = source
-        state.job_stems[job_id] = stems
+        state.job_registry.set_job_artifacts(job_id, job_id, source=source, stems=stems)
         project_routes.uuid.uuid4 = lambda: UUID(new_id)
 
         destination = library / folder_id / 'projects' / new_id

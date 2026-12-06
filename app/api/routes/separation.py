@@ -20,7 +20,7 @@ from ...config import (
 )
 from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, is_cuda_out_of_memory, with_message
 from ...services.state import (
-    cancelled_separations, demucs_semaphore, job_sources, job_stems,
+    cancelled_separations, demucs_semaphore,
     pending_stem_deliveries, separation_states, job_registry,
 )
 from ...services.runtime import (
@@ -116,8 +116,6 @@ async def clear_cache(lang: str = "fr", force: bool = False):
         run_in_threadpool(clear_directory_children, JOBS, JOB_CACHE_DIRECTORIES.__contains__),
         run_in_threadpool(clear_directory_children, UPLOADS, safe_id),
     )
-    job_stems.clear()
-    job_sources.clear()
     pending_stem_deliveries.clear()
     job_registry.clear()
     return {
@@ -220,7 +218,7 @@ async def refine_separation(payload: dict):
             source = candidates[0]
     elif isinstance(job_id, str) and safe_id(job_id):
         artifacts = job_registry.get_job_artifacts(job_id)
-        source, stem_dir = artifacts[:2] if artifacts else (job_sources.get(job_id), job_stems.get(job_id))
+        source, stem_dir = artifacts[:2] if artifacts else (None, None)
         if stem_dir:
             mode = (
                 "simple" if is_storage_file(stem_dir / "no_vocals.wav")
@@ -361,8 +359,6 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             discard_generated_directory(UPLOADS, source_dir)
             raise StudioError(ErrorCode.DISK, language=language, technical="Insufficient disk space for separation.")
     if cached:
-        job_stems[job_id] = stem_dir
-        job_sources[job_id] = source
         job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
         job_registry.set_job_artifacts(job_id, request_id, source=source, stems=stem_dir)
         pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
@@ -388,8 +384,6 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             raise StudioError(ErrorCode.CANCELLED, language=language)
         # Another request may have finished this exact track while this one waited.
         if complete_stems(stem_dir, filenames.values()):
-            job_stems[job_id] = stem_dir
-            job_sources[job_id] = source
             job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
             job_registry.set_job_artifacts(job_id, request_id, source=source, stems=stem_dir)
             pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
@@ -439,8 +433,6 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         discard_generated_directory(stem_dir.parent, stem_dir)
         discard_generated_directory(UPLOADS, source_dir)
         raise StudioError(ErrorCode.MODEL, language=language, technical=f"Demucs {model_name} did not produce all expected stems.\n{output}")
-    job_stems[job_id] = stem_dir
-    job_sources[job_id] = source
     job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
     job_registry.set_job_artifacts(job_id, request_id, source=source, stems=stem_dir)
     pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
@@ -462,7 +454,7 @@ def stem(job_id: str, stem: str, lang: str = "fr"):
         raise HTTPException(404)
     filename = "no_vocals.wav" if stem == "accompaniment" else f"{stem}.wav"
     artifacts = job_registry.get_job_artifacts(job_id)
-    stem_dir = artifacts[1] if artifacts else job_stems.get(job_id)
+    stem_dir = artifacts[1] if artifacts else None
     if not stem_dir:
         raise StudioError(ErrorCode.FILE, status=404, language=lang, technical="The separated track is no longer cached.")
     path = stem_dir / filename

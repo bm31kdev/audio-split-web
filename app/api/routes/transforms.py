@@ -23,7 +23,7 @@ from ...services.project_store import (
     remove_direct_child_directory, require_direct_storage_path, safe_id,
 )
 from ...services.runtime import find_ffmpeg, serialized_cache_operation
-from ...services.state import job_stems, job_registry
+from ...services.state import job_registry
 
 router = APIRouter()
 TRANSFORM_ROOT = JOBS / "transforms"
@@ -99,7 +99,7 @@ def resolve_source(payload: dict, language: str) -> tuple[str, Path, list[str]]:
     job_id, project_id = payload.get("jobId"), payload.get("projectId")
     if isinstance(job_id, str) and safe_id(job_id):
         artifacts = job_registry.get_job_artifacts(job_id)
-        stem_dir = artifacts[1] if artifacts else job_stems.get(job_id)
+        stem_dir = artifacts[1] if artifacts else None
         if stem_dir and is_direct_storage_path(stem_dir) and stem_dir.is_dir():
             names = [name for name in STEM_FILES if is_storage_file(stem_dir / STEM_FILES[name])]
             if names:

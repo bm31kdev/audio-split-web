@@ -26,8 +26,6 @@ def test_invalid_audio_import_leaves_no_staged_files(upload_audio, storage, fake
     assert list(storage.uploads.iterdir()) == []
     assert list(storage.jobs.iterdir()) == []
     assert fake_audio_tools == []
-    assert state.job_sources == {}
-    assert state.job_stems == {}
 
 
 @pytest.mark.parametrize(("module", "limit", "value"), [
@@ -65,7 +63,7 @@ def test_separation_serves_wav_stems_and_reuses_cache(client, upload_audio, wav_
     assert client.get(f"/api/jobs/{job['jobId']}/unknown").status_code == 404
     repeat = upload_audio(mode=mode, engine="mdx").json()
     assert repeat["cacheHit"] is True
-    assert state.job_stems[job["jobId"]] == state.job_stems[repeat["jobId"]]
+    assert state.job_registry.get_job_artifacts(job["jobId"])[1] == state.job_registry.get_job_artifacts(repeat["jobId"])[1]
     assert len(fake_audio_tools) == 1
     assert fake_audio_tools[0][fake_audio_tools[0].index("--name") + 1] == "mdx"
     assert fake_audio_tools[0][fake_audio_tools[0].index("--device") + 1] == "cpu"
@@ -110,14 +108,15 @@ def test_cache_lease_and_clear_preserve_saved_project(client, upload_audio, save
     assert response.status_code == 200
     active_job = response.json()
     assert client.delete("/api/cache").status_code == 409
-    assert state.job_sources[active_job["jobId"]].is_file()
+    assert state.job_registry.get_job_artifacts(active_job["jobId"])[0].is_file()
     for url in active_job["stems"].values():
         assert client.get(url).content == wav_bytes
     cleared = client.delete("/api/cache")
     assert cleared.status_code == 200 and cleared.json()["cleared"] is True
     assert list(storage.jobs.iterdir()) == []
     assert list(storage.uploads.iterdir()) == []
-    assert state.job_sources == state.job_stems == state.pending_stem_deliveries == {}
+    assert state.job_registry.get_job_artifacts(active_job["jobId"]) is None
+    assert not state.job_registry.has_deliveries()
     assert original.read_bytes() == wav_bytes
     endpoint = f"/api/library/projects/{saved_project['id']}"
     assert client.get(endpoint).json()["name"] == saved_project["name"]
@@ -266,7 +265,7 @@ def test_incomplete_model_output_is_rejected_and_removed(client, upload_audio, s
 
 def test_empty_cached_stem_is_regenerated(client, upload_audio, fake_audio_tools, wav_bytes):
     original = upload_audio().json()
-    cached_stem = state.job_stems[original["jobId"]] / "vocals.wav"
+    cached_stem = state.job_registry.get_job_artifacts(original["jobId"])[1] / "vocals.wav"
     cached_stem.write_bytes(b"")
     assert client.get(original["stems"]["vocals"]).status_code == 404
     regenerated = upload_audio()
@@ -456,7 +455,7 @@ def test_six_stem_backend_returns_and_caches_all_expected_stems(upload_audio, mo
     assert set(result["stems"]) == names
     for url in result["stems"].values():
         assert separation_routes.is_storage_file(
-            separation_routes.job_stems[result["jobId"]] / f"{url.rsplit('/', 1)[-1]}.wav"
+            state.job_registry.get_job_artifacts(result["jobId"])[1] / f"{url.rsplit('/', 1)[-1]}.wav"
         )
     second = upload_audio(mode="six_stems", engine="htdemucs_6s")
     assert second.status_code == 200, second.text

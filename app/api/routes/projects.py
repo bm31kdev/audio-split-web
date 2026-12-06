@@ -17,7 +17,7 @@ from ...config import (
     JOBS, UPLOADS,
 )
 from ...errors import ErrorCode, StudioError, classify_exception
-from ...services.state import job_sources, job_stems, job_registry
+from ...services.state import job_registry
 from ...services.runtime import measure_tree_bytes, serialized_cache_operation
 
 from ...services.project_store import (
@@ -304,7 +304,7 @@ async def save_project(folder_id: str, payload: dict):
     parent = folder_path(folder_id)
     job_id = str(payload.get("jobId", ""))
     artifacts = job_registry.get_job_artifacts(job_id)
-    source, stems = artifacts[:2] if artifacts else (job_sources.get(job_id), job_stems.get(job_id))
+    source, stems = artifacts[:2] if artifacts else (None, None)
     if not source or not is_storage_file(source) or not stems or not is_direct_storage_path(stems) or not stems.is_dir():
         raise StudioError(ErrorCode.FILE, status=404, messages=("La séparation n’est plus disponible. Relancez-la avant d’enregistrer.", "The separation is unavailable. Separate the track again before saving."))
     title = str(payload.get("name", "")).strip()
@@ -426,7 +426,7 @@ async def update_project(project_id: str, payload: dict):
         if not isinstance(replacement_job_id, str) or not safe_id(replacement_job_id):
             raise StudioError(ErrorCode.INVALID_REQUEST, technical="Invalid replacement separation identifier.")
         replacement_artifacts = job_registry.get_job_artifacts(replacement_job_id)
-        source, stem_directory = replacement_artifacts[:2] if replacement_artifacts else (job_sources.get(replacement_job_id), job_stems.get(replacement_job_id))
+        source, stem_directory = replacement_artifacts[:2] if replacement_artifacts else (None, None)
         if not source or not is_storage_file(source) or not stem_directory or not is_direct_storage_path(stem_directory):
             raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
         replacement_mode = (

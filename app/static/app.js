@@ -12,8 +12,6 @@ import { enhanceStyledDropdowns } from './js/styled-dropdowns.js';
 import { getShortcutAction } from './js/keyboard-shortcuts.js';
 import { createUndoHistory } from './js/undo-history.js';
 import { createSpatialSceneModal } from './js/spatial-scene.js';
-import { hasSpatialStyle } from './js/spatial-audio.js';
-import { supportsSpatialSettings } from './js/spatial-compatibility.js';
 import { createRefineModal } from './js/stem-refinement.js';
 import { createMusicEditor } from './js/features/music-editor.js';
 import { createModalSetup } from './js/features/modal-setup.js';
@@ -24,6 +22,7 @@ import { createLibraryView } from './js/features/library-view.js';
 import { createMixExporter } from './js/features/mix-export.js';
 import { createSeparationWorkflow } from './js/features/separation-workflow.js';
 import { createProjectLoader } from './js/features/project-loader.js';
+import { createProjectSaver } from './js/features/project-saver.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -329,70 +328,31 @@ projectLoader = createProjectLoader({
     showAppPage, navigateToProject, undoHistory,
   },
 });
-async function saveCurrentProject({ automatic = false } = {}) {
-  if (transformBusy) {
-    status(getLanguage() === 'en' ? 'Wait for the tempo/pitch render to finish before saving.' : 'Attendez la fin du rendu tempo/tonalité avant d’enregistrer.', true);
-    return false;
-  }
-  if (!sameRenderParameters(renderedTransform, currentMixTransform)) {
-    status(getLanguage() === 'en' ? 'Apply the current tempo/pitch preview before saving this project.' : 'Appliquez la préécoute de tempo/tonalité avant d’enregistrer le projet.', true);
-    return false;
-  }
-  const labels = libraryLabels(), name = $('#projectNameInput').value.trim() || currentSourceName.replace(/\.[^.]+$/, '') || 'AudioSplit project';
-  if (projectSaving || !Object.keys(tracks).length) return false;
-  projectSaving = true;
-  const savedRevision = projectRevision;
-  const payload = savePayload();
-  payload.transform = { ...currentMixTransform };
-  try {
-    const hasSpatialSettings = Object.values(payload.automation).some(({ spatial3d }) =>
-      spatial3d?.speed !== undefined || spatial3d?.intensity !== undefined);
-    const hasEnhancedSpatialSettings = Object.values(payload.automation).some(({ spatial3d }) => hasSpatialStyle(spatial3d));
-    if ((hasSpatialSettings || hasEnhancedSpatialSettings) && (await supportsSpatialSettings(hasEnhancedSpatialSettings)) === false) {
-      if (!automatic || incompatibleSaveRevision !== savedRevision) {
-        incompatibleSaveRevision = savedRevision;
-        const message = t('spatial.serverOutdated');
-        status(message, true);
-        autosaveNotice(automatic ? 'error' : 'manualError', message);
-      }
-      return false;
-    }
-    autosaveNotice('saving');
-    let result;
-    const replacesProjectStems = Boolean(activeProjectId && currentJobId);
-    if (activeProjectId) result = await apiJson(`/api/library/projects/${activeProjectId}`, { method: 'PUT', body: JSON.stringify({ name, ...(replacesProjectStems ? { jobId: currentJobId, engine: currentEngine } : {}), ...payload }) });
-    else {
-      const folderId = $('#saveFolderSelect').value;
-      if (!folderId) throw new StudioUiError('invalid_request', labels.needFolder);
-      if (!currentJobId) throw new StudioUiError('file', labels.noAudio);
-      result = await apiJson(`/api/library/folders/${folderId}/projects`, { method: 'POST', body: JSON.stringify({ jobId: currentJobId, name, sourceName: currentSourceName, mode: currentMode, engine: currentEngine, ...payload }) });
-      activeProjectId = result.id;
-    }
-    if (replacesProjectStems || result.id) currentJobId = null;
-    $('#projectNameInput').value = result.name || name;
-    setPlaybackLabel(result.name || name);
-    projectServerUnavailable = false;
-    autosaveRetryDelay = 10_000;
-    nextAutosaveAt = 0;
-    if (projectRevision === savedRevision) projectDirty = false;
-    await refreshLibrary();
-    if (projectDirty) autosaveNotice('dirty'); else autosaveNotice('saved', clockTime());
-    return true;
-  } catch (error) {
-    const networkUnavailable = error instanceof StudioUiError && error.code === 'network';
-    if (networkUnavailable) {
-      projectServerUnavailable = true;
-      nextAutosaveAt = Date.now() + autosaveRetryDelay;
-      autosaveRetryDelay = Math.min(60_000, autosaveRetryDelay * 2);
-      console.warn('Project save paused because the local AudioSplit server is unreachable.');
-    } else console.error('Project save failed.', error);
-    reportBrowserError(error, 'project');
-    const message = userFacingError(error, 'status.actionError');
-    status(message, true);
-    autosaveNotice(networkUnavailable ? 'networkError' : automatic ? 'error' : 'manualError', message);
-    return false;
-  } finally { projectSaving = false; }
-}
+let projectSaver;
+function saveCurrentProject(options) { return projectSaver.saveCurrentProject(options); }
+function openProjectSavePanel() { return projectSaver.openProjectSavePanel(); }
+projectSaver = createProjectSaver({
+  state: {
+    get transformBusy() { return transformBusy; },
+    get currentMixTransform() { return currentMixTransform; },
+    get renderedTransform() { return renderedTransform; },
+    get currentSourceName() { return currentSourceName; },
+    get projectSaving() { return projectSaving; }, set projectSaving(value) { projectSaving = value; },
+    get projectRevision() { return projectRevision; },
+    get currentJobId() { return currentJobId; }, set currentJobId(value) { currentJobId = value; },
+    get currentEngine() { return currentEngine; },
+    get currentMode() { return currentMode; },
+    get activeProjectId() { return activeProjectId; }, set activeProjectId(value) { activeProjectId = value; },
+    get projectServerUnavailable() { return projectServerUnavailable; }, set projectServerUnavailable(value) { projectServerUnavailable = value; },
+    get autosaveRetryDelay() { return autosaveRetryDelay; }, set autosaveRetryDelay(value) { autosaveRetryDelay = value; },
+    get nextAutosaveAt() { return nextAutosaveAt; }, set nextAutosaveAt(value) { nextAutosaveAt = value; },
+    get projectDirty() { return projectDirty; }, set projectDirty(value) { projectDirty = value; },
+    get incompatibleSaveRevision() { return incompatibleSaveRevision; }, set incompatibleSaveRevision(value) { incompatibleSaveRevision = value; },
+    get libraryData() { return libraryData; },
+    set selectedFolderId(value) { selectedFolderId = value; },
+  },
+  deps: { sameRenderParameters, updateStudioProjectButton, refreshLibrary, showAppPage },
+});
 function clearMixerForReplacement() {
   // Release decoded buffers before loading a replacement so both mixes are
   // never resident in memory at the same time.
@@ -417,25 +377,6 @@ function clearMixerForReplacement() {
   transformModal?.close();
   $('#tracks').replaceChildren();
   $('#exportButton').disabled = true;
-}
-async function openProjectSavePanel() {
-  if (!Object.keys(tracks).length) return;
-  try {
-    await refreshLibrary();
-    if (!libraryData.folders.length) {
-      const folder = await apiJson('/api/library/folders', { method: 'POST', body: JSON.stringify({ name: libraryLabels().defaultFolder }) });
-      selectedFolderId = folder.id;
-      await refreshLibrary();
-    }
-    showAppPage('projects');
-    requestAnimationFrame(() => {
-      $('#saveProjectPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      $('#projectNameInput').focus();
-      if (!activeProjectId) $('#projectNameInput').select();
-    });
-  } catch (error) {
-    status(userFacingError(error, 'status.actionError'), true);
-  }
 }
 const { exportMix } = createMixExporter({ getInteractionModal });
 const separationState = {

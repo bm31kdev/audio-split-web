@@ -1,0 +1,452 @@
+import io
+import math
+import re
+import socket
+import struct
+import threading
+import time
+import wave
+
+import pytest
+import uvicorn
+from playwright.sync_api import expect
+
+from app import main
+from app.api.routes import separation as separation_routes
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture
+def wav_bytes():
+    # Give the browser a short audible signal and enough time to observe playback.
+    rate = 8000
+    samples = [round(1000 * math.sin(2 * math.pi * 440 * frame / rate)) for frame in range(3 * rate)]
+    output = io.BytesIO()
+    with wave.open(output, "wb") as audio:
+        audio.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        audio.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+    return output.getvalue()
+
+
+@pytest.fixture
+def studio_url(storage, fake_audio_tools):
+    # An ephemeral port keeps the test away from any running AudioSplit instance.
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        config = uvicorn.Config(main.app, log_level="warning", timeout_graceful_shutdown=2)
+        server = uvicorn.Server(config)
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 10
+            while thread.is_alive() and not server.started and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert server.started, "The test FastAPI server failed to start"
+            yield f"http://127.0.0.1:{port}"
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)
+            assert not thread.is_alive(), "The test FastAPI server failed to stop"
+
+
+@pytest.fixture
+def checked_page(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def collect_console_error(message):
+        if message.type == "error":
+            errors.append(message.text)
+
+    page.on("console", collect_console_error)
+    yield page
+    assert not errors, "Browser errors:\n" + "\n".join(errors)
+
+
+def test_navigation_language_and_cache_confirmation(checked_page, studio_url, storage):
+    cached_file = storage.jobs / "cached.wav"
+    cached_file.write_bytes(b"cache fixture")
+    page = checked_page
+    page.goto(f"{studio_url}/#studio")
+    expect(page.locator("#libraryModal")).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/projects$"))
+
+    page.locator("#languageButton").click()
+    page.locator('[data-language-choice="en"]').click()
+    expect(page.locator("#libraryButton")).to_have_text("Projects")
+    page.reload()
+    expect(page.locator("#libraryButton")).to_have_text("Projects")
+
+    page.locator("#settingsButton").click()
+    expect(page.locator("#settingsModal").get_by_role("dialog")).to_be_visible()
+    page.locator("#clearCacheButton").click()
+    expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_visible()
+    page.locator("#interactionCancel").click()
+    expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_hidden()
+    assert cached_file.read_bytes() == b"cache fixture"
+
+
+def test_telegram_footer_link_is_available_in_both_languages(checked_page, studio_url):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    link = page.locator(".site-footer a")
+    expect(link).to_have_attribute("href", "https://t.me/audisplit")
+    expect(link).to_have_attribute("target", "_blank")
+    expect(link).to_contain_text("Rejoindre sur Telegram")
+    page.locator("#languageButton").click()
+    page.locator('[data-language-choice="en"]').click()
+    expect(link).to_contain_text("Join us on Telegram")
+
+
+@pytest.mark.parametrize(("language", "title", "detail"), [
+    ("fr", "Nouveautés de la version 1.8 bêta", "Séparation en six pistes avec HTDemucs 6s"),
+    ("en", "What’s new in version 1.8 beta", "Six-stem separation with HTDemucs 6s"),
+])
+def test_release_details_modal_describes_the_beta(language, title, detail, checked_page, studio_url):
+    page = checked_page
+    page.add_init_script(f"localStorage.setItem('audiosplit-language', '{language}')")
+    page.goto(f"{studio_url}/#home")
+    page.locator("#settingsButton").click()
+    page.locator("#releaseDetailsButton").click()
+    modal = page.locator("#releaseDetailsModal")
+    expect(modal).to_be_visible()
+    expect(modal).to_contain_text(title)
+    expect(modal).to_contain_text(detail)
+    expect(modal).to_contain_text("may contain bleed" if language == "en" else "peuvent contenir des fuites")
+    expect(modal.locator(".release-details-patch a")).to_have_count(24)
+    expect(modal.locator(".release-details-section").first.locator(".release-details-patch")).to_have_count(17)
+    expect(modal).to_contain_text("Commit 4c094a7 · GitHub")
+    expect(modal).to_contain_text("Commit ee79b39 · GitHub")
+    expect(modal).to_contain_text("Commit 73f8d43 · GitHub")
+    expect(modal).to_contain_text("Ajoute un compresseur doux" if language == "fr" else "Adds a gentle compressor dedicated to leveling")
+
+
+def test_network_save_errors_skip_the_secondary_openapi_probe(checked_page, studio_url):
+    page = checked_page
+    openapi_requests = []
+    page.route("**/openapi.json", lambda route: openapi_requests.append(route.request.url) or route.continue_())
+    page.goto(f"{studio_url}/#home")
+    message = page.evaluate("""async () => {
+      const { StudioUiError, userFacingError, reportBrowserError } = await import('/static/js/ui-errors.js?v=1.8.8');
+      const error = new StudioUiError('network');
+      reportBrowserError(error, 'project');
+      return userFacingError(error, 'status.actionError');
+    }""")
+    assert "AudioSplit Studio" in message or "AudioSplit" in message
+    page.wait_for_timeout(100)
+    assert openapi_requests == []
+
+
+@pytest.mark.parametrize(("language", "scope", "active_note", "apply_label", "remove_label"), [
+    ("fr", "Toutes les pistes", "Lissage actif sur toutes les pistes", "Lisser toutes les pistes", "Retirer le lissage"),
+    ("en", "All tracks", "Smoothing is active on every track", "Smooth all tracks", "Remove smoothing"),
+])
+def test_smooth_tracks_applies_to_every_track_and_can_be_removed(language, scope, active_note, apply_label, remove_label, checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.add_init_script(f"localStorage.setItem('audiosplit-language', '{language}')")
+    page.goto(f"{studio_url}/#home")
+    page.locator("#fileInput").set_input_files({"name": "Smooth.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+    page.locator("#smoothTracksButton").click()
+    modal = page.locator("#smoothTracksModal")
+    expect(modal).to_be_visible()
+    expect(modal).to_contain_text(scope)
+    page.locator("#smoothIntensity").fill("60")
+    modal.get_by_role("button", name=apply_label).click()
+    expect(modal).to_contain_text(active_note)
+    expect(modal.get_by_role("button", name=remove_label)).to_be_visible()
+    modal.locator(".smooth-tracks-close").click()
+    expect(modal).to_be_hidden()
+    page.locator("#playButton").click()
+    expect(page.locator("#stopButton")).to_be_visible()
+    page.locator("#smoothTracksButton").click()
+    modal = page.locator("#smoothTracksModal")
+    page.locator("#smoothIntensity").fill("30")
+    modal.get_by_role("button", name=remove_label).click()
+    expect(modal.get_by_role("button", name=apply_label)).to_be_visible()
+    expect(modal).not_to_contain_text(active_note)
+    modal.locator(".smooth-tracks-close").click()
+    expect(modal).to_be_hidden()
+    page.locator("#stopButton").click()
+
+
+def test_older_settings_markup_does_not_block_the_library_or_other_modals(checked_page, studio_url):
+    page = checked_page
+
+    def serve_cached_settings(route):
+        response = route.fetch()
+        html = re.sub(r'^\s*<button[^\n]*id="diagnosticsButton"[^\n]*\n', '', response.text(), flags=re.MULTILINE)
+        route.fulfill(response=response, body=html)
+
+    page.route("**/components/settings-modal.html?*", serve_cached_settings)
+    page.goto(studio_url)
+    expect(page.locator("#libraryModal")).to_be_visible()
+    page.locator("#newFolderName").fill("Compatible studio")
+    page.locator("#createFolderButton").click()
+    expect(page.locator("#libraryWorkspace")).to_contain_text("Compatible studio")
+    page.locator("#settingsButton").click()
+    expect(page.locator("#diagnosticsButton")).to_have_count(0)
+    page.locator("#clearCacheButton").click()
+    expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_visible()
+
+
+def test_older_server_keeps_settings_open_and_skips_diagnostics_routes(checked_page, studio_url):
+    page = checked_page
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.route("**/openapi.json", lambda route: route.fulfill(json={
+        "info": {"title": "AudioSplit Studio", "version": "1.7.14"}, "paths": {},
+    }))
+    page.goto(studio_url)
+    expect(page.locator("#libraryModal")).to_be_visible()
+    with page.expect_response("**/openapi.json"):
+        page.evaluate("window.dispatchEvent(new ErrorEvent('error', { error: new Error('test') }))")
+    page.locator("#settingsButton").click()
+    page.locator("#diagnosticsButton").click()
+    expect(page.locator("#diagnosticsAvailability")).to_contain_text("Redémarrez AudioSplit Studio")
+    expect(page.locator("#settingsModal").get_by_role("dialog")).to_be_visible()
+    expect(page.locator("#diagnosticsModal")).to_have_count(0)
+    assert not any("/api/diagnostics" in url or "diagnostics-modal.html" in url for url in requests)
+
+
+def test_diagnostics_preview_and_download_hide_paths_by_default(checked_page, studio_url, tmp_path):
+    page = checked_page
+    page.goto(studio_url)
+    expect(page.locator("#libraryModal")).to_be_visible()
+    private_path = r"C:\Users\studio-test\Desktop\private mix\track.wav"
+    with page.expect_response(re.compile(r"/api/diagnostics/browser$")) as recorded:
+        page.evaluate("path => window.dispatchEvent(new ErrorEvent('error', { error: new Error(`Cannot open \"${path}\"`) }))", private_path)
+    assert recorded.value.status == 204
+
+    page.locator("#settingsButton").click()
+    page.locator("#diagnosticsButton").click()
+    dialog = page.get_by_role("dialog", name="Journaux techniques")
+    expect(dialog).to_be_visible()
+    redact = dialog.locator("#diagnosticsRedact")
+    preview = dialog.locator("#diagnosticsPreview")
+    expect(redact).to_be_checked()
+    expect(preview).to_contain_text('Cannot open "[path]"')
+    expect(preview).not_to_contain_text("studio-test")
+    redact.uncheck()
+    expect(preview).to_contain_text(private_path)
+    redact.check()
+    expect(preview).to_contain_text('Cannot open "[path]"')
+
+    with page.expect_download() as download:
+        dialog.locator("#diagnosticsDownload").click()
+    assert download.value.suggested_filename == "audiosplit-diagnostics-redacted.txt"
+    target = tmp_path / "shared-log.txt"
+    download.value.save_as(target)
+    shared = target.read_text(encoding="utf-8")
+    assert "[path]" in shared and "studio-test" not in shared
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+
+def test_separation_failure_shows_a_localized_message_with_reference(page, studio_url, monkeypatch, wav_bytes):
+    async def unavailable_model(*args):
+        return 1, "urllib.error.URLError: connection refused", False, False
+
+    monkeypatch.setattr(separation_routes, "run_demucs_with_progress", unavailable_model)
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#languageButton").click()
+    page.locator('[data-language-choice="en"]').click()
+    page.locator("#fileInput").set_input_files({"name": "Test.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    with page.expect_response(re.compile(r"/api/separate$")) as failed:
+        page.locator("#separateButton").click()
+    assert failed.value.status == 502
+    result = failed.value.json()
+    status = page.locator("#statusText")
+    expect(status).to_contain_text("The model download failed.")
+    expect(status).to_contain_text(result["error"]["reference"])
+    expect(status).not_to_contain_text("urllib.error")
+    expect(page.locator("#separateButton")).to_be_enabled()
+
+
+def test_curve_endpoints_can_be_dragged_and_deleted_without_moving_playhead(checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Curves.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#musicAnalysisModal")).to_be_hidden()
+    canvas = page.locator('[data-waveform="vocals"]')
+    expect(canvas).to_be_visible()
+    rect = canvas.bounding_box()
+    assert rect
+    left, top, width, graph_height = rect["x"], rect["y"], rect["width"], rect["height"] - 20
+
+    def drag(x1, y1, x2, y2):
+        page.mouse.move(x1, y1)
+        page.mouse.down()
+        page.mouse.move(x2, y2, steps=6)
+        page.mouse.up()
+
+    # Both starting points are initially under the yellow playhead.
+    drag(left + 2, top + graph_height / 2, left + 2 + width / 4, top + graph_height / 2)
+    # The first drag seeks the playhead. Move the pan endpoint separately now
+    # that the playhead is away from it, matching the UI's intentional hit priority.
+    drag(left + 2, top + graph_height / 2, left + 2 + width / 4, top + graph_height / 2)
+    page.locator('[data-select-automation-lane="vocals"][data-lane="volume"]').click()
+    volume_y = top + graph_height / 3
+    drag(left + 2, volume_y, left + 2 + width / 2, volume_y)
+    drag(left + width / 2, volume_y, left + width / 2, volume_y + 20)
+
+    playhead_box = page.locator('[data-playhead="vocals"]').bounding_box()
+    assert playhead_box
+    playhead_x = playhead_box["x"] + playhead_box["width"] / 2
+    playhead_y = playhead_box["y"] + playhead_box["height"] / 2
+    drag(playhead_x, playhead_y, left + width * 0.7, playhead_y)
+    expect(page.locator('[data-playhead="vocals"]')).to_have_attribute("aria-valuenow", "70")
+    page.locator("#saveMixAsProjectButton").click()
+    with page.expect_response(re.compile(r"/api/library/folders/[0-9a-f]+/projects$")) as response:
+        page.locator("#saveProjectButton").click()
+    assert response.value.ok
+    saved_curve = response.value.json()["automation"]["vocals"]
+    assert len(saved_curve["points"]) == len(saved_curve["lanes"]["volume"]) == 2
+    assert saved_curve["points"][0] == {"time": pytest.approx(0.75, abs=0.02), "pan": 0}
+    assert saved_curve["lanes"]["volume"][0]["time"] == pytest.approx(1.5, abs=0.02)
+    expected_volume = round(100 - 20 / graph_height * 200)
+    assert saved_curve["lanes"]["volume"][0]["value"] == pytest.approx(expected_volume, abs=2)
+
+    page.locator('.app-nav [data-page="studio"]').click()
+    remove = page.locator('[data-automation-remove="vocals"]')
+    remove.click()
+    remove.click()
+    expect(remove).to_be_disabled()
+    page.locator('[data-select-automation-lane="vocals"][data-lane="pan"]').click()
+    remove.click()
+    remove.click()
+    expect(remove).to_be_disabled()
+    expect(page.locator('[data-playhead="vocals"]')).to_have_attribute("aria-valuenow", "70")
+    project_id = response.value.json()["id"]
+    with page.expect_response(re.compile(rf"/api/library/projects/{project_id}$")) as updated:
+        page.locator("#saveMixAsProjectButton").click()
+    assert updated.value.ok
+    saved_curve = updated.value.json()["automation"]["vocals"]
+    assert saved_curve["points"] == [] and saved_curve["lanes"]["volume"] == []
+
+
+@pytest.mark.parametrize("mode, track_names", [
+    ("simple", ("vocals", "accompaniment")),
+    ("detailed", ("vocals", "drums", "bass", "other")),
+])
+def test_separate_play_export_and_reopen_project(checked_page, studio_url, wav_bytes, tmp_path, mode, track_names):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    # Wait for component initialization before beginning the upload.
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator(f'input[name="splitMode"][value="{mode}"]').check()
+    upload = {"name": "Studio test.wav", "mimeType": "audio/wav", "buffer": wav_bytes}
+    page.locator("#fileInput").set_input_files(upload)
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+    expect(page.locator("[data-track]")).to_have_count(len(track_names))
+    for track in track_names:
+        expect(page.locator(f'[data-waveform="{track}"]')).to_be_visible()
+
+    playhead = page.locator('[data-playhead="vocals"]')
+    page.locator("#playButton").click()
+    expect(playhead).to_have_attribute("aria-valuenow", re.compile(r"^[1-9]\d*$"))
+    page.locator("#stopButton").click()
+    expect(playhead).to_have_attribute("aria-valuenow", "0")
+
+    page.locator('[data-fx="vocals"]').click()
+    expect(page.locator("#fxModal").get_by_role("dialog")).to_be_visible()
+    page.locator("#fxModal .fx-close").click()
+    page.locator('[data-mute="vocals"]').click()
+
+    with page.expect_download(timeout=15_000) as download:
+        page.locator("#exportButton").click()
+    exported = tmp_path / "mix.wav"
+    download.value.save_as(exported)
+    with wave.open(str(exported), "rb") as audio:
+        assert audio.getnchannels() == 2
+        assert audio.getnframes() >= 3 * audio.getframerate()
+        assert any(audio.readframes(4096))
+
+    page.locator("#saveMixAsProjectButton").click()
+    page.locator("#projectNameInput").fill("Studio test mix")
+    page.locator("#saveProjectButton").click()
+    open_project = page.locator("[data-open-project]")
+    expect(open_project).to_be_visible()
+    project_id = open_project.get_attribute("data-open-project")
+    assert project_id
+
+    page.reload()
+    page.locator(f'[data-open-project="{project_id}"]').click()
+    expect(page.locator("#mixer")).to_be_visible()
+    expect(page.locator('[data-mute="vocals"]')).to_have_attribute("aria-pressed", "true")
+
+
+def test_spatial_route_stays_visible_when_bending_a_segment(checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Spatial test.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+    page.locator("#spatialize8dButton").click()
+    modal = page.locator("#spatialModal")
+    expect(modal).to_have_attribute("aria-hidden", "false")
+    page.locator("#spatialAddPoint").click()
+    page.locator("#spatialAddPoint").click()
+
+    route = page.locator("#spatialRouteHit")
+    initial = route.get_attribute("d")
+    assert initial and "NaN" not in initial
+    start = route.evaluate("""element => {
+      const point = element.getPointAtLength(element.getTotalLength() * 0.3);
+      const screen = new DOMPoint(point.x, point.y).matrixTransform(element.getScreenCTM());
+      return { x: screen.x, y: screen.y };
+    }""")
+    page.mouse.move(start["x"], start["y"])
+    page.mouse.down()
+    page.mouse.move(start["x"] + 32, start["y"] + 20, steps=5)
+    page.mouse.up()
+
+    updated = route.get_attribute("d")
+    assert updated and "NaN" not in updated
+    assert updated != initial
+    expect(page.locator("#spatialWaypointList .spatial-waypoint-card")).to_have_count(2)
+
+
+def test_gpu_preference_and_local_patch_links_are_shown_in_settings(checked_page, studio_url):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#settingsButton").click()
+    expect(page.locator("#separationDeviceSelect")).to_be_visible()
+    page.locator('label[for="separationDeviceSelect"] .styled-dropdown-trigger').click()
+    page.get_by_role("option", name="CPU", exact=True).click()
+    assert page.evaluate("localStorage.getItem('audiosplit.computeDevice')") == "cpu"
+    page.locator("#releaseDetailsButton").click()
+    expect(page.locator("#releaseDetailsModal")).to_have_attribute("aria-hidden", "false")
+    expect(page.locator("#releaseDetailsModal a.release-details-commit")).to_have_count(24)
+    assert "ef81d600592c0adeaa257d5e2afe49ea6b577596" in page.locator("#releaseDetailsModal a[href*='ef81d600']").get_attribute("href")
+    assert "006cbb691fed657c49a24724a79ba3bb5a7fb44a" in page.locator("#releaseDetailsModal a[href*='006cbb6']").get_attribute("href")
+
+
+def test_settings_models_come_from_backend_engine_catalog(checked_page, studio_url):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#settingsModal")).to_be_attached()
+    page.locator("#settingsButton").click()
+    select = page.locator("#separationEngineSelect")
+    expect(select).to_be_enabled()
+    expect(select.locator("option")).to_have_count(9)
+    values = select.locator("option").evaluate_all("options => options.map(option => option.value)")
+    assert values[0] == "mdx"
+    assert "htdemucs_ft" in values
+    page.locator('label[for="separationEngineSelect"] .styled-dropdown-trigger').click()
+    page.locator('.styled-dropdown-option[data-value="htdemucs_ft"]').click()
+    assert page.evaluate("localStorage.getItem('audiosplit.separationEngine')") == "htdemucs_ft"
+

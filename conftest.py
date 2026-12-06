@@ -10,13 +10,6 @@ import sys
 import pytest
 
 
-if sys.platform == "win32" and hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
-    # Starlette's TestClient starts an AnyIO portal in a worker thread.  The
-    # Windows Proactor loop can block while creating its socketpair in
-    # restricted runners; Selector is stable for these in-process HTTP tests.
-    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-
-
 def pytest_collection_modifyitems(config, items):
     """Apply stable markers by test area without repeating decorators."""
     for item in items:
@@ -41,3 +34,13 @@ def pytest_collection_modifyitems(config, items):
         # available explicitly with `pytest -m slow` and the global timeout.
         if "client" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.slow)
+
+
+def pytest_runtest_setup(item):
+    """Choose the Windows event loop required by each integration boundary."""
+    if sys.platform != "win32":
+        return
+    if item.get_closest_marker("browser"):
+        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    else:
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())

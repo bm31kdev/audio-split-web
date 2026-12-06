@@ -1,4 +1,4 @@
-import { getLanguage } from './i18n.js?v=1.8.12';
+import { getLanguage } from './i18n.js?v=1.9.0';
 
 export function libraryLabels() {
   return getLanguage() === 'en' ? {

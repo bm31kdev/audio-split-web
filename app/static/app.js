@@ -26,6 +26,7 @@ import { createSpatialActions } from './js/features/spatial-actions.js';
 import { createRefinementWorkflow } from './js/features/refinement-workflow.js';
 import { createMixerReset } from './js/features/mixer-reset.js';
 import { createShortcutController } from './js/features/shortcut-controller.js';
+import { createLanguageSync } from './js/features/language-sync.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -444,28 +445,19 @@ createShortcutController({
 });
 applyTranslations();
 setTransportState();
-onLanguageChange(() => {
-  enhanceStyledDropdowns(document);
-  $('#libraryButton').textContent = getLanguage() === 'en' ? 'Projects' : 'Projets';
-  setAnalysisStatus(currentAnalysisStatusKey, $('#analysisStatus').dataset.state || '');
-  syncTransformUi();
-  setupAnalysisKeyOptions();
-  updateAnalysisOrigins();
-  if (activeProjectId) autosaveNotice(projectServerUnavailable ? 'networkError' : projectDirty ? 'dirty' : 'ready');
-  else if (currentJobId) autosaveNotice('waiting');
-  if ($('#libraryModal')) renderLibrary();
-  const names = Object.keys(tracks);
-  if (names.length) {
-    const savedControls = snapshotTrackControls(names);
-    fxModal?.close();
-    renderTracks(names, savedControls);
-    requestAnimationFrame(() => {
-      names.forEach((name) => { if (tracks[name]) drawWaveform(name, tracks[name]); });
-      names.forEach(refreshAutomation);
-      updatePlayheads(Math.max(0, getAudioContext() ? getAudioContext().currentTime - playStartedAt : 0));
-    });
-  }
-  setTransportState(playing ? (paused ? 'paused' : 'playing') : 'stopped');
+createLanguageSync({
+  state: {
+    get currentAnalysisStatusKey() { return currentAnalysisStatusKey; },
+    get activeProjectId() { return activeProjectId; },
+    get projectServerUnavailable() { return projectServerUnavailable; },
+    get projectDirty() { return projectDirty; },
+    get currentJobId() { return currentJobId; },
+    get fxModal() { return fxModal; },
+  },
+  deps: {
+    setAnalysisStatus, syncTransformUi, setupAnalysisKeyOptions,
+    updateAnalysisOrigins, renderLibrary,
+  },
 });
 const modalInitialization = initializeModalComponents();
 window.addEventListener('popstate', () => showAppPage(pageFromLocation(), { updateUrl: false, updateHash: false }));

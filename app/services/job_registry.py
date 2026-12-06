@@ -137,6 +137,14 @@ class JobRegistry:
         with self._lock:
             return [self._copy(record) for record in self._records.values() if record.status not in TERMINAL_STATUSES]
 
+    def has_active(self, statuses: set[str] | frozenset[str] | None = None) -> bool:
+        with self._lock:
+            return any(
+                record.status not in TERMINAL_STATUSES
+                and (statuses is None or record.status in statuses)
+                for record in self._records.values()
+            )
+
     def all(self) -> list[JobRecord]:
         with self._lock:
             return [self._copy(record) for record in self._records.values()]

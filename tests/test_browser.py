@@ -101,10 +101,10 @@ def test_telegram_footer_link_is_available_in_both_languages(checked_page, studi
 
 
 @pytest.mark.parametrize(("language", "title", "detail"), [
-    ("fr", "Nouveautés de la version 1.8 bêta", "Séparation en six pistes avec HTDemucs 6s"),
-    ("en", "What’s new in version 1.8 beta", "Six-stem separation with HTDemucs 6s"),
+    ("fr", "Version finalisée 1.9", "Le détail des nouveautés sera ajouté ici."),
+    ("en", "Finalized version 1.9", "Detailed release notes will be added here."),
 ])
-def test_release_details_modal_describes_the_beta(language, title, detail, checked_page, studio_url):
+def test_release_details_modal_describes_the_final_release(language, title, detail, checked_page, studio_url):
     page = checked_page
     page.add_init_script(f"localStorage.setItem('audiosplit-language', '{language}')")
     page.goto(f"{studio_url}/#home")
@@ -114,13 +114,6 @@ def test_release_details_modal_describes_the_beta(language, title, detail, check
     expect(modal).to_be_visible()
     expect(modal).to_contain_text(title)
     expect(modal).to_contain_text(detail)
-    expect(modal).to_contain_text("may contain bleed" if language == "en" else "peuvent contenir des fuites")
-    expect(modal.locator(".release-details-patch a")).to_have_count(24)
-    expect(modal.locator(".release-details-section").first.locator(".release-details-patch")).to_have_count(17)
-    expect(modal).to_contain_text("Commit 4c094a7 · GitHub")
-    expect(modal).to_contain_text("Commit ee79b39 · GitHub")
-    expect(modal).to_contain_text("Commit 73f8d43 · GitHub")
-    expect(modal).to_contain_text("Ajoute un compresseur doux" if language == "fr" else "Adds a gentle compressor dedicated to leveling")
 
 
 def test_network_save_errors_skip_the_secondary_openapi_probe(checked_page, studio_url):

@@ -82,6 +82,11 @@ class JobRegistry:
             record.touched_at = time.monotonic()
             return self._copy(record), record.process
 
+    def is_cancel_requested(self, request_id: str, *, generation: int | None = None) -> bool:
+        with self._lock:
+            record = self._records.get(request_id)
+            return bool(record and (generation is None or record.generation == generation) and record.cancel_requested)
+
     def clear_cancel(self, request_id: str, *, generation: int | None = None) -> bool:
         return self.update(request_id, generation=generation, cancel_requested=False)
 

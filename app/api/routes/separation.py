@@ -108,7 +108,7 @@ async def clear_cache(lang: str = "fr", force: bool = False):
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # A confirmed cache action may clear stale delivery leases left by a
     # completed browser session; no active separation is allowed above.
-    if pending_stem_deliveries and not force:
+    if (pending_stem_deliveries or job_registry.has_deliveries()) and not force:
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # Validate both roots before scheduling any removal.
     require_direct_storage_path(JOBS)

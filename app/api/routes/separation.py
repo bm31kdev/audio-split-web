@@ -21,7 +21,7 @@ from ...config import (
 from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, is_cuda_out_of_memory, with_message
 from ...services.state import (
     cancelled_separations, demucs_semaphore,
-    pending_stem_deliveries, separation_states, job_registry,
+    separation_states, job_registry,
 )
 from ...services.runtime import (
     acknowledge_stem_delivery, expire_stem_leases, measure_tree_bytes, probe_duration,
@@ -107,7 +107,7 @@ async def clear_cache(lang: str = "fr", force: bool = False):
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # A confirmed cache action may clear stale delivery leases left by a
     # completed browser session; no active separation is allowed above.
-    if (pending_stem_deliveries or job_registry.has_deliveries()) and not force:
+    if job_registry.has_deliveries() and not force:
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # Validate both roots before scheduling any removal.
     require_direct_storage_path(JOBS)
@@ -116,7 +116,6 @@ async def clear_cache(lang: str = "fr", force: bool = False):
         run_in_threadpool(clear_directory_children, JOBS, JOB_CACHE_DIRECTORIES.__contains__),
         run_in_threadpool(clear_directory_children, UPLOADS, safe_id),
     )
-    pending_stem_deliveries.clear()
     job_registry.clear()
     return {
         "cleared": True,
@@ -361,7 +360,6 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     if cached:
         job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
         job_registry.set_job_artifacts(job_id, request_id, source=source, stems=stem_dir)
-        pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
         job_registry.set_delivery(job_id, set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
         update_separation_state(request_id, status="completed", progress=100)
         return {"jobId": job_id, "cacheHit": True, "duration": duration, "device": {"type": device, "name": device_name}, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
@@ -386,7 +384,6 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         if complete_stems(stem_dir, filenames.values()):
             job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
             job_registry.set_job_artifacts(job_id, request_id, source=source, stems=stem_dir)
-            pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
             job_registry.set_delivery(job_id, set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
             update_separation_state(request_id, status="completed", progress=100)
             return {"jobId": job_id, "cacheHit": True, "duration": duration, "device": {"type": device, "name": device_name}, "stems": {name: f"/api/jobs/{job_id}/{name}" for name in filenames}}
@@ -435,7 +432,6 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
         raise StudioError(ErrorCode.MODEL, language=language, technical=f"Demucs {model_name} did not produce all expected stems.\n{output}")
     job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
     job_registry.set_job_artifacts(job_id, request_id, source=source, stems=stem_dir)
-    pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
     job_registry.set_delivery(job_id, set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
     update_separation_state(request_id, status="completed", progress=100)
     return {

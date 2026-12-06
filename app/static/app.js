@@ -209,11 +209,12 @@ const pageRoutes = { home: '/', projects: '/projects', studio: '/studio', accoun
 function pageFromLocation() {
   const hashPage = location.hash.replace(/^#/, '').split('/')[0];
   if (['home', 'projects', 'studio', 'account'].includes(hashPage)) return hashPage;
+  if (/^\/studio\/[^/]+$/.test(location.pathname)) return 'studio';
   if (/^\/projects\/[^/]+$/.test(location.pathname)) return 'projects';
   return Object.entries(pageRoutes).find(([, route]) => route === location.pathname)?.[0] || 'projects';
 }
 function projectIdFromLocation() {
-  const match = location.pathname.match(/^\/projects\/([^/]+)$/);
+  const match = location.pathname.match(/^\/(?:studio|projects)\/([^/]+)$/);
   return match ? decodeURIComponent(match[1]) : null;
 }
 function navigateToPage(page, { replace = false } = {}) {
@@ -452,7 +453,7 @@ async function openSavedProject(projectId) {
     }
     autosaveNotice('ready');
     requestAnimationFrame(() => { project.stems.forEach(name => drawWaveform(name, tracks[name])); project.stems.forEach(refreshAutomation); });
-    showAppPage('studio'); status(getLanguage() === 'en' ? 'Project loaded from local storage.' : 'Projet chargé depuis le stockage local.');
+    showAppPage('studio', { updateUrl: projectIdFromLocation() !== project.id }); status(getLanguage() === 'en' ? 'Project loaded from local storage.' : 'Projet chargé depuis le stockage local.');
     undoHistory.reset();
   } catch (error) {
     console.error('Could not load local project.', error);
@@ -1029,7 +1030,7 @@ window.addEventListener('popstate', () => showAppPage(pageFromLocation(), { upda
 window.addEventListener('hashchange', () => showAppPage(pageFromLocation(), { updateUrl: true, updateHash: true, replace: true }));
 window.addEventListener('load', async () => {
   const directProjectId = projectIdFromLocation();
-  showAppPage(pageFromLocation(), { updateUrl: !directProjectId, updateHash: !directProjectId, replace: true });
+  showAppPage(directProjectId ? 'projects' : pageFromLocation(), { updateUrl: !directProjectId, updateHash: !directProjectId, replace: true });
   if (!directProjectId) return;
   try {
     await modalInitialization;

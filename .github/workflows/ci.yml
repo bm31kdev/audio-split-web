@@ -33,6 +33,9 @@ jobs:
       - name: Lint Python with Ruff
         run: python -m ruff check app
 
+      - name: Run fast Python tests
+        run: python -m pytest -m "not slow"
+
       - name: Check JavaScript syntax
         shell: pwsh
         run: |

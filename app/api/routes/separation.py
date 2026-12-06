@@ -64,9 +64,10 @@ def complete_stems(directory: Path, filenames: Iterable[str]) -> bool:
 
 async def run_demucs_with_gpu_memory_retry(
     command: list[str], request_id: str, source_dir: Path, runtime_env: dict, stem_dir: Path,
+    *, generation: int | None = None,
 ) -> tuple[int, str, bool, bool]:
     """Retry one CUDA OOM with a smaller, supported Demucs segment."""
-    result = await run_demucs_with_progress(command, request_id, source_dir, runtime_env)
+    result = await run_demucs_with_progress(command, request_id, source_dir, runtime_env, generation=generation)
     returncode, output, was_cancelled, timed_out = result
     if device_is_cpu(command) or returncode == 0 or was_cancelled or timed_out:
         return result
@@ -85,8 +86,8 @@ async def run_demucs_with_gpu_memory_retry(
     discard_generated_directory(stem_dir.parent, stem_dir)
     retry_command = command.copy()
     retry_command[segment_index] = str(retry_segment)
-    update_separation_state(request_id, status="queued", progress=0)
-    return await run_demucs_with_progress(retry_command, request_id, source_dir, runtime_env)
+    update_separation_state(request_id, status="queued", progress=0, generation=generation)
+    return await run_demucs_with_progress(retry_command, request_id, source_dir, runtime_env, generation=generation)
 
 
 def device_is_cpu(command: list[str]) -> bool:
@@ -380,7 +381,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             thread_count = str(max(1, min(4, cpu_count // cpu_workers)))
             runtime_env = {**os.environ, "OMP_NUM_THREADS": thread_count, "MKL_NUM_THREADS": thread_count}
             returncode, output, was_cancelled, timed_out = await run_demucs_with_gpu_memory_retry(
-                command, request_id, source_dir, runtime_env, stem_dir,
+                command, request_id, source_dir, runtime_env, stem_dir, generation=record.generation,
             )
         except Exception as exc:
             # A failed worker must not leave uploaded copies or partial stems behind.

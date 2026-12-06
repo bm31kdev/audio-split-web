@@ -83,10 +83,10 @@ $form.BackColor = [System.Drawing.Color]::FromArgb(18, 20, 25)
 $form.ForeColor = [System.Drawing.Color]::FromArgb(238, 240, 244)
 $form.Font = [System.Drawing.Font]::new('Segoe UI', 9)
 
-$iconPath = Join-Path $PSScriptRoot 'logo\audiosplit.ico'
+$iconPath = Join-Path $PSScriptRoot 'logo\logo-v3.ico'
 if (Test-Path -LiteralPath $iconPath) { $form.Icon = [System.Drawing.Icon]::new($iconPath) }
 
-$logoPath = Join-Path $PSScriptRoot 'logo\audiosplit-logo.png'
+$logoPath = Join-Path $PSScriptRoot 'logo\logo-v3.png'
 if (Test-Path -LiteralPath $logoPath) {
     $logo = [System.Drawing.Image]::FromFile($logoPath)
     $picture = [System.Windows.Forms.PictureBox]::new()

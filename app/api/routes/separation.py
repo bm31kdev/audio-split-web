@@ -136,6 +136,7 @@ def separation_status(request_id: str):
     state = {
         "status": record.status,
         "progress": record.progress,
+        "generation": record.generation,
         **record.metadata,
     } if record else separation_states.get(request_id)
     if state is None and request_id in cancelled_separations:

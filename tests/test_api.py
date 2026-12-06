@@ -1,6 +1,5 @@
 import pytest
 
-from app import main
 from app.api.middleware import request_body
 
 

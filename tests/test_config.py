@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from app.config import resolve_data_root
 
 

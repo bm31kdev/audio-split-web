@@ -449,7 +449,6 @@ def test_six_stem_model_is_available_in_the_engine_catalog(client):
 
 
 def test_six_stem_backend_returns_and_caches_all_expected_stems(upload_audio, monkeypatch, wav_bytes):
-    config = separation_routes.ENGINE_REGISTRY.get("htdemucs_6s")
     names = {"vocals", "drums", "bass", "guitar", "piano", "other"}
     first = upload_audio(mode="six_stems", engine="htdemucs_6s")
     assert first.status_code == 200, first.text

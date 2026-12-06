@@ -30,7 +30,7 @@ def serialized_cache_operation(endpoint):
         elif endpoint.__name__ == "refine_separation":
             request_id = kwargs.get("payload", {}).get("requestId")
         tracked = isinstance(request_id, str) and re.fullmatch(r"[0-9a-f]{32}", request_id)
-        if tracked and request_id not in cancelled_separations:
+        if tracked and not job_registry.is_cancel_requested(request_id):
             # The request has reached the route, but another serialized cache
             # operation may still hold the lock. Publish that wait immediately
             # instead of leaving the client at its pre-route "uploading" state.

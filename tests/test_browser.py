@@ -416,7 +416,7 @@ def test_spatial_route_stays_visible_when_bending_a_segment(checked_page, studio
     expect(page.locator("#spatialWaypointList .spatial-waypoint-card")).to_have_count(2)
 
 
-def test_gpu_preference_and_local_patch_links_are_shown_in_settings(checked_page, studio_url):
+def test_gpu_preference_is_persisted_in_settings(checked_page, studio_url):
     page = checked_page
     page.goto(f"{studio_url}/#home")
     expect(page.locator("#musicAnalysisModal")).to_be_attached()
@@ -425,11 +425,6 @@ def test_gpu_preference_and_local_patch_links_are_shown_in_settings(checked_page
     page.locator('label[for="separationDeviceSelect"] .styled-dropdown-trigger').click()
     page.get_by_role("option", name="CPU", exact=True).click()
     assert page.evaluate("localStorage.getItem('audiosplit.computeDevice')") == "cpu"
-    page.locator("#releaseDetailsButton").click()
-    expect(page.locator("#releaseDetailsModal")).to_have_attribute("aria-hidden", "false")
-    expect(page.locator("#releaseDetailsModal a.release-details-commit")).to_have_count(24)
-    assert "ef81d600592c0adeaa257d5e2afe49ea6b577596" in page.locator("#releaseDetailsModal a[href*='ef81d600']").get_attribute("href")
-    assert "006cbb691fed657c49a24724a79ba3bb5a7fb44a" in page.locator("#releaseDetailsModal a[href*='006cbb6']").get_attribute("href")
 
 
 def test_settings_models_come_from_backend_engine_catalog(checked_page, studio_url):

@@ -103,7 +103,8 @@ async def clear_cache(lang: str = "fr", force: bool = False):
     # Both folders contain generated local data only: no user source is touched.
     expire_stem_leases()
     active_statuses = {"preparing", "queued", "downloading_model", "model_loading", "running"}
-    if active_processes or any(state.get("status") in active_statuses for state in separation_states.values()):
+    registry_active = job_registry.active()
+    if active_processes or any(record.status in active_statuses for record in registry_active):
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # A confirmed cache action may clear stale delivery leases left by a
     # completed browser session; no active separation is allowed above.
@@ -119,6 +120,7 @@ async def clear_cache(lang: str = "fr", force: bool = False):
     job_stems.clear()
     job_sources.clear()
     pending_stem_deliveries.clear()
+    job_registry.clear()
     return {
         "cleared": True,
         "removedJobs": removed_jobs,
@@ -131,7 +133,12 @@ async def clear_cache(lang: str = "fr", force: bool = False):
 def separation_status(request_id: str):
     if not safe_id(request_id):
         raise HTTPException(404, "Separation not found.")
-    state = separation_states.get(request_id)
+    record = job_registry.get(request_id)
+    state = {
+        "status": record.status,
+        "progress": record.progress,
+        **record.metadata,
+    } if record else separation_states.get(request_id)
     if state is None and request_id in cancelled_separations:
         return {"status": "canceling", "progress": 0}
     if state is None:

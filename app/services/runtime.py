@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from ..config import ROOT, MAX_AUDIO_DURATION_SECONDS
 from ..errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, with_message
 from .project_store import is_direct_storage_path, is_storage_file
-from .state import cache_operation_lock, cancelled_separations, separation_states, job_registry
+from .state import cache_operation_lock, cancelled_separations, job_registry
 
 def serialized_cache_operation(endpoint):
     """Keep cache deletion from racing an import, separation, or project copy."""
@@ -146,20 +146,11 @@ def read_log_tail(path: Path, maximum_bytes: int = 16_000) -> str:
 
 
 def update_separation_state(request_id: str, **values) -> None:
-    # Keep the new registry authoritative for concurrent readers.  The legacy
-    # dictionary is updated below until all older routes have migrated.
     generation = values.pop("generation", None)
+    if generation is None and job_registry.get(request_id) is None:
+        job_registry.register(request_id, status=values.get("status", "queued"))
     job_registry.update(request_id, generation=generation, **values)
     job_registry.prune()
-    if request_id not in separation_states and len(separation_states) >= 128:
-        for old_id, old_state in list(separation_states.items()):
-            old_record = job_registry.get(old_id)
-            if old_record is None and old_state.get("status") in {"completed", "failed", "cancelled"}:
-                separation_states.pop(old_id, None)
-                if len(separation_states) < 128:
-                    break
-    state = separation_states.setdefault(request_id, {"status": "queued", "progress": 0})
-    state.update(values)
 
 
 def extract_demucs_progress(output: str) -> int | None:

@@ -41,7 +41,7 @@ def storage(tmp_path, monkeypatch):
 
     # These containers are shared by the router modules within this test process.
     stores = (
-        state.separation_states, state.active_processes, state.cancelled_separations,
+        state.active_processes, state.cancelled_separations,
         transform_routes.transform_progress,
     )
     state.job_registry.clear()

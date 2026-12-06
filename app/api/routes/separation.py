@@ -21,7 +21,7 @@ from ...config import (
 from ...errors import ErrorCode, StudioError, classify_exception, classify_tool_failure, is_cuda_out_of_memory, with_message
 from ...services.state import (
     cancelled_separations, demucs_semaphore,
-    separation_states, job_registry,
+    job_registry,
 )
 from ...services.runtime import (
     acknowledge_stem_delivery, expire_stem_leases, measure_tree_bytes, probe_duration,
@@ -135,7 +135,7 @@ def separation_status(request_id: str):
         "progress": record.progress,
         "generation": record.generation,
         **record.metadata,
-    } if record else separation_states.get(request_id)
+    } if record else None
     if state is None and request_id in cancelled_separations:
         return {"status": "canceling", "progress": 0}
     if state is None:
@@ -154,7 +154,7 @@ def cancel_separation(request_id: str, lang: str = "fr"):
     state = {
         "status": record.status,
         "progress": record.progress,
-    } if record else separation_states.get(request_id, {})
+    } if record else {}
     if state.get("status") in {"completed", "failed", "cancelled"}:
         raise with_message(ErrorCode.CONFLICT, lang, "Cette séparation est déjà terminée.", "This separation has already finished.")
     if request_id not in cancelled_separations and len(cancelled_separations) >= 128:

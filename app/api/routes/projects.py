@@ -23,7 +23,7 @@ from ...config import (
     JOBS, UPLOADS,
 )
 from ...errors import ErrorCode, StudioError, classify_exception
-from ...services.state import job_sources, job_stems
+from ...services.state import job_sources, job_stems, job_registry
 from ...services.runtime import measure_tree_bytes, remove_temp_file, serialized_cache_operation
 
 from ...services.project_store import (
@@ -309,8 +309,9 @@ async def save_project(folder_id: str, payload: dict):
     payload = strip_transient_automation_fields(payload)
     parent = folder_path(folder_id)
     job_id = str(payload.get("jobId", ""))
-    source = job_sources.get(job_id)
-    stems = job_stems.get(job_id)
+    record = job_registry.get(job_id)
+    source = record.source if record and record.source else job_sources.get(job_id)
+    stems = record.stems if record and record.stems else job_stems.get(job_id)
     if not source or not is_storage_file(source) or not stems or not is_direct_storage_path(stems) or not stems.is_dir():
         raise StudioError(ErrorCode.FILE, status=404, messages=("La séparation n’est plus disponible. Relancez-la avant d’enregistrer.", "The separation is unavailable. Separate the track again before saving."))
     title = str(payload.get("name", "")).strip()

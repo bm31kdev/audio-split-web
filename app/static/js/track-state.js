@@ -13,6 +13,39 @@ export function snapshotTrackControls(names) {
     return [name, volume && pan && mute ? { volume: volume.value, pan: pan.value, muted: mute.getAttribute('aria-pressed') === 'true', solo: solo?.getAttribute('aria-pressed') === 'true' } : {}];
   }));
 }
+
+// Keep spatial settings serializable even while a point is being edited.
+// The server requires one bend per waypoint; stale UI arrays must never make
+// an otherwise valid project impossible to save.
+function normalizedSpatialSettings(spatial) {
+  if (!spatial?.enabled || !Array.isArray(spatial.waypoints)) return null;
+  const waypoints = spatial.waypoints.slice(0, MAX_SPATIAL_WAYPOINTS).map(point => ({
+    x: Math.max(-1, Math.min(1, Number.isFinite(Number(point?.x)) ? Number(point.x) : 0)),
+    y: Math.max(-1, Math.min(1, Number.isFinite(Number(point?.y)) ? Number(point.y) : 0)),
+    z: Math.max(-1, Math.min(1, Number.isFinite(Number(point?.z)) ? Number(point.z) : 0)),
+  }));
+  if (!waypoints.length) return null;
+  const sourceBends = Array.isArray(spatial.bends) ? spatial.bends : [];
+  const bends = waypoints.map((_, index) => {
+    const bend = sourceBends[index] || {};
+    return {
+      x: Math.max(-0.7, Math.min(0.7, Number.isFinite(Number(bend.x)) ? Number(bend.x) : 0)),
+      y: Math.max(-0.7, Math.min(0.7, Number.isFinite(Number(bend.y)) ? Number(bend.y) : 0)),
+      z: Math.max(-0.7, Math.min(0.7, Number.isFinite(Number(bend.z)) ? Number(bend.z) : 0)),
+    };
+  });
+  const result = {
+    enabled: true,
+    phase: Math.max(0, Math.min(1, Number(spatial.phase) || 0)),
+    waypoints,
+    bends,
+  };
+  if (Number.isFinite(spatial.speed)) result.speed = spatialSpeed(spatial.speed);
+  if (Number.isFinite(spatial.intensity)) result.intensity = spatialIntensity(spatial.intensity);
+  if (hasSpatialStyle(spatial)) Object.assign(result, spatialStyle(spatial));
+  return result;
+}
+
 export function savePayload() {
   const names = Object.keys(tracks);
   const automation = Object.fromEntries(names.map(name => {
@@ -29,29 +62,14 @@ export function savePayload() {
     const selected = Number.isInteger(state.selected) && state.selected >= 0 && state.selected < points.length
       ? state.selected
       : 0;
+    const spatial3d = normalizedSpatialSettings(state.spatial3d);
     return [name, {
       points,
       selected,
       lanes,
       activeLane: typeof state.activeLane === 'string' ? state.activeLane : 'pan',
       activeEffects: Array.isArray(state.activeEffects) ? [...new Set(state.activeEffects.filter(value => typeof value === 'string'))] : [],
-      ...(state.spatial3d?.enabled ? { spatial3d: {
-        enabled: true,
-        phase: Math.max(0, Math.min(1, Number(state.spatial3d.phase) || 0)),
-        ...(Number.isFinite(state.spatial3d.speed) ? { speed: spatialSpeed(state.spatial3d.speed) } : {}),
-        ...(Number.isFinite(state.spatial3d.intensity) ? { intensity: spatialIntensity(state.spatial3d.intensity) } : {}),
-        ...(hasSpatialStyle(state.spatial3d) ? spatialStyle(state.spatial3d) : {}),
-        ...(Array.isArray(state.spatial3d.waypoints) ? { waypoints: state.spatial3d.waypoints.slice(0, MAX_SPATIAL_WAYPOINTS).map(point => ({
-          x: Math.max(-1, Math.min(1, Number(point.x) || 0)),
-          y: Math.max(-1, Math.min(1, Number(point.y) || 0)),
-          z: Math.max(-1, Math.min(1, Number(point.z) || 0)),
-        })) } : {}),
-        ...(Array.isArray(state.spatial3d.bends) ? { bends: state.spatial3d.bends.slice(0, MAX_SPATIAL_WAYPOINTS).map(point => ({
-          x: Math.max(-0.7, Math.min(0.7, Number(point.x) || 0)),
-          y: Math.max(-0.7, Math.min(0.7, Number(point.y) || 0)),
-          z: Math.max(-0.7, Math.min(0.7, Number(point.z) || 0)),
-        })) } : {}),
-      } } : {}),
+      ...(spatial3d ? { spatial3d } : {}),
     }];
   }));
   return {

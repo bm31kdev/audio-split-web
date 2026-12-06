@@ -391,6 +391,7 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
             job_stems[job_id] = stem_dir
             job_sources[job_id] = source
             job_registry.set_artifacts(request_id, source=source, stems=stem_dir, generation=record.generation)
+            job_registry.set_job_artifacts(job_id, request_id, source=source, stems=stem_dir)
             pending_stem_deliveries[job_id] = (set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
             job_registry.set_delivery(job_id, set(filenames), asyncio.get_running_loop().time() + STEM_DELIVERY_LEASE_SECONDS)
             update_separation_state(request_id, status="completed", progress=100)

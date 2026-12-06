@@ -103,8 +103,7 @@ async def clear_cache(lang: str = "fr", force: bool = False):
     # Both folders contain generated local data only: no user source is touched.
     expire_stem_leases()
     active_statuses = {"preparing", "queued", "downloading_model", "model_loading", "running"}
-    registry_active = job_registry.active()
-    if any(record.status in active_statuses for record in registry_active):
+    if job_registry.has_active(active_statuses):
         raise with_message(ErrorCode.CONFLICT, lang, "Des pistes sont encore en cours de chargement. Réessayez dans quelques secondes.", "Tracks are still loading. Try again in a few seconds.")
     # A confirmed cache action may clear stale delivery leases left by a
     # completed browser session; no active separation is allowed above.

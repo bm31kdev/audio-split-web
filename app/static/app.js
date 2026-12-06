@@ -22,6 +22,7 @@ import { createMusicEditor } from './js/features/music-editor.js';
 import { createModalSetup } from './js/features/modal-setup.js';
 import { setSmoothingOptions } from './js/features/smoothing-state.js';
 import { createCacheActions } from './js/features/cache-actions.js';
+import { createLocationRouting } from './js/features/location-routing.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -205,32 +206,7 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   void (redo ? undoHistory.redo() : undoHistory.undo()).catch(error => { console.error(`Could not ${redo ? 'redo' : 'undo'} mix change.`, error); status(t(redo ? 'history.redoFailed' : 'history.undoFailed'), true); });
 });
-const pageRoutes = { home: '/', projects: '/projects', studio: '/studio', account: '/account' };
-function pageFromLocation() {
-  const hashPage = location.hash.replace(/^#/, '').split('/')[0];
-  if (['home', 'projects', 'studio', 'account'].includes(hashPage)) return hashPage;
-  if (/^\/studio\/[^/]+$/.test(location.pathname)) return 'studio';
-  if (/^\/projects\/[^/]+$/.test(location.pathname)) return 'projects';
-  return Object.entries(pageRoutes).find(([, route]) => route === location.pathname)?.[0] || 'projects';
-}
-function projectIdFromLocation() {
-  const match = location.pathname.match(/^\/(?:studio|projects)\/([^/]+)$/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
-function navigateToPage(page, { replace = false } = {}) {
-  const url = new URL(location.href);
-  url.pathname = pageRoutes[page] || pageRoutes.projects;
-  url.hash = '';
-  url.searchParams.delete('launch');
-  history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}`);
-}
-function navigateToProject(projectId, { replace = false } = {}) {
-  const url = new URL(location.href);
-  url.pathname = `/studio/${encodeURIComponent(projectId)}`;
-  url.hash = '';
-  url.searchParams.delete('launch');
-  history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}`);
-}
+const { pageFromLocation, projectIdFromLocation, navigateToPage, navigateToProject } = createLocationRouting(location, history);
 function showAppPage(page, { updateHash = true, updateUrl = updateHash, replace = false, allowEmptyStudio = false } = {}) {
   const requested = ['home', 'projects', 'studio', 'account'].includes(page) ? page : 'projects';
   // Audio buffers only live in memory. After a browser reload, never reveal an empty studio shell.

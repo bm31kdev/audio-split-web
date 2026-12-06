@@ -23,6 +23,7 @@ import { createMixExporter } from './js/features/mix-export.js';
 import { createSeparationWorkflow } from './js/features/separation-workflow.js';
 import { createProjectLoader } from './js/features/project-loader.js';
 import { createProjectSaver } from './js/features/project-saver.js';
+import { createSpatialActions } from './js/features/spatial-actions.js';
 window.addEventListener('error', event => { if (event.error) reportBrowserError(event.error, 'interface'); });
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
@@ -443,70 +444,13 @@ async function applyRefinedStems(result, source) {
   status(t('refine.applied'));
 }
 
-async function transformMixTo8D({ targetTrack = 'all', waypoints, ...settings }) {
-  const button = $('#spatialize8dButton');
-  const loadedNames = Object.keys(tracks);
-  const names = targetTrack === 'all' ? loadedNames : loadedNames.includes(targetTrack) ? [targetTrack] : [];
-  if (!names.length) { status(t('spatial.noTracks'), true); return false; }
-  if (transformBusy) { status(t('spatial.waitForTransform'), true); return false; }
-
-  button.disabled = true;
-  button.dataset.busy = 'true';
-  undoHistory.beginInteraction('spatialize-8d');
-  try {
-    status(t('spatial.analyzing', { count: names.length }), false, true);
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    for (const [index, name] of names.entries()) {
-      status(t('spatial.processing', { current: index + 1, total: names.length, track: t(stemInfo[name]?.titleKey || 'stem.accompaniment') }), false, true);
-      const automation = automationByTrack[name] ||= { points: [], lanes: {}, selected: 0, activeEffects: [] };
-      // Keep every stem aligned at the same 3D source position and preserve
-      // any custom pan curve the user has already drawn on that track.
-      automation.spatial3d = { enabled: true, phase: 0, waypoints: waypoints.map(point => ({ ...point })), ...settings };
-      automation.activeLane = 'pan';
-      automation.selected = 0;
-      refreshAutomation(name);
-      await new Promise(resolve => requestAnimationFrame(resolve));
-    }
-    updateLiveMix();
-    if (playing) await rebuildPlaybackGraph();
-    markProjectDirty();
-    status('', false, true);
-    status(t('spatial.done', { count: names.length }));
-    if (!playing || paused) await playMix();
-    return true;
-  } catch (error) {
-    console.error('8D track transformation failed.', error);
-    reportBrowserError(error, 'spatial');
-    status('', false, true);
-    status(userFacingError(error, 'spatial.failed'), true);
-    return false;
-  } finally {
-    undoHistory.endInteraction('spatialize-8d');
-    delete button.dataset.busy;
-    button.disabled = !Object.keys(tracks).length;
-  }
-}
-
-async function resetMix8D(targetTrack = 'all') {
-  if (transformBusy) { status(t('spatial.waitForTransform'), true); return false; }
-  const names = (targetTrack === 'all' ? Object.keys(tracks) : [targetTrack])
-    .filter(name => tracks[name] && automationByTrack[name]?.spatial3d);
-  if (names.length) {
-    for (const name of names) delete automationByTrack[name].spatial3d;
-    markProjectDirty();
-    if (playing) {
-      try { await rebuildPlaybackGraph(); }
-      catch (error) {
-        console.error('Could not rebuild playback after removing 8D.', error);
-        stop();
-        status(t('status.playbackChange'), true);
-        return true;
-      }
-    }
-  }
-  status(t('spatial.resetDone'));
-  return true;
-}
+let spatialActions;
+function transformMixTo8D(options) { return spatialActions.transformMixTo8D(options); }
+function resetMix8D(targetTrack) { return spatialActions.resetMix8D(targetTrack); }
+spatialActions = createSpatialActions({
+  state: { get transformBusy() { return transformBusy; } },
+  deps: { undoHistory, markProjectDirty },
+});
 
 function rememberActiveTrack(event) {
   const target = event.target instanceof Element ? event.target : null;

@@ -221,18 +221,20 @@ function navigateToPage(page, { replace = false } = {}) {
   const url = new URL(location.href);
   url.pathname = pageRoutes[page] || pageRoutes.projects;
   url.hash = '';
+  url.searchParams.delete('launch');
   history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}`);
 }
 function navigateToProject(projectId, { replace = false } = {}) {
   const url = new URL(location.href);
   url.pathname = `/studio/${encodeURIComponent(projectId)}`;
   url.hash = '';
+  url.searchParams.delete('launch');
   history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}`);
 }
-function showAppPage(page, { updateHash = true, updateUrl = updateHash, replace = false } = {}) {
+function showAppPage(page, { updateHash = true, updateUrl = updateHash, replace = false, allowEmptyStudio = false } = {}) {
   const requested = ['home', 'projects', 'studio', 'account'].includes(page) ? page : 'projects';
   // Audio buffers only live in memory. After a browser reload, never reveal an empty studio shell.
-  const emptyStudio = requested === 'studio' && !Object.keys(tracks).length;
+  const emptyStudio = requested === 'studio' && !Object.keys(tracks).length && !allowEmptyStudio;
   const target = emptyStudio ? 'projects' : requested;
   const pageVisibility = { home: '#homePage', studio: '#studioPage', projects: '#libraryModal', account: '#accountPage' };
   Object.entries(pageVisibility).forEach(([pageName, selector]) => {
@@ -1039,7 +1041,7 @@ window.addEventListener('popstate', () => showAppPage(pageFromLocation(), { upda
 window.addEventListener('hashchange', () => showAppPage(pageFromLocation(), { updateUrl: true, updateHash: true, replace: true }));
 window.addEventListener('load', async () => {
   const directProjectId = projectIdFromLocation();
-  showAppPage(directProjectId ? 'projects' : pageFromLocation(), { updateUrl: !directProjectId, updateHash: !directProjectId, replace: true });
+  showAppPage(directProjectId ? 'studio' : pageFromLocation(), { updateUrl: !directProjectId, updateHash: !directProjectId, replace: true, allowEmptyStudio: Boolean(directProjectId) });
   if (!directProjectId) return;
   try {
     await modalInitialization;

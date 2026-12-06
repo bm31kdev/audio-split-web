@@ -239,7 +239,7 @@ def test_cancel_during_demucs_cleans_only_partial_output(
                 process.kill()
     assert process.killed and response.status_code == 409
     assert client.get(endpoint).json()["status"] == "cancelled"
-    assert request_id not in state.active_processes
+    assert state.job_registry.get(request_id).process is None
     assert client.get(previous["stems"]["vocals"]).content == wav_bytes
     assert len(list(storage.uploads.iterdir())) == 1
     assert {file.read_bytes() for file in storage.jobs.rglob("*.wav")} == {wav_bytes}
@@ -388,7 +388,7 @@ def test_unexpected_demucs_worker_failure_removes_partial_resources(
 
     assert response.status_code == 500
     assert client.get(f"/api/separations/{request_id}").json()["status"] == "failed"
-    assert request_id not in state.active_processes
+    assert state.job_registry.get(request_id).process is None
     assert not list(storage.uploads.iterdir())
     assert not list(storage.jobs.rglob("*.wav"))
 

@@ -249,7 +249,7 @@ def test_cancel_during_demucs_cleans_only_partial_output(
 def test_incomplete_model_output_is_rejected_and_removed(client, upload_audio, storage, monkeypatch, wav_bytes):
     request_id = uuid4().hex
 
-    async def incomplete_demucs(command, *args):
+    async def incomplete_demucs(command, *args, generation=None):
         model = command[command.index("--name") + 1]
         output = storage.jobs / model / Path(command[-1]).stem
         output.mkdir(parents=True)
@@ -318,7 +318,7 @@ def test_cuda_oom_retries_with_a_smaller_demucs_segment(
     )
     attempts = []
 
-    async def fail_once_then_succeed(command, request_id, source_dir, runtime_env):
+    async def fail_once_then_succeed(command, request_id, source_dir, runtime_env, *, generation=None):
         attempts.append(command.copy())
         model = command[command.index("--name") + 1]
         output = storage.jobs / model / Path(command[-1]).stem
@@ -354,7 +354,7 @@ def test_cuda_oom_after_shorter_retry_explains_cpu_fallback(
     )
     attempts = []
 
-    async def keep_failing(command, request_id, source_dir, runtime_env):
+    async def keep_failing(command, request_id, source_dir, runtime_env, *, generation=None):
         attempts.append(command.copy())
         output = storage.jobs / command[command.index("--name") + 1] / Path(command[-1]).stem
         output.mkdir(parents=True, exist_ok=True)
@@ -377,7 +377,7 @@ def test_cuda_oom_after_shorter_retry_explains_cpu_fallback(
 def test_unexpected_demucs_worker_failure_removes_partial_resources(
     client, upload_audio, storage, monkeypatch,
 ):
-    async def crash_after_partial_output(command, request_id, source_dir, runtime_env):
+    async def crash_after_partial_output(command, request_id, source_dir, runtime_env, *, generation=None):
         output = storage.jobs / command[command.index("--name") + 1] / Path(command[-1]).stem
         output.mkdir(parents=True)
         (output / "vocals.wav").write_bytes(b"incomplete stem")
@@ -416,7 +416,7 @@ def test_gpu_oom_cleanup_preserves_every_saved_project_file(
         lambda preference, language: ("cuda", "NVIDIA Test GPU"),
     )
 
-    async def out_of_memory(command, request_id, source_dir, runtime_env):
+    async def out_of_memory(command, request_id, source_dir, runtime_env, *, generation=None):
         output = storage.jobs / command[command.index("--name") + 1] / Path(command[-1]).stem
         output.mkdir(parents=True, exist_ok=True)
         (output / "vocals.wav").write_bytes(b"partial cache only")

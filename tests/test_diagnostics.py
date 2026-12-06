@@ -23,7 +23,7 @@ PERSONAL_PATH = r"C:\Users\test-person\Desktop\private mix\track.wav"
 def test_demucs_failure_classification_reaches_the_client_and_journal(
     client, upload_audio, storage, monkeypatch, failure, status, code, french, english,
 ):
-    async def fail(*args):
+    async def fail(*args, generation=None):
         return 1, f"Separating track {PERSONAL_PATH}\n{failure}", False, False
 
     monkeypatch.setattr(separation_routes, "run_demucs_with_progress", fail)

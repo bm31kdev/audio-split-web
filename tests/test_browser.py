@@ -241,7 +241,7 @@ def test_diagnostics_preview_and_download_hide_paths_by_default(checked_page, st
 
 
 def test_separation_failure_shows_a_localized_message_with_reference(page, studio_url, monkeypatch, wav_bytes):
-    async def unavailable_model(*args):
+    async def unavailable_model(*args, generation=None):
         return 1, "urllib.error.URLError: connection refused", False, False
 
     monkeypatch.setattr(separation_routes, "run_demucs_with_progress", unavailable_model)

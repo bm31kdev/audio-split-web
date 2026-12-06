@@ -48,6 +48,12 @@ class JobRegistry:
     def register(self, request_id: str, *, status: str = "queued") -> JobRecord:
         with self._lock:
             previous = self._records.get(request_id)
+            if previous and previous.process and previous.process.poll() is None:
+                previous.cancel_requested = True
+                try:
+                    previous.process.kill()
+                except OSError:
+                    pass
             generation = previous.generation + 1 if previous else 1
             record = JobRecord(request_id=request_id, generation=generation, status=status)
             self._records[request_id] = record

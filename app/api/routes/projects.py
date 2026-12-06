@@ -772,9 +772,8 @@ async def update_project(project_id: str, payload: dict):
     if replacement_job_id is not None:
         if not isinstance(replacement_job_id, str) or not safe_id(replacement_job_id):
             raise StudioError(ErrorCode.INVALID_REQUEST, technical="Invalid replacement separation identifier.")
-        replacement_record = job_registry.get(replacement_job_id)
-        source = replacement_record.source if replacement_record and replacement_record.source else job_sources.get(replacement_job_id)
-        stem_directory = replacement_record.stems if replacement_record and replacement_record.stems else job_stems.get(replacement_job_id)
+        replacement_artifacts = job_registry.get_job_artifacts(replacement_job_id)
+        source, stem_directory = replacement_artifacts[:2] if replacement_artifacts else (job_sources.get(replacement_job_id), job_stems.get(replacement_job_id))
         if not source or not is_storage_file(source) or not stem_directory or not is_direct_storage_path(stem_directory):
             raise StudioError(ErrorCode.FILE, status=404, messages=MISSING_AUDIO_MESSAGE)
         replacement_mode = (

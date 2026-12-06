@@ -723,7 +723,7 @@ export function bindAutomation() {
   });
 }
 export let fxModalInstance;
-export function setFxModal(modal) { fxModalInstance = modal; }
+export function setFxModal(modal) { fxModalInstance = modal; bindFxButtons(); }
 export let panCurveModalInstance;
 export function setPanCurveModal(modal) { panCurveModalInstance = modal; }
 export let automationEffectModalInstance;

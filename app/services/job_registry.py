@@ -144,6 +144,8 @@ class JobRegistry:
     def clear(self) -> None:
         with self._lock:
             self._records.clear()
+            self._artifacts.clear()
+            self._deliveries.clear()
 
     def prune(self) -> None:
         with self._lock:

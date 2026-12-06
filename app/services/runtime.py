@@ -18,6 +18,7 @@ from .state import (
     active_processes, cache_operation_lock, cancelled_separations,
     pending_stem_deliveries, separation_states,
 )
+from .state import job_registry
 
 def serialized_cache_operation(endpoint):
     """Keep cache deletion from racing an import, separation, or project copy."""
@@ -160,6 +161,10 @@ def read_log_tail(path: Path, maximum_bytes: int = 16_000) -> str:
 
 
 def update_separation_state(request_id: str, **values) -> None:
+    # Keep the new registry authoritative for concurrent readers.  The legacy
+    # dictionary is updated below until all older routes have migrated.
+    generation = values.pop("generation", None)
+    job_registry.update(request_id, generation=generation, **values)
     if request_id not in separation_states and len(separation_states) >= 128:
         for old_id, old_state in list(separation_states.items()):
             if old_id not in active_processes and old_state.get("status") in {"completed", "failed", "cancelled"}:

@@ -26,7 +26,7 @@ from ...services.project_store import (
     safe_id, validate_project_manifest, write_json_atomic,
 )
 from ...services.runtime import measure_tree_bytes, remove_temp_file, serialized_cache_operation
-from .projects import (
+from ...services.project_files import (
     LIBRARY_LIMIT_MESSAGE, STEM_FILES, project_audio, publish_project,
     read_project_metadata, staged_project, unique_project_name,
 )

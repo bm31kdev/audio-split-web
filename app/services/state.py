@@ -5,7 +5,5 @@ from .job_registry import JobRegistry
 demucs_semaphore = asyncio.Semaphore(1)
 cache_operation_lock = asyncio.Lock()
 
-# All new lifecycle operations go through this lock-protected registry.  The
-# legacy containers above remain temporarily available to older callers while
-# the API routes migrate in small, reviewable steps.
+# Job lifecycle metadata and process handles share one lock-protected registry.
 job_registry = JobRegistry()

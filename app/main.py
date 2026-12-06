@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .services import diagnostics
 from .api.routes import projects as project_routes
 from .api.routes.project_archives import router as project_archive_router
+from .services.project_files import recover_interrupted_project_writes
 from .config import ROOT
 from .api.routes.diagnostics import router as diagnostic_router
 from .errors import (
@@ -30,7 +31,7 @@ async def application_lifespan(_app: FastAPI):
     # synchronous here. Sending this short operation through AnyIO's worker
     # pool makes Starlette's TestClient hang during lifespan startup on some
     # Windows/AnyIO combinations.
-    recovered, discarded = project_routes.recover_interrupted_project_writes()
+    recovered, discarded = recover_interrupted_project_writes()
     project_routes.project_recovery_status = {"restored": recovered, "discarded": discarded}
     if recovered or discarded:
         logging.getLogger(__name__).info(

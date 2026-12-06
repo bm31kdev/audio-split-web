@@ -6,8 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.services import project_store
-from app.api.routes import projects as project_routes
+from app.services import project_files, project_store
 
 
 def interrupt_python(script, *arguments):
@@ -175,9 +174,9 @@ def test_recovery_retries_complete_stages_and_ignores_unrecognized_folders(clien
         def fail_rename(*args):
             raise PermissionError("locked while recovery runs")
 
-        locked.setattr(project_routes.os, "rename", fail_rename)
-        assert project_routes.recover_interrupted_project_writes() == (0, 0)
+        locked.setattr(project_files.os, "rename", fail_rename)
+        assert project_files.recover_interrupted_project_writes() == (0, 0)
     assert (staging / "source.wav").read_bytes() == wav_bytes
-    assert project_routes.recover_interrupted_project_writes() == (1, 0)
+    assert project_files.recover_interrupted_project_writes() == (1, 0)
     assert (unrelated / "original.wav").read_bytes() == wav_bytes
     assert client.get(f"/api/library/projects/{project_id}/vocals").content == wav_bytes

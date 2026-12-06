@@ -23,7 +23,7 @@ import { lucideIcon } from './lucide.js?v=1.7.15';
 import { generateCurveTemplatePoints } from './pan-curves.js?v=1.7.15';
 import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js?v=1.7.15.4';
 import { createTaskIsland } from './ui/task-island.js?v=1.7.15.18';
-import { createSmoothing, updateSmoothing } from './effects/smoothing.js?v=1.9.0';
+import { createSmoothing, updateSmoothing } from './effects/smoothing.js?v=1.9.2';
 import { getSmoothingOptions } from './features/smoothing-state.js?v=1.9.0';
 export { scheduleBinauralOrbit };
 

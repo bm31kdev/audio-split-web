@@ -43,7 +43,7 @@ let separationPollBusy = false;
 export function setTrackTargets(hasBass, hasOther) { saturationTarget = hasBass ? 'bass' : 'accompaniment'; widthTarget = hasOther ? 'other' : 'accompaniment'; }
 export function getSaturationTarget() { return saturationTarget; }
 export function getWidthTarget() { return widthTarget; }
-export let audioCtx, liveNodes = new Map(), liveMaster, playing = false, paused = false, playStartedAt = 0, playheadOffset = 0, playheadDragging = false, playheadWasPlaying = false, automationDragging = false, playheadFrame, playbackEndTimer, playbackToken = 0, saturationTarget = 'accompaniment', widthTarget = 'accompaniment', voiceMeter;
+export let audioCtx, liveNodes = new Map(), liveMaster, playing = false, paused = false, playStartedAt = 0, playheadOffset = 0, playheadDragging = false, playheadWasPlaying = false, automationDragging = false, playheadFrame, playbackEndTimer, playbackSignalTimer, playbackSignalChecks = 0, playbackToken = 0, saturationTarget = 'accompaniment', widthTarget = 'accompaniment', voiceMeter;
 let draggedPlayhead = null, playheadPointerId = null, automationDragState = null;
 const taskIsland = createTaskIsland({
   $,
@@ -275,6 +275,33 @@ function createDryTrackNodes(context, source, cfg, destination) {
   panner.pan.value = Number.isFinite(cfg.pan) ? cfg.pan : 0;
   source.connect(gain).connect(panner).connect(meterAnalyser).connect(destination);
   return { gain, panner, spatializer: null, meterAnalyser, meterSamples: new Float32Array(meterAnalyser.fftSize), effects: {} };
+}
+
+function monitorPlaybackSignal() {
+  if (!playing || !liveNodes.size) return;
+  let peak = 0;
+  let expectsSignal = false;
+  for (const [name, nodes] of liveNodes) {
+    const cfg = settings(name);
+    if (!cfg.muted && cfg.volume > 0.001) expectsSignal = true;
+    if (!nodes.meterAnalyser || !nodes.meterSamples) continue;
+    nodes.meterAnalyser.getFloatTimeDomainData(nodes.meterSamples);
+    for (const sample of nodes.meterSamples) peak = Math.max(peak, Math.abs(sample));
+  }
+  if (!expectsSignal || peak > 0.00001) {
+    playbackSignalChecks = 0;
+    return;
+  }
+  playbackSignalChecks += 1;
+  if (playbackSignalChecks < 3) return;
+  clearInterval(playbackSignalTimer);
+  playbackSignalTimer = undefined;
+  const error = new Error('Audio playback started but produced no signal. Check the output device and track graph.');
+  console.error('Audio playback produced no signal.', error);
+  reportBrowserError(error, 'playback-silent');
+  status(getLanguage() === 'en'
+    ? 'Playback started but no audio signal was detected. Check the output device and track settings.'
+    : 'La lecture a démarré mais aucun signal audio n’a été détecté. Vérifiez la sortie audio et les réglages des pistes.', true);
 }
 export function updateTrackEffects(nodes, values, context, voiceLevel = 0) {
   updateThreeBandEq(nodes.effects.eq, values, context, true);
@@ -893,6 +920,9 @@ export function startPlaybackSources(offset = playheadOffset) {
   }
   if (liveNodes.has('vocals')) voiceMeter = createVoiceMeter(audioCtx, liveNodes.get('vocals').gain);
   if (!liveNodes.size) throw new Error('No decoded audio track is available for playback.');
+  playbackSignalChecks = 0;
+  clearInterval(playbackSignalTimer);
+  playbackSignalTimer = setInterval(monitorPlaybackSignal, 500);
 }
 export function createMasterLimiter(context) {
   const limiter = context.createDynamicsCompressor();
@@ -977,6 +1007,9 @@ export function stop() {
   playbackToken += 1;
   if (playbackEndTimer) clearTimeout(playbackEndTimer);
   playbackEndTimer = undefined;
+  if (playbackSignalTimer) clearInterval(playbackSignalTimer);
+  playbackSignalTimer = undefined;
+  playbackSignalChecks = 0;
   if (playheadFrame) cancelAnimationFrame(playheadFrame);
   playheadFrame = undefined;
   voiceMeter = undefined;

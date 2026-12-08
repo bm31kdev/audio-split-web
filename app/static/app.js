@@ -1,5 +1,5 @@
 import { $, tracks, automationByTrack, automationLanesForTrack, effectDefaults, MAX_DECODED_STEM_BYTES, effectsByTrack, audioCtx, autosaveNotice, clockTime, status, ensureAudioContext, getAudioContext, settings, updateLiveMix, updateOutputs, formatTime, tickStep, disposeTrackNodes, drawWaveform, stemInfo, icon, speakerIcon, playIcon, pauseIcon, setTransportState, setPlaybackLabel, automationCoordinates, selectAutomationPoint, moveAutomationPoint, refreshAutomation, bindAutomation, bindTrackTimelineZoom, fxModalInstance, setFxModal, panCurveModalInstance, setPanCurveModal, setAutomationEffectModal, removeTrackEffect, rebuildPlaybackGraph, bindFxButtons, getSaturationTarget, getWidthTarget, timelineDuration, updatePlayheads, seekMix, seekFromPlayhead, bindPlayheadSeeking, startPlaybackSources, animatePlayheads, stop, playMix, playing, paused, playStartedAt, playheadOffset, apiJson, generateAutomationCurvePoints, updateSmoothingGraph } from './js/audio-engine.js';
-import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createSettingsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js';
+import { createAutomationEffectModal, createCurveResetModal, createFxModal, createInteractionModal, createKeyModal, createLanguageModal, createMusicAnalysisModal, createPanCurveModal, createReleaseDetailsModal, createShortcutsModal, createTransformModal, mountModalComponents } from './js/modal-manager.js';
 import { applyTranslations, onLanguageChange, getLanguage, t } from './js/i18n.js';
 import { libraryLabels } from './js/library-text.js';
 import { mountButtonComponent } from './js/button-component.js';
@@ -31,7 +31,7 @@ window.addEventListener('error', event => { if (event.error) reportBrowserError(
 window.addEventListener('unhandledrejection', event => reportBrowserError(event.reason, 'interface'));
 enhanceStyledDropdowns(document);
 await mountButtonComponent($('#buttonComponentRoot'));
-let fxModal, languageModal, settingsModal, releaseDetailsModal, diagnosticsModal, interactionModal, keyModal, transformModal, automationEffectModal, musicAnalysisModal, shortcutsModal;
+let fxModal, languageModal, releaseDetailsModal, diagnosticsModal, interactionModal, keyModal, transformModal, automationEffectModal, musicAnalysisModal, shortcutsModal;
 let panCurvesModal;
 let resolveInteractionModalReady;
 const interactionModalReady = new Promise(resolve => { resolveInteractionModalReady = resolve; });
@@ -91,7 +91,6 @@ const {
 const modalState = {
   get fxModal() { return fxModal; }, set fxModal(value) { fxModal = value; },
   get languageModal() { return languageModal; }, set languageModal(value) { languageModal = value; },
-  get settingsModal() { return settingsModal; }, set settingsModal(value) { settingsModal = value; },
   get releaseDetailsModal() { return releaseDetailsModal; }, set releaseDetailsModal(value) { releaseDetailsModal = value; },
   get diagnosticsModal() { return diagnosticsModal; }, set diagnosticsModal(value) { diagnosticsModal = value; },
   get interactionModal() { return interactionModal; }, set interactionModal(value) { interactionModal = value; },
@@ -123,7 +122,7 @@ const initializeModalComponents = createModalSetup({
     setAutomationEffectModal, createCurveResetModal, automationLanesForTrack,
     resetTrackCurves, t, createKeyModal, musicalKeys, chooseTargetKey,
     setTransformInputs, createLanguageModal, createShortcutsModal,
-    createSettingsModal, bindDiagnosticsButton, createReleaseDetailsModal,
+    bindDiagnosticsButton, createReleaseDetailsModal,
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
@@ -211,11 +210,11 @@ document.addEventListener('keydown', event => {
 });
 const { pageFromLocation, projectIdFromLocation, navigateToPage, navigateToProject } = createLocationRouting(location, history);
 function showAppPage(page, { updateHash = true, updateUrl = updateHash, replace = false, allowEmptyStudio = false } = {}) {
-  const requested = ['home', 'projects', 'studio'].includes(page) ? page : 'projects';
+  const requested = ['home', 'projects', 'studio', 'settings'].includes(page) ? page : 'projects';
   // Audio buffers only live in memory. After a browser reload, never reveal an empty studio shell.
   const emptyStudio = requested === 'studio' && !Object.keys(tracks).length && !allowEmptyStudio;
   const target = emptyStudio ? 'projects' : requested;
-  const pageVisibility = { home: '#homePage', studio: '#studioPage', projects: '#libraryModal' };
+  const pageVisibility = { home: '#homePage', studio: '#studioPage', projects: '#libraryModal', settings: '#settingsPage' };
   Object.entries(pageVisibility).forEach(([pageName, selector]) => {
     const pageElement = $(selector);
     if (!pageElement) return;
@@ -235,6 +234,7 @@ function showAppPage(page, { updateHash = true, updateUrl = updateHash, replace 
       : 'La session du studio a été réinitialisée au rechargement. Rouvrez un projet enregistré depuis Projets.'));
   }
 }
+$('#settingsButton').dataset.page = 'settings';
 document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', async () => {
   const page = button.dataset.page;
   if (page === 'studio' && !Object.keys(tracks).length) {
@@ -489,5 +489,5 @@ window.addEventListener('beforeunload', (event) => {
     event.returnValue = '';
   }
 });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') { fxModal?.close(); languageModal?.close(); settingsModal?.close(); releaseDetailsModal?.close(); diagnosticsModal?.close(); shortcutsModal?.close(); keyModal?.close(); panCurvesModal?.close(); interactionModal?.close(); transformModal?.close(); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { fxModal?.close(); languageModal?.close(); releaseDetailsModal?.close(); diagnosticsModal?.close(); shortcutsModal?.close(); keyModal?.close(); panCurvesModal?.close(); interactionModal?.close(); transformModal?.close(); } });
 window.addEventListener('resize',()=>Object.entries(tracks).forEach(([name, buffer])=>buffer&&drawWaveform(name,buffer)));

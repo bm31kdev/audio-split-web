@@ -1,18 +1,10 @@
-<!-- Studio and local storage preferences. -->
-<div id="settingsModal" class="changelog-modal settings-modal" aria-hidden="true">
-  <div class="changelog-backdrop" data-modal-close></div>
-  <section class="changelog-dialog settings-dialog app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <header class="changelog-header">
-      <div>
-        <p class="eyebrow">AUDIO SPLIT STUDIO</p>
-        <h2 id="settingsModalTitle" data-i18n="settings.heading">Paramètres</h2>
-        <p data-i18n="settings.description">Réglez le moteur de séparation et la gestion du stockage local.</p>
-      </div>
-      <button type="button" data-button-variant="modal" class="changelog-close settings-close" data-modal-close data-i18n-title="close" data-i18n-aria-label="close" title="Fermer" aria-label="Fermer">
-        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
-      </button>
-    </header>
-    <div class="settings-content">
+<div class="settings-page-content">
+  <header class="settings-page-header">
+    <p class="eyebrow">AUDIO SPLIT STUDIO</p>
+    <h2 data-i18n="settings.heading">Paramètres</h2>
+    <p data-i18n="settings.description">Réglez le moteur de séparation et la gestion du stockage local.</p>
+  </header>
+  <div class="settings-content">
       <section class="settings-engine" aria-labelledby="settingsEngineTitle">
         <h3 id="settingsEngineTitle" data-i18n="engine.settingsTitle">Moteur de séparation</h3>
         <p data-i18n="engine.settingsDescription">Choisissez le modèle Demucs utilisé pour les prochaines séparations.</p>
@@ -37,6 +29,5 @@
       <button data-button-variant="primary" id="diagnosticsButton" type="button" data-i18n="diagnostics.title">Journaux techniques</button>
       <p id="diagnosticsAvailability" class="settings-diagnostics-feedback" role="status"></p>
       <button type="button" class="settings-version-button" id="releaseDetailsButton" data-button-variant="secondary" data-i18n="settings.versionDetails">AudioSplit Studio · v1.9.0 · Voir les nouveautés</button>
-    </div>
-  </section>
+  </div>
 </div>

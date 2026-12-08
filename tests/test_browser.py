@@ -80,7 +80,8 @@ def test_navigation_language_and_cache_confirmation(checked_page, studio_url, st
     expect(page.locator("#libraryButton")).to_have_text("Projects")
 
     page.locator("#settingsButton").click()
-    expect(page.locator("#settingsModal").get_by_role("dialog")).to_be_visible()
+    expect(page.locator("#settingsPage")).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/settings$"))
     expect(page.locator("#releaseDetailsButton")).to_contain_text(f"v{main.APP_VERSION}")
     page.locator("#releaseDetailsButton").click()
     expect(page.locator("#releaseDetailsModal").get_by_text(f"V{main.APP_VERSION}")).to_be_visible()
@@ -189,10 +190,10 @@ def test_older_settings_markup_does_not_block_the_library_or_other_modals(checke
 
     def serve_cached_settings(route):
         response = route.fetch()
-        html = re.sub(r'^\s*<button[^\n]*id="diagnosticsButton"[^\n]*\n', '', response.text(), flags=re.MULTILINE)
+        html = "\n".join(line for line in response.text().splitlines() if 'id="diagnosticsButton"' not in line)
         route.fulfill(response=response, body=html)
 
-    page.route("**/components/settings-modal.html?*", serve_cached_settings)
+    page.route("**/components/settings-page.html*", serve_cached_settings)
     page.goto(f"{studio_url}/#projects")
     expect(page.locator("#libraryModal")).to_be_visible()
     page.locator("#newFolderName").fill("Compatible studio")
@@ -218,7 +219,7 @@ def test_older_server_keeps_settings_open_and_skips_diagnostics_routes(checked_p
     page.locator("#settingsButton").click()
     page.locator("#diagnosticsButton").click()
     expect(page.locator("#diagnosticsAvailability")).to_contain_text("Redémarrez AudioSplit Studio")
-    expect(page.locator("#settingsModal").get_by_role("dialog")).to_be_visible()
+    expect(page.locator("#settingsPage")).to_be_visible()
     expect(page.locator("#diagnosticsModal")).to_have_count(0)
     assert not any("/api/diagnostics" in url or "diagnostics-modal.html" in url for url in requests)
 
@@ -569,7 +570,7 @@ def test_gpu_preference_is_persisted_in_settings(checked_page, studio_url):
 def test_settings_models_come_from_backend_engine_catalog(checked_page, studio_url):
     page = checked_page
     page.goto(f"{studio_url}/#home")
-    expect(page.locator("#settingsModal")).to_be_attached()
+    expect(page.locator("#settingsPage")).to_be_attached()
     page.locator("#settingsButton").click()
     select = page.locator("#separationEngineSelect")
     expect(select).to_be_enabled()

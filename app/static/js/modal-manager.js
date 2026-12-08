@@ -3,8 +3,7 @@ import { effectCatalog, effectIsAvailable } from './effects/catalog.js';
 import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js';
 import { assignShortcut, formatShortcut, getShortcutBindings, getShortcutVolumeTargets, resetShortcuts, setShortcutVolumeTarget, shortcutFromEvent } from './keyboard-shortcuts.js';
 
-// Modal markup is stored as HTML components. This module loads those components
-// once and owns their open/close animation and keyboard-friendly focus behavior.
+// Modal markup is stored as HTML components. Settings is mounted as a routed page.
 
 // Modal fragments share the module cache version so page updates also refresh them.
 const componentPath = (name) => {
@@ -20,9 +19,9 @@ export async function loadComponent(name) {
   return response.text();
 }
 
-/** Mount every modal in one shared root to keep index.html intentionally small. */
+/** Mount modal fragments and the separately routed Settings page. */
 export async function mountModalComponents(root) {
-  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, settingsModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, smoothTracksModal, curveResetModal] = await Promise.all([
+  const [fxModal, languageModal, libraryModal, interactionModal, keyModal, panCurvesModal, automationEffectModal, musicAnalysisModal, releaseDetailsModal, shortcutsModal, spatialModal, refineModal, smoothTracksModal, curveResetModal, settingsPage] = await Promise.all([
     loadComponent('fx-modal.html'),
     loadComponent('language-modal.html'),
     loadComponent('library-modal.html'),
@@ -31,15 +30,16 @@ export async function mountModalComponents(root) {
     loadComponent('pan-curves-modal.html'),
     loadComponent('automation-effect-modal.html'),
     loadComponent('music-analysis-modal.html'),
-    loadComponent('settings-modal.html'),
     loadComponent('release-details-modal.html'),
     loadComponent('shortcuts-modal.html'),
     loadComponent('spatial-modal.html'),
     loadComponent('refine-modal.html'),
     loadComponent('smooth-tracks-modal.html'),
     loadComponent('curve-reset-modal.html'),
+    loadComponent('settings-page.html'),
   ]);
-  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${settingsModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${smoothTracksModal}${curveResetModal}`;
+  document.querySelector('#settingsPageContent').innerHTML = settingsPage;
+  root.innerHTML = `${fxModal}${languageModal}${libraryModal}${interactionModal}${keyModal}${panCurvesModal}${automationEffectModal}${musicAnalysisModal}${releaseDetailsModal}${shortcutsModal}${spatialModal}${refineModal}${smoothTracksModal}${curveResetModal}`;
 }
 
 /**
@@ -571,14 +571,6 @@ export function createShortcutsModal(trigger) {
   onLanguageChange(renderBindings);
   renderBindings();
   renderVolumeTargets();
-  trigger.onclick = animated.show;
-  return { close: animated.close };
-}
-
-/** Create the bilingual, intentionally empty settings dialog. */
-export function createSettingsModal(trigger) {
-  const modal = document.querySelector('#settingsModal');
-  const animated = createAnimatedModal(modal, '.settings-close', trigger);
   trigger.onclick = animated.show;
   return { close: animated.close };
 }

@@ -3,7 +3,7 @@ import { applyTranslations, t } from './i18n.js';
 import { createAnimatedModal, loadComponent } from './modal-manager.js';
 import { supportsDiagnostics, userFacingError } from './ui-errors.js';
 
-export function bindDiagnosticsButton(trigger, settingsTrigger, closeSettings, root) {
+export function bindDiagnosticsButton(trigger, settingsTrigger, root) {
   let diagnosticsModal;
   const feedback = document.querySelector('#diagnosticsAvailability');
   const announce = key => { if (feedback) feedback.textContent = key ? t(key) : ''; };
@@ -24,8 +24,7 @@ export function bindDiagnosticsButton(trigger, settingsTrigger, closeSettings, r
         root.append(modal);
         applyTranslations(modal);
       }
-      if (!trigger.closest('#settingsModal').classList.contains('is-open')) return;
-      closeSettings();
+      if (document.querySelector('#settingsPage')?.hidden) return;
       diagnosticsModal.open();
     } catch {
       announce('diagnostics.error');

@@ -14,7 +14,7 @@ export function createModalSetup({ appState, deps }) {
     setAutomationEffectModal, createCurveResetModal, automationLanesForTrack,
     resetTrackCurves, t, createKeyModal, musicalKeys, chooseTargetKey,
     setTransformInputs, createLanguageModal, createShortcutsModal,
-    createSettingsModal, bindDiagnosticsButton, createReleaseDetailsModal,
+    bindDiagnosticsButton, createReleaseDetailsModal,
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
@@ -185,9 +185,8 @@ async function initializeModalComponents() {
     });
     appState.languageModal = createLanguageModal($('#languageButton'));
     appState.shortcutsModal = createShortcutsModal($('#shortcutsButton'));
-    appState.settingsModal = createSettingsModal($('#settingsButton'));
     const diagnosticsButton = $('#diagnosticsButton');
-    if (diagnosticsButton) appState.diagnosticsModal = bindDiagnosticsButton(diagnosticsButton, $('#settingsButton'), appState.settingsModal.close, $('#modalRoot'));
+    if (diagnosticsButton) appState.diagnosticsModal = bindDiagnosticsButton(diagnosticsButton, $('#settingsButton'), $('#modalRoot'));
     appState.releaseDetailsModal = createReleaseDetailsModal($('#releaseDetailsButton'));
     appState.interactionModal = createInteractionModal();
     appState.resolveInteractionModalReady(appState.interactionModal);
@@ -265,7 +264,7 @@ async function initializeModalComponents() {
     // The library component is mounted asynchronously, so reveal the current
     // route again after its DOM exists.
     const path = location.pathname;
-    const page = path === '/projects' ? 'projects' : path === '/studio' || path.startsWith('/studio/') ? 'studio' : path === '/' || path === '/home' ? 'home' : null;
+    const page = path === '/settings' ? 'settings' : path === '/projects' ? 'projects' : path === '/studio' || path.startsWith('/studio/') ? 'studio' : path === '/' || path === '/home' ? 'home' : null;
     if (page) showAppPage(page, { updateUrl: false, updateHash: false, allowEmptyStudio: page === 'studio' });
   } catch (error) {
     // A missing component should not block audio separation or mixing.

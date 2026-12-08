@@ -23,6 +23,7 @@ def test_home_static_assets_and_documented_routes(client):
     assert 'id="accountButton"' not in home.text
     assert 'id="accountPage"' not in home.text
     assert client.get("/account").status_code == 404
+    assert client.get("/settings").status_code == 200
     assert client.get("/static/app.js").is_success
     assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
     assert client.get("/logo/audiosplit-logo.png").headers["cache-control"] == "no-cache"

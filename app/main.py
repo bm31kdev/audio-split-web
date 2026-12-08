@@ -62,7 +62,6 @@ app.mount("/logo", StaticFiles(directory=ROOT / "logo"), name="logo")
 @app.get("/studio/{project_id}")
 @app.get("/projects/{project_id}")
 @app.get("/studio")
-@app.get("/account")
 def app_shell():
     """Serve the local app shell for every first-class client page."""
     return FileResponse(ROOT / "app" / "static" / "index.html")

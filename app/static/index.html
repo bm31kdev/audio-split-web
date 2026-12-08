@@ -30,7 +30,6 @@
           <button data-button-variant="primary" data-button-size="header-icon" id="languageButton" class="language-button" type="button" data-i18n-title="language.triggerTitle" data-i18n-aria-label="language.triggerTitle" title="Changer la langue" aria-label="Changer la langue"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg><span data-i18n="language.trigger">FR</span></button>
           <button data-button-variant="primary" data-button-size="small-icon" id="shortcutsButton" class="shortcuts-button" type="button" data-i18n-title="shortcuts.triggerTitle" data-i18n-aria-label="shortcuts.triggerTitle" title="Raccourcis clavier" aria-label="Raccourcis clavier"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h.01M11 13h.01M15 13h.01M8 16h8"/></svg></button>
           <button data-button-variant="primary" data-button-size="small-icon" id="settingsButton" class="settings-button" type="button" data-i18n-title="settings.triggerTitle" data-i18n-aria-label="settings.triggerTitle" title="Paramètres" aria-label="Paramètres"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.63 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.63a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.65a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.37 9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97Z"/></svg></button>
-          <button data-button-variant="primary" data-button-size="small-icon" id="accountButton" class="account-button" type="button" data-i18n-title="account.triggerTitle" data-i18n-aria-label="account.triggerTitle" title="Compte" aria-label="Compte"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.2 3.1-5 7-5s6.2 1.8 7 5"/></svg></button>
         </div>
       </div>
     </header>
@@ -61,19 +60,6 @@
       <button data-button-variant="secondary" id="separateButton" class="primary" disabled data-i18n="file.separate">Séparer la voix et l'accompagnement</button>
       <button data-button-variant="danger" id="cancelSeparationButton" class="cancel-separation hidden" type="button" disabled data-i18n="file.cancel">Annuler la séparation</button>
     </section></section>
-
-    <section id="accountPage" class="app-page hidden" aria-labelledby="accountPageTitle">
-      <section class="card account-page-card">
-        <div class="account-page-mark" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.2 3.1-5 7-5s6.2 1.8 7 5"/></svg></div>
-        <div class="account-page-copy">
-          <p class="eyebrow" data-i18n="account.eyebrow">AUDIO SPLIT STUDIO</p>
-          <h2 id="accountPageTitle" data-i18n="account.title">Compte</h2>
-          <p class="account-page-description" data-i18n="account.description">Les comptes AudioSplit arrivent bientôt.</p>
-          <div class="account-page-status"><span class="account-status-dot" aria-hidden="true"></span><span data-i18n="account.comingSoon">Fonctionnalité en cours de développement</span></div>
-        </div>
-        <button type="button" data-button-variant="primary" data-page="home" data-i18n="nav.home">Accueil</button>
-      </section>
-    </section>
 
     <!-- Dynamic stem tracks are rendered by app.js after Demucs completes. -->
     <section id="studioPage" class="app-page hidden"><section id="mixer" class="mixer hidden">

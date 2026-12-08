@@ -1,14 +1,21 @@
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import importlib.util
+import logging
 import os
 from pathlib import Path
+import threading
+import uuid
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 import yaml
 
 from .separation_engines import ENGINE_REGISTRY
 
+logger = logging.getLogger(__name__)
 DEMUCS_ROOT_URL = "https://dl.fbaipublicfiles.com/demucs/"
 MODEL_ESTIMATED_BYTES = {
     "mdx": 700_000_000,
@@ -18,6 +25,10 @@ MODEL_ESTIMATED_BYTES = {
     "hdemucs_mmi": 180_000_000,
     "htdemucs_6s": 60_000_000,
 }
+_download_records: dict[str, dict[str, object]] = {}
+_active_downloads: dict[str, str] = {}
+_download_tasks: dict[str, asyncio.Task] = {}
+_download_lock = threading.Lock()
 
 
 def _remote_root() -> Path:
@@ -107,3 +118,115 @@ def list_engines() -> list[dict[str, object]]:
         for engine_id, config in ENGINE_REGISTRY.configs.items()
         if config.get("selectable", True)
     ]
+
+
+def _download_checkpoint(url: str, destination: Path, on_progress) -> None:
+    expected_hash = destination.name.split("-", 1)[0]
+    partial = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.partial")
+    digest = hashlib.sha256()
+    received = 0
+    try:
+        request = Request(url, headers={"User-Agent": "AudioSplitStudio"})
+        with urlopen(request, timeout=60) as response, partial.open("wb") as target:
+            total = int(response.headers.get("Content-Length", "0") or 0)
+            while chunk := response.read(1024 * 1024):
+                target.write(chunk)
+                digest.update(chunk)
+                received += len(chunk)
+                on_progress(received, total)
+        if not digest.hexdigest().startswith(expected_hash):
+            raise RuntimeError(f"Checkpoint checksum verification failed for {destination.name}.")
+        partial.replace(destination)
+    finally:
+        if partial.exists():
+            partial.unlink()
+
+
+def _download_model_files(model_id: str, on_progress) -> None:
+    checkpoints = _checkpoint_paths(model_id)
+    checkpoint_count = len(checkpoints)
+    cache_dir = _checkpoint_cache_dir()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    for index, (url, destination) in enumerate(checkpoints):
+        if destination.is_file() and destination.stat().st_size > 0:
+            on_progress(round((index + 1) / checkpoint_count * 100), index + 1, checkpoint_count)
+            continue
+
+        def update_file_progress(received: int, total: int) -> None:
+            fraction = min(1, received / total) if total > 0 else 0
+            progress = round((index + fraction) / checkpoint_count * 100)
+            on_progress(min(99, progress), index, checkpoint_count)
+
+        _download_checkpoint(url, destination, update_file_progress)
+        on_progress(round((index + 1) / checkpoint_count * 100), index + 1, checkpoint_count)
+
+
+def _download_snapshot(download_id: str) -> dict[str, object] | None:
+    with _download_lock:
+        record = _download_records.get(download_id)
+        return dict(record) if record else None
+
+
+async def _run_model_download(download_id: str, model_id: str) -> None:
+    def update_progress(progress: int, completed_files: int, total_files: int) -> None:
+        with _download_lock:
+            record = _download_records.get(download_id)
+            if record and record["status"] == "downloading":
+                record.update(progress=progress, completedFiles=completed_files, totalFiles=total_files)
+
+    try:
+        await asyncio.to_thread(_download_model_files, model_id, update_progress)
+    except Exception as exc:
+        logger.exception("Model download failed for %s.", model_id)
+        with _download_lock:
+            record = _download_records.get(download_id)
+            if record:
+                record.update(status="failed", error=str(exc))
+    else:
+        with _download_lock:
+            record = _download_records.get(download_id)
+            if record:
+                record.update(status="complete", progress=100, completedFiles=record["totalFiles"])
+    finally:
+        with _download_lock:
+            _active_downloads.pop(model_id, None)
+            _download_tasks.pop(download_id, None)
+
+
+def start_model_download(model_id: str) -> dict[str, object]:
+    checkpoints = _checkpoint_paths(model_id)
+    if is_model_downloaded(model_id):
+        return {
+            "id": None,
+            "modelId": model_id,
+            "status": "complete",
+            "progress": 100,
+            "completedFiles": len(checkpoints),
+            "totalFiles": len(checkpoints),
+        }
+
+    with _download_lock:
+        active_id = _active_downloads.get(model_id)
+        if active_id:
+            active_record = _download_records[active_id]
+            return dict(active_record)
+
+        download_id = uuid.uuid4().hex
+        record = {
+            "id": download_id,
+            "modelId": model_id,
+            "status": "downloading",
+            "progress": 0,
+            "completedFiles": 0,
+            "totalFiles": len(checkpoints),
+        }
+        _download_records[download_id] = record
+        _active_downloads[model_id] = download_id
+        task = asyncio.create_task(_run_model_download(download_id, model_id))
+        _download_tasks[download_id] = task
+        return dict(record)
+
+
+def get_model_download(download_id: str) -> dict[str, object] | None:
+    return _download_snapshot(download_id)

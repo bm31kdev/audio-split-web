@@ -5,6 +5,9 @@
 const messages = {
 
   fr: {
+    'shortcuts.volumeSettings': 'Niveaux de volume des raccourcis',
+    'shortcuts.cutVolumeTarget': 'Niveau cible R · 0–100 %',
+    'shortcuts.restoreVolumeTarget': 'Niveau cible V · 100–200 %',
     'status.finishedOnDevice': 'Séparation terminée · périphérique utilisé : {device}.', 'status.cachedOnDevice': 'Résultat chargé depuis le cache · calcul précédent : {device}.',
     'status.cacheWaiting': 'Une piste termine son chargement… nouvelle tentative.',
     'releaseDetails.gpuFix': 'Le périphérique CPU ou GPU NVIDIA est sélectionnable. Le mode automatique détecte CUDA avec PyTorch et indique le périphérique réellement utilisé.', 'releaseDetails.gpuCommit': 'Commit ef81d60 · GitHub', 'releaseDetails.pathFix': 'Le tracé 8D reste visible pendant le déplacement des courbes ; le repère pointillé signale le passage à l’arrière.', 'releaseDetails.pathCommit': 'Commit 006cbb6 · GitHub',
@@ -164,6 +167,9 @@ const messages = {
   },
 
   en: {
+    'shortcuts.volumeSettings': 'Shortcut volume levels',
+    'shortcuts.cutVolumeTarget': 'R target level · 0–100%',
+    'shortcuts.restoreVolumeTarget': 'V target level · 100–200%',
     'status.finishedOnDevice': 'Separation complete · device used: {device}.', 'status.cachedOnDevice': 'Loaded from cache · original computation used: {device}.',
     'status.cacheWaiting': 'A track is finishing its load… retrying.',
     'releaseDetails.gpuFix': 'Choose CPU or an NVIDIA GPU. Automatic mode checks CUDA through PyTorch and reports the device actually used.', 'releaseDetails.gpuCommit': 'Commit ef81d60 · GitHub', 'releaseDetails.pathFix': 'The 8D path stays visible while you reshape it; a dashed line marks its rear section.', 'releaseDetails.pathCommit': 'Commit 006cbb6 · GitHub',
@@ -328,20 +334,32 @@ const messages = {
 
 const shortcutActionMessages = {
   fr: {
-    'shortcuts.restoreTrack': 'Régler le volume à 100 % entre deux positions',
-    'shortcuts.restoreNote': 'Pendant la lecture, survolez la piste voulue et utilisez le raccourci de rétablissement au début puis à la fin. Le volume passe à 100 % entre les deux positions, puis revient à son niveau précédent.',
+    'shortcuts.cutTrack': 'Régler le volume entre 0 et 100 % entre deux positions',
+    'shortcuts.cutNote': 'Pendant la lecture, le raccourci de coupure règle le volume au niveau choisi (0–100 %) entre deux positions, puis le ramène à son niveau précédent.',
+    'shortcuts.cutHoverRequired': 'Survolez une piste avant d’utiliser {shortcut} pour marquer le début.',
+    'shortcuts.cutFirstPress': 'Début marqué pour {shortcut} sur {track}. Gardez le pointeur sur cette piste et appuyez de nouveau sur {shortcut} à la fin.',
+    'shortcuts.cutTooShort': 'Attendez au moins 0,06 s entre les deux pressions sur {shortcut}.',
+    'shortcuts.cutAppliedTrack': 'Volume réglé à {volume} % sur {track}.',
+    'shortcuts.restoreTrack': 'Régler le volume à un niveau choisi entre 100 et 200 %',
+    'shortcuts.restoreNote': 'Pendant la lecture, survolez la piste voulue et utilisez le raccourci de rétablissement au début puis à la fin. Le volume passe au niveau choisi (100–200 %) entre les deux positions, puis revient à son niveau précédent.',
     'shortcuts.restoreHoverRequired': 'Survolez une piste avant de marquer le début du rétablissement.',
     'shortcuts.restoreFirstPress': 'Début du rétablissement marqué sur {track}. Gardez le pointeur sur cette piste et appuyez de nouveau sur {shortcut} à la fin.',
     'shortcuts.restoreTooShort': 'Attendez au moins 0,06 s entre les deux pressions sur {shortcut}.',
-    'shortcuts.restoreAppliedTrack': 'Volume rétabli à 100 % sur {track}.',
+    'shortcuts.restoreAppliedTrack': 'Volume réglé à {volume} % sur {track}.',
   },
   en: {
-    'shortcuts.restoreTrack': 'Set volume to 100% between two positions',
-    'shortcuts.restoreNote': 'During playback, hover the target track and use the volume restore shortcut at the start and end. Volume rises to 100% between those positions, then returns to its previous level.',
+    'shortcuts.cutTrack': 'Set volume between 0 and 100% between two positions',
+    'shortcuts.cutNote': 'During playback, the cut shortcut sets volume to the selected level (0–100%) between two positions, then returns it to its previous level.',
+    'shortcuts.cutHoverRequired': 'Hover a track before pressing {shortcut} to mark the start.',
+    'shortcuts.cutFirstPress': '{shortcut} start marked on {track}. Keep the pointer on this track and press {shortcut} again at the end.',
+    'shortcuts.cutTooShort': 'Wait at least 0.06 seconds between the two {shortcut} presses.',
+    'shortcuts.cutAppliedTrack': 'Volume set to {volume}% on {track}.',
+    'shortcuts.restoreTrack': 'Set volume to a selected level between 100 and 200%',
+    'shortcuts.restoreNote': 'During playback, hover the target track and use the volume restore shortcut at the start and end. Volume rises to the selected level (100–200%) between those positions, then returns to its previous level.',
     'shortcuts.restoreHoverRequired': 'Hover a track before marking the volume restore start.',
     'shortcuts.restoreFirstPress': 'Volume restore start marked on {track}. Keep the pointer on this track and press {shortcut} again at the end.',
     'shortcuts.restoreTooShort': 'Wait at least 0.06 seconds between the two {shortcut} presses.',
-    'shortcuts.restoreAppliedTrack': 'Volume restored to 100% on {track}.',
+    'shortcuts.restoreAppliedTrack': 'Volume set to {volume}% on {track}.',
   },
 };
 

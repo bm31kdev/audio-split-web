@@ -410,7 +410,7 @@ def test_studio_keyboard_shortcuts_seek_the_playhead(checked_page, studio_url, w
     expect(playhead).to_have_attribute("aria-valuenow", "0")
 
 
-def test_v_shortcut_restores_track_volume_to_100_percent(checked_page, studio_url, wav_bytes):
+def test_v_shortcut_uses_configurable_volume_target_and_preserves_cut_behavior(checked_page, studio_url, wav_bytes):
     page = checked_page
     page.goto(f"{studio_url}/#home")
     expect(page.locator("#musicAnalysisModal")).to_be_attached()
@@ -423,7 +423,25 @@ def test_v_shortcut_restores_track_volume_to_100_percent(checked_page, studio_ur
     shortcuts = page.locator("#shortcutsModal")
     restore_binding = shortcuts.locator('[data-shortcut-bind="vocalRestore"]')
     expect(restore_binding.locator("[data-shortcut-value]")).to_have_text("V")
-    expect(shortcuts).to_contain_text("Régler le volume à 100 %")
+    expect(shortcuts).to_contain_text("Régler le volume à un niveau choisi entre 100 et 200 %")
+    cut_target = shortcuts.locator("#shortcutCutVolumeTarget")
+    restore_target = shortcuts.locator("#shortcutRestoreVolumeTarget")
+    expect(cut_target).to_have_attribute("min", "0")
+    expect(cut_target).to_have_attribute("max", "100")
+    expect(cut_target).to_have_value("0")
+    expect(restore_target).to_have_attribute("min", "100")
+    expect(restore_target).to_have_attribute("max", "200")
+    expect(restore_target).to_have_value("200")
+    cut_target.evaluate("""input => {
+      input.value = '35';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }""")
+    restore_target.evaluate("""input => {
+      input.value = '180';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }""")
+    expect(shortcuts.locator('[data-shortcut-volume-output="vocalCut"]')).to_have_text("35%")
+    expect(shortcuts.locator('[data-shortcut-volume-output="vocalRestore"]')).to_have_text("180%")
     shortcuts.locator(".shortcuts-close").click()
 
     volume = page.locator('[data-control="vocals"][data-param="volume"]')
@@ -442,7 +460,7 @@ def test_v_shortcut_restores_track_volume_to_100_percent(checked_page, studio_ur
       const { automationByTrack } = await import('/static/js/audio-engine.js');
       return automationByTrack.vocals.lanes.volume.map(point => point.value);
     }""")
-    assert cut_points == [40, 0, 0, 40]
+    assert cut_points == [40, 35, 35, 40]
 
     page.keyboard.press("v")
     page.wait_for_timeout(200)
@@ -452,7 +470,27 @@ def test_v_shortcut_restores_track_volume_to_100_percent(checked_page, studio_ur
       const { automationByTrack } = await import('/static/js/audio-engine.js');
       return automationByTrack.vocals.lanes.volume.map(point => point.value);
     }""")
-    assert points[-4:] == [40, 100, 100, 40]
+    assert points[-4:] == [40, 180, 180, 40]
+
+
+def test_shortcut_volume_targets_persist_in_the_browser(checked_page, studio_url):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    page.locator("#shortcutsButton").click()
+    shortcuts = page.locator("#shortcutsModal")
+    shortcuts.locator("#shortcutCutVolumeTarget").evaluate("""input => {
+      input.value = '42';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }""")
+    shortcuts.locator("#shortcutRestoreVolumeTarget").evaluate("""input => {
+      input.value = '142';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }""")
+    page.reload()
+    page.locator("#shortcutsButton").click()
+    shortcuts = page.locator("#shortcutsModal")
+    expect(shortcuts.locator("#shortcutCutVolumeTarget")).to_have_value("42")
+    expect(shortcuts.locator("#shortcutRestoreVolumeTarget")).to_have_value("142")
 
 
 def test_v_shortcut_does_not_reset_existing_custom_bindings(checked_page, studio_url):
@@ -473,7 +511,7 @@ def test_v_shortcut_does_not_reset_existing_custom_bindings(checked_page, studio
     assert bindings["seekBack10"] == "KeyA"
     assert bindings["vocalRestore"] == "Shift+KeyV"
     page.locator("#shortcutsButton").click()
-    expect(page.locator("#shortcutsModal")).to_contain_text("Set volume to 100%")
+    expect(page.locator("#shortcutsModal")).to_contain_text("Set volume to a selected level between 100 and 200%")
 
 
 def test_spatial_route_stays_visible_when_bending_a_segment(checked_page, studio_url, wav_bytes):

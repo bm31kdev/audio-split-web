@@ -3,7 +3,7 @@ import {
   playing, paused, status, stemInfo, automationValue, refreshAutomation,
   playMix, seekMix, timelineDuration,
 } from '../audio-engine.js';
-import { formatShortcut, getShortcutAction, getShortcutBindings } from '../keyboard-shortcuts.js';
+import { formatShortcut, getShortcutAction, getShortcutBindings, getShortcutVolumeTargets } from '../keyboard-shortcuts.js';
 import { getLanguage, t } from '../i18n.js';
 
 export function createShortcutController({ state, deps }) {
@@ -80,7 +80,7 @@ export function createShortcutController({ state, deps }) {
       const baseAtStart = automationValue(trackName, 'volume', start, Number(volumeInput.value));
       const baseAtEnd = automationValue(trackName, 'volume', end, Number(volumeInput.value));
       const fade = Math.min(0.045, (end - start) / 3);
-      const targetVolume = isRestore ? 100 : 0;
+      const targetVolume = getShortcutVolumeTargets()[action];
       const volumePoints = [
         { time: start, value: baseAtStart },
         { time: start + fade, value: targetVolume },
@@ -95,7 +95,7 @@ export function createShortcutController({ state, deps }) {
       document.querySelector(`[data-track="${trackName}"]`)?.classList.add('is-shortcut-cut-target');
       window.setTimeout(() => document.querySelector(`[data-track="${trackName}"]`)?.classList.remove('is-shortcut-cut-target'), 900);
       const appliedKey = isRestore ? 'shortcuts.restoreAppliedTrack' : 'shortcuts.cutAppliedTrack';
-      status(t(appliedKey, { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals') }));
+      status(t(appliedKey, { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals'), volume: targetVolume }));
     } else if (action === 'playPause') {
       event.preventDefault();
       state.trackCutStart = null;

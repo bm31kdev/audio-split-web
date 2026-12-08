@@ -25,12 +25,25 @@
         <div><kbd data-i18n="shortcuts.redoKeys">Ctrl + Y</kbd><span data-i18n="shortcuts.redo">Rétablir la dernière modification</span></div>
         <div><kbd data-i18n="shortcuts.ctrlWheel">Ctrl + molette</kbd><span data-i18n="shortcuts.zoom">Zoomer la piste sous le pointeur</span></div>
         <div><button type="button" data-button-variant="modal" data-button-size="compact" class="shortcut-binding" data-shortcut-bind="vocalCut" aria-label="Modifier le raccourci"><kbd data-shortcut-value="vocalCut">R</kbd><span data-i18n="shortcuts.change">Modifier</span></button><span data-i18n="shortcuts.cutTrack">Créer une coupure sur la piste choisie entre les deux pressions</span></div>
-        <div><button type="button" data-button-variant="modal" data-button-size="compact" class="shortcut-binding" data-shortcut-bind="vocalRestore" aria-label="Modifier le raccourci"><kbd data-shortcut-value="vocalRestore">V</kbd><span data-i18n="shortcuts.change">Modifier</span></button><span data-i18n="shortcuts.restoreTrack">Régler le volume à 100 % entre deux positions</span></div>
+        <div><button type="button" data-button-variant="modal" data-button-size="compact" class="shortcut-binding" data-shortcut-bind="vocalRestore" aria-label="Modifier le raccourci"><kbd data-shortcut-value="vocalRestore">V</kbd><span data-i18n="shortcuts.change">Modifier</span></button><span data-i18n="shortcuts.restoreTrack">Régler le volume à un niveau choisi entre 100 et 200 %</span></div>
       </div>
+      <section class="shortcut-volume-settings" aria-labelledby="shortcutVolumeSettingsTitle">
+        <h3 id="shortcutVolumeSettingsTitle" data-i18n="shortcuts.volumeSettings">Niveaux de volume des raccourcis</h3>
+        <label class="shortcut-volume-target" for="shortcutCutVolumeTarget">
+          <span data-i18n="shortcuts.cutVolumeTarget">Niveau cible R · 0–100 %</span>
+          <output data-shortcut-volume-output="vocalCut" for="shortcutCutVolumeTarget">0%</output>
+          <input id="shortcutCutVolumeTarget" data-shortcut-volume-target="vocalCut" data-i18n-aria-label="shortcuts.cutVolumeTarget" type="range" min="0" max="100" step="1" value="0">
+        </label>
+        <label class="shortcut-volume-target" for="shortcutRestoreVolumeTarget">
+          <span data-i18n="shortcuts.restoreVolumeTarget">Niveau cible V · 100–200 %</span>
+          <output data-shortcut-volume-output="vocalRestore" for="shortcutRestoreVolumeTarget">200%</output>
+          <input id="shortcutRestoreVolumeTarget" data-shortcut-volume-target="vocalRestore" data-i18n-aria-label="shortcuts.restoreVolumeTarget" type="range" min="100" max="200" step="1" value="200">
+        </label>
+      </section>
       <p class="shortcuts-cut-target-hint" data-i18n="shortcuts.cutTarget">Placez le pointeur sur la piste souhaitée : elle sera détectée automatiquement.</p>
       <p class="shortcuts-cut-note" data-i18n="shortcuts.keyboardHelp">Cliquez sur « Modifier », puis appuyez sur la touche voulue. Une combinaison ne peut servir qu’à une seule commande.</p>
       <p class="shortcuts-cut-note" data-i18n="shortcuts.cutNote">Pendant la lecture, appuyez une première fois sur R au début, puis une seconde fois à la fin. La courbe de volume de la piste choisie revient ensuite à son niveau précédent.</p>
-      <p class="shortcuts-cut-note" data-i18n="shortcuts.restoreNote">Pendant la lecture, appuyez sur V au début et à la fin pour rétablir le volume à 100 % entre ces deux positions.</p>
+      <p class="shortcuts-cut-note" data-i18n="shortcuts.restoreNote">Pendant la lecture, appuyez sur V au début et à la fin pour régler le volume au niveau choisi entre 100 et 200 %, puis revenir à son niveau précédent.</p>
       <p class="shortcuts-binding-feedback" data-shortcuts-feedback role="status" aria-live="polite"></p>
     </div>
     <footer class="shortcuts-modal-actions"><button type="button" data-button-variant="modal" data-i18n="shortcuts.reset" data-shortcuts-reset>Réinitialiser les raccourcis</button></footer>

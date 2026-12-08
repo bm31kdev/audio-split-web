@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'audiosplit-keyboard-shortcuts';
+const VOLUME_TARGETS_STORAGE_KEY = 'audiosplit-keyboard-shortcut-targets';
 const RESERVED_CODES = new Set(['Escape', 'Tab', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'Fn']);
 
 export const SHORTCUT_DEFAULTS = Object.freeze({
@@ -11,6 +12,11 @@ export const SHORTCUT_DEFAULTS = Object.freeze({
   goToEnd: 'End',
   vocalCut: 'KeyR',
   vocalRestore: 'KeyV',
+});
+
+const VOLUME_TARGET_RANGES = Object.freeze({
+  vocalCut: Object.freeze({ min: 0, max: 100, defaultValue: 0 }),
+  vocalRestore: Object.freeze({ min: 100, max: 200, defaultValue: 200 }),
 });
 
 const isValidBinding = value => typeof value === 'string' && /^(Shift\+)?[A-Za-z][A-Za-z0-9]*$/.test(value);
@@ -35,12 +41,40 @@ function readBindings() {
 
 let bindings = readBindings();
 
+function readVolumeTargets() {
+  let stored = {};
+  try { stored = JSON.parse(localStorage.getItem(VOLUME_TARGETS_STORAGE_KEY) || '{}'); } catch { /* Use defaults if browser storage is unavailable or corrupt. */ }
+  return Object.fromEntries(Object.entries(VOLUME_TARGET_RANGES).map(([action, range]) => {
+    const value = typeof stored?.[action] === 'number' ? stored[action] : Number.NaN;
+    return [action, Number.isFinite(value) ? Math.max(range.min, Math.min(range.max, Math.round(value))) : range.defaultValue];
+  }));
+}
+
+let volumeTargets = readVolumeTargets();
+
 function persistBindings() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bindings)); } catch { /* Keep bindings for this page session if storage is unavailable. */ }
   window.dispatchEvent(new CustomEvent('audiosplit:shortcuts-updated', { detail: getShortcutBindings() }));
 }
 
+function persistVolumeTargets() {
+  try { localStorage.setItem(VOLUME_TARGETS_STORAGE_KEY, JSON.stringify(volumeTargets)); } catch { /* Keep targets for this page session if storage is unavailable. */ }
+}
+
 export function getShortcutBindings() { return { ...bindings }; }
+export function getShortcutVolumeTargets() { return { ...volumeTargets }; }
+
+export function setShortcutVolumeTarget(action, value) {
+  const range = Object.hasOwn(VOLUME_TARGET_RANGES, action) ? VOLUME_TARGET_RANGES[action] : null;
+  const numericValue = Number(value);
+  if (!range || !Number.isFinite(numericValue)) return false;
+  volumeTargets = {
+    ...volumeTargets,
+    [action]: Math.max(range.min, Math.min(range.max, Math.round(numericValue))),
+  };
+  persistVolumeTargets();
+  return true;
+}
 
 export function shortcutFromEvent(event) {
   if (!event.code || RESERVED_CODES.has(event.code) || event.ctrlKey || event.altKey || event.metaKey) return null;
@@ -64,7 +98,9 @@ export function assignShortcut(action, binding) {
 
 export function resetShortcuts() {
   bindings = { ...SHORTCUT_DEFAULTS };
+  volumeTargets = Object.fromEntries(Object.entries(VOLUME_TARGET_RANGES).map(([action, range]) => [action, range.defaultValue]));
   persistBindings();
+  persistVolumeTargets();
   return getShortcutBindings();
 }
 

@@ -312,6 +312,11 @@
 .shortcuts-modal-content .shortcuts-list .shortcut-binding { width: 142px; min-width: 142px; min-height: 32px; flex: 0 0 142px; justify-content: space-between; gap: 8px; padding: 0 9px; }
 .shortcuts-modal-content .shortcuts-list .shortcut-binding span { overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; }
 .shortcuts-modal-content .shortcuts-list .shortcut-binding.is-listening { color: var(--lime); border-color: var(--lime); box-shadow: 0 0 14px #d7ff542b; }
+.shortcut-volume-settings { display: grid; gap: 12px; margin-top: 14px; padding: 12px; background: #17191e; border: 1px solid #343943; border-radius: 10px; }
+.shortcut-volume-settings h3 { margin: 0; color: #d8dce4; font-size: 12px; }
+.shortcut-volume-target { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px 12px; color: #cfd3dc; font-size: 11px; }
+.shortcut-volume-target output { color: var(--lime); font: 600 11px Consolas, 'Courier New', monospace; }
+.shortcut-volume-target input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--lime); }
 .shortcuts-binding-feedback { min-height: 16px; margin-top: 10px; color: var(--lime); font-size: 11px; }
 .shortcuts-modal-actions { display: flex; justify-content: flex-end; margin-top: 9px; }
 .shortcuts-modal-actions button { min-height: 34px; }

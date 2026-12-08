@@ -1,7 +1,7 @@
 import { getLanguage, onLanguageChange, setLanguage, t } from './i18n.js';
 import { effectCatalog, effectIsAvailable } from './effects/catalog.js';
 import { AUTOMATION_CURVE_PRESETS, generateCurveTemplatePoints } from './pan-curves.js';
-import { assignShortcut, formatShortcut, getShortcutBindings, resetShortcuts, shortcutFromEvent } from './keyboard-shortcuts.js';
+import { assignShortcut, formatShortcut, getShortcutBindings, getShortcutVolumeTargets, resetShortcuts, setShortcutVolumeTarget, shortcutFromEvent } from './keyboard-shortcuts.js';
 
 // Modal markup is stored as HTML components. This module loads those components
 // once and owns their open/close animation and keyboard-friendly focus behavior.
@@ -506,6 +506,15 @@ export function createShortcutsModal(trigger) {
   const animated = createAnimatedModal(modal, '.shortcuts-close', trigger);
   const feedback = modal.querySelector('[data-shortcuts-feedback]');
   let listeningAction = null;
+  const renderVolumeTargets = () => {
+    const targets = getShortcutVolumeTargets();
+    modal.querySelectorAll('[data-shortcut-volume-target]').forEach(input => {
+      const action = input.dataset.shortcutVolumeTarget;
+      const value = targets[action];
+      input.value = value;
+      modal.querySelector(`[data-shortcut-volume-output="${action}"]`).textContent = `${value}%`;
+    });
+  };
   const renderBindings = () => {
     const language = getLanguage();
     const bindings = getShortcutBindings();
@@ -524,6 +533,12 @@ export function createShortcutsModal(trigger) {
       feedback.textContent = t('shortcuts.listeningHint');
       renderBindings();
     };
+  });
+  modal.querySelectorAll('[data-shortcut-volume-target]').forEach(input => {
+    input.addEventListener('input', () => {
+      setShortcutVolumeTarget(input.dataset.shortcutVolumeTarget, Number(input.value));
+      renderVolumeTargets();
+    });
   });
   modal.addEventListener('keydown', event => {
     if (!listeningAction) return;
@@ -551,9 +566,11 @@ export function createShortcutsModal(trigger) {
     resetShortcuts();
     feedback.textContent = t('shortcuts.resetDone');
     renderBindings();
+    renderVolumeTargets();
   };
   onLanguageChange(renderBindings);
   renderBindings();
+  renderVolumeTargets();
   trigger.onclick = animated.show;
   return { close: animated.close };
 }

@@ -22,7 +22,7 @@ Le numéro affiché sur la page des versions est celui de l’installateur ; les
 - **Outils musicaux :** analyse du BPM et de la tonalité, réglage du tempo, transposition d’une piste et spatialisation 8D réglable, à écouter de préférence au casque.
 - **Retouche et lissage :** lancez une retouche IA des pistes ou appliquez un lissage réversible avec réglages d’intensité, de clarté et de transitoires.
 - **Projets locaux :** organisez les projets dans des dossiers, retrouvez-les par recherche, sauvegardez automatiquement le mix et importez ou exportez une archive complète.
-- **Édition et export :** annulez ou rétablissez vos changements, utilisez les raccourcis clavier personnalisables (R pour couper, V pour rétablir le volume à 100 % entre deux positions) et exportez un WAV stéréo PCM 16 bits.
+- **Édition et export :** annulez ou rétablissez vos changements, utilisez les raccourcis clavier personnalisables (niveaux réglables : R entre 0 et 100 %, V entre 100 et 200 %, entre deux positions) et exportez un WAV stéréo PCM 16 bits.
 
 ## Fichiers et confidentialité
 

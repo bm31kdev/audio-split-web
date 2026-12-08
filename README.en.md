@@ -22,7 +22,7 @@ The version shown on the releases page matches its installer; features may diffe
 - **Music tools:** analyze BPM and key, adjust tempo, transpose an individual track, and shape an 8D spatial path—best heard with headphones.
 - **Refinement and smoothing:** run AI stem refinement or apply reversible track smoothing with intensity, clarity, and transient controls.
 - **Local projects:** organize projects in folders, find them with search, automatically save your mix, and import or export a complete project archive.
-- **Editing and export:** undo or redo changes, use customizable keyboard shortcuts (R to cut, V to restore volume to 100% between two positions), and export a 16-bit PCM stereo WAV.
+- **Editing and export:** undo or redo changes, use customizable keyboard shortcuts (adjustable levels: R from 0 to 100%, V from 100 to 200%, between two positions), and export a 16-bit PCM stereo WAV.
 
 ## Files and privacy
 

@@ -123,7 +123,7 @@ const initializeModalComponents = createModalSetup({
     resetTrackCurves, t, createKeyModal, musicalKeys, chooseTargetKey,
     setTransformInputs, createLanguageModal, createShortcutsModal,
     bindDiagnosticsButton, createReleaseDetailsModal,
-    createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
+    createInteractionModal, getInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError, updateTaskNotice,
     setPlaybackLabel, rebuildPlaybackGraph,

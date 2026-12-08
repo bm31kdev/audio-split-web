@@ -15,15 +15,19 @@ export function createModelLibrary({
   enhanceStyledDropdowns,
   getLanguage,
   getSavedSeparationEngine,
+  getInteractionModal,
+  onEngineSelectionChange,
   onLanguageChange,
   t,
   updateTaskNotice,
+  userFacingError,
 }) {
   const engineSelect = $('#separationEngineSelect');
   const installedList = $('#installedModels');
   const availableList = $('#availableModels');
   const status = $('#modelLibraryStatus');
   const downloads = new Map();
+  const removals = new Set();
   let inventory = null;
 
   function setStatus(message) {
@@ -78,7 +82,18 @@ export function createModelLibrary({
     })));
 
     if (downloaded) {
-      card.append(makeElement('span', 'settings-model-badge', t('engine.downloadedBadge')));
+      const actions = makeElement('div', 'settings-model-actions');
+      actions.append(makeElement('span', 'settings-model-badge', t('engine.downloadedBadge')));
+      const button = makeElement('button', '', removals.has(model.id)
+        ? t('engine.deletePending')
+        : t('engine.deleteButton'));
+      button.type = 'button';
+      button.dataset.buttonVariant = 'danger';
+      button.dataset.deleteModel = model.id;
+      button.disabled = removals.has(model.id);
+      button.addEventListener('click', () => void deleteModel(model));
+      actions.append(button);
+      card.append(actions);
     } else if (activeDownload) {
       const progress = Math.max(0, Math.min(100, Number(activeDownload.progress) || 0));
       const message = activeDownload.status === 'starting'
@@ -175,6 +190,44 @@ export function createModelLibrary({
       updateDownloadNotice(model, { status: 'failed' });
       renderModels();
       setStatus(t('engine.downloadError'));
+    }
+  }
+
+  async function deleteModel(model) {
+    if (removals.has(model.id)) return;
+    removals.add(model.id);
+    renderModels();
+
+    try {
+      const dialogs = await getInteractionModal();
+      const confirmed = await dialogs.confirm({
+        title: t('engine.deleteConfirmTitle'),
+        description: t('engine.deleteConfirmDescription', { model: modelLabel(model, getLanguage()) }),
+        danger: true,
+        acceptLabel: t('engine.deleteButton'),
+      });
+      if (!confirmed) return;
+
+      const preferredEngine = inventory?.engines?.find(engine => engine.id === getSavedSeparationEngine());
+      const deletingPreferredModel = preferredEngine?.model === model.id;
+      await apiJson(`/api/separation/models/${encodeURIComponent(model.id)}?lang=${encodeURIComponent(getLanguage())}`, {
+        method: 'DELETE',
+      });
+      try {
+        await refresh();
+      } catch (error) {
+        console.error(`Model inventory could not be refreshed after deleting ${model.id}.`, error);
+        setStatus(t('engine.catalogUnavailable'));
+        return;
+      }
+      if (deletingPreferredModel && engineSelect.value) onEngineSelectionChange();
+      setStatus(t('engine.deleteComplete', { model: modelLabel(model, getLanguage()) }));
+    } catch (error) {
+      console.error(`Model could not be deleted: ${model.id}.`, error);
+      setStatus(userFacingError(error, 'engine.deleteError'));
+    } finally {
+      removals.delete(model.id);
+      renderModels();
     }
   }
 

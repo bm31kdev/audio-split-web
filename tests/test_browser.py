@@ -601,15 +601,68 @@ def test_settings_models_come_from_backend_engine_catalog(checked_page, studio_u
 
 def test_settings_page_survives_direct_reload(checked_page, studio_url):
     page = checked_page
+    page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(f"{studio_url}/settings")
     expect(page.locator("#settingsPage")).to_be_visible()
     expect(page.get_by_role("heading", name="Modèles")).to_be_visible()
+    settings_width = page.locator(".settings-page-content").evaluate("(element) => element.getBoundingClientRect().width")
 
+    page.locator("#libraryButton").click()
+    expect(page.locator("#libraryModal")).to_be_visible()
+    projects_width = page.locator("#libraryModal").evaluate("(element) => element.getBoundingClientRect().width")
+    assert settings_width == projects_width
+
+    page.goto(f"{studio_url}/settings")
     page.reload()
 
     expect(page).to_have_url(re.compile(r"/settings$"))
     expect(page.locator("#settingsPage")).to_be_visible()
     expect(page.get_by_role("heading", name="Modèles")).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def test_downloaded_model_can_be_deleted_from_settings(checked_page, studio_url):
+    page = checked_page
+    state = {"mdx_downloaded": True}
+    labels = {
+        "mdx": {"fr": "MDX · rapide sur CPU", "en": "MDX · fast on CPU"},
+        "htdemucs": {"fr": "HTDemucs · polyvalent", "en": "HTDemucs · versatile"},
+    }
+
+    def inventory(route):
+        route.fulfill(json={
+            "models": [
+                {"id": model_id, "label": labels[model_id], "estimatedBytes": 90_000_000, "downloaded": state["mdx_downloaded"] if model_id == "mdx" else True}
+                for model_id in ("mdx", "htdemucs")
+            ],
+            "engines": [
+                {"id": model_id, "model": model_id, "label": labels[model_id], "downloaded": state["mdx_downloaded"] if model_id == "mdx" else True}
+                for model_id in ("mdx", "htdemucs")
+            ],
+        })
+
+    def delete_model(route):
+        state["mdx_downloaded"] = False
+        route.fulfill(json={"deleted": True, "modelId": "mdx", "removedFiles": 1})
+
+    page.route("**/api/separation/models", inventory)
+    page.route("**/api/separation/models/mdx**", delete_model)
+    page.goto(f"{studio_url}/settings")
+    page.set_viewport_size({"width": 1280, "height": 900})
+
+    delete_button = page.locator('#installedModels [data-delete-model="mdx"]')
+    expect(delete_button).to_have_attribute("data-button-variant", "danger")
+    assert page.locator("#clearCacheButton").evaluate("(button) => Math.round(button.getBoundingClientRect().height)") == 52
+    delete_button.click()
+    expect(page.locator("#interactionModal")).to_be_visible()
+    page.locator("#interactionAccept").click()
+
+    expect(page.locator('#installedModels [data-model-id="mdx"]')).to_have_count(0)
+    expect(page.locator("#separationEngineSelect option")).to_have_count(1)
+    expect(page.locator("#separationEngineSelect")).to_have_value("htdemucs")
+    assert page.evaluate("localStorage.getItem('audiosplit.separationEngine')") == "htdemucs"
+    expect(page.locator("#modelLibraryStatus")).to_have_text("Modèle supprimé : MDX · rapide sur CPU.")
 
 
 def test_model_download_progress_appears_in_dynamic_island(checked_page, studio_url):

@@ -8,20 +8,24 @@
       <section class="settings-engine" aria-labelledby="settingsEngineTitle">
         <h3 id="settingsEngineTitle" data-i18n="engine.settingsTitle">Moteur de séparation</h3>
         <p data-i18n="engine.settingsDescription">Choisissez le modèle Demucs utilisé pour les prochaines séparations.</p>
-        <label for="separationEngineSelect"><span data-i18n="engine.settingsLabel">Modèle</span>
-          <select id="separationEngineSelect" aria-label="Moteur de séparation" data-i18n-aria-label="engine.settingsTitle">
-            <option value="" data-i18n="engine.catalogLoading">Chargement des moteurs…</option>
-          </select>
-        </label>
-        <label for="separationDeviceSelect"><span data-i18n="engine.deviceLabel">Périphérique de calcul</span>
-          <select id="separationDeviceSelect" aria-label="Périphérique de calcul" data-i18n-aria-label="engine.deviceLabel">
-            <option value="auto" data-i18n="engine.deviceAuto">Automatique · GPU NVIDIA si disponible</option>
-            <option value="cuda" data-i18n="engine.deviceCuda">GPU NVIDIA</option>
-            <option value="cpu" data-i18n="engine.deviceCpu">CPU</option>
-          </select>
-        </label>
-        <p class="settings-engine-note" data-i18n="engine.downloadNote">Seuls les modèles téléchargés sont disponibles pour les prochaines séparations.</p>
-        <p id="separationDeviceLastUsed" class="settings-engine-note" data-i18n="engine.deviceLastUsedNone">Aucune séparation effectuée dans cette session.</p>
+        <div class="settings-engine-controls">
+          <label for="separationEngineSelect"><span data-i18n="engine.settingsLabel">Modèle</span>
+            <select id="separationEngineSelect" aria-label="Moteur de séparation" data-i18n-aria-label="engine.settingsTitle">
+              <option value="" data-i18n="engine.catalogLoading">Chargement des moteurs…</option>
+            </select>
+          </label>
+          <label for="separationDeviceSelect"><span data-i18n="engine.deviceLabel">Périphérique de calcul</span>
+            <select id="separationDeviceSelect" aria-label="Périphérique de calcul" data-i18n-aria-label="engine.deviceLabel">
+              <option value="auto" data-i18n="engine.deviceAuto">Automatique · GPU NVIDIA si disponible</option>
+              <option value="cuda" data-i18n="engine.deviceCuda">GPU NVIDIA</option>
+              <option value="cpu" data-i18n="engine.deviceCpu">CPU</option>
+            </select>
+          </label>
+        </div>
+        <div class="settings-engine-notes">
+          <p class="settings-engine-note" data-i18n="engine.downloadNote">Seuls les modèles téléchargés sont disponibles pour les prochaines séparations.</p>
+          <p id="separationDeviceLastUsed" class="settings-engine-note" data-i18n="engine.deviceLastUsedNone">Aucune séparation effectuée dans cette session.</p>
+        </div>
       </section>
       <section class="settings-models" aria-labelledby="settingsModelsTitle">
         <div class="settings-models-header">
@@ -36,11 +40,13 @@
         <div id="availableModels" class="settings-model-grid"></div>
         <p id="modelLibraryStatus" class="settings-model-status" role="status" aria-live="polite"></p>
       </section>
-      <div class="settings-cache-action">
+      <div class="settings-tools">
         <button data-button-variant="danger" id="clearCacheButton" class="cache-button" type="button" data-i18n-title="cache.title" title="Supprimer les séparations et fichiers audio mis en cache sur ce PC"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5m4-5v5"/></svg><span data-i18n="cache.clear">Vider le cache AudioSplit</span></button>
+        <div class="settings-diagnostics">
+          <button data-button-variant="secondary" id="diagnosticsButton" type="button" data-i18n="diagnostics.title">Journaux techniques</button>
+          <p id="diagnosticsAvailability" class="settings-diagnostics-feedback" role="status"></p>
+        </div>
+        <button type="button" class="settings-version-button" id="releaseDetailsButton" data-button-variant="primary" data-i18n="settings.versionDetails">AudioSplit Studio · v1.9.0 · Voir les nouveautés</button>
       </div>
-      <button data-button-variant="primary" id="diagnosticsButton" type="button" data-i18n="diagnostics.title">Journaux techniques</button>
-      <p id="diagnosticsAvailability" class="settings-diagnostics-feedback" role="status"></p>
-      <button type="button" class="settings-version-button" id="releaseDetailsButton" data-button-variant="secondary" data-i18n="settings.versionDetails">AudioSplit Studio · v1.9.0 · Voir les nouveautés</button>
   </div>
 </div>

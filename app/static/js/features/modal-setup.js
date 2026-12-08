@@ -5,7 +5,7 @@ import { createModelLibrary } from './model-library.js';
 export function createModalSetup({ appState, deps }) {
   const {
     $, mountModalComponents, enhanceStyledDropdowns, applyTranslations, onLanguageChange, confirmClearAudioSplitCache,
-    updateAnalysisOrigins, createMusicAnalysisModal, getSavedSeparationEngine,
+    updateAnalysisOrigins, createMusicAnalysisModal, getSavedSeparationEngine, getInteractionModal,
     createTransformModal, createRefineModal, getRefineSource, applyRefinedStems,
     playMix, automationByTrack, createSpatialSceneModal, transformMixTo8D,
     resetMix8D, settings, getAudioContext, createFxModal, stemInfo,
@@ -26,15 +26,22 @@ async function initializeModalComponents() {
   try {
     await mountModalComponents($('#modalRoot'));
     const separationEngineSelect = $('#separationEngineSelect');
+    const persistSeparationEngine = () => {
+      try { localStorage.setItem('audiosplit.separationEngine', separationEngineSelect.value); }
+      catch (error) { console.warn('Could not persist the separation model preference.', error); }
+    };
     appState.modelLibrary = createModelLibrary({
       $,
       apiJson,
       enhanceStyledDropdowns,
       getLanguage,
       getSavedSeparationEngine,
+      getInteractionModal,
+      onEngineSelectionChange: persistSeparationEngine,
       onLanguageChange,
       t,
       updateTaskNotice,
+      userFacingError,
     });
     onLanguageChange(() => {
       enhanceStyledDropdowns($('#modalRoot'));
@@ -52,10 +59,7 @@ async function initializeModalComponents() {
     });
     appState.resolveAnalysisModalReady(appState.musicAnalysisModal);
     $('#clearCacheButton').onclick = () => { void confirmClearAudioSplitCache(); };
-    separationEngineSelect.onchange = () => {
-      try { localStorage.setItem('audiosplit.separationEngine', separationEngineSelect.value); }
-      catch (error) { console.warn('Could not persist the separation model preference.', error); }
-    };
+    separationEngineSelect.onchange = persistSeparationEngine;
     const separationDeviceSelect = $('#separationDeviceSelect');
     try { separationDeviceSelect.value = localStorage.getItem('audiosplit.computeDevice') || 'auto'; }
     catch { separationDeviceSelect.value = 'auto'; }

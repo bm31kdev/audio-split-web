@@ -31,6 +31,12 @@ _download_tasks: dict[str, asyncio.Task] = {}
 _download_lock = threading.Lock()
 
 
+class ModelDeletionConflict(RuntimeError):
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
+
+
 def _remote_root() -> Path:
     spec = importlib.util.find_spec("demucs")
     if spec is None or spec.origin is None:
@@ -196,17 +202,16 @@ async def _run_model_download(download_id: str, model_id: str) -> None:
 
 def start_model_download(model_id: str) -> dict[str, object]:
     checkpoints = _checkpoint_paths(model_id)
-    if is_model_downloaded(model_id):
-        return {
-            "id": None,
-            "modelId": model_id,
-            "status": "complete",
-            "progress": 100,
-            "completedFiles": len(checkpoints),
-            "totalFiles": len(checkpoints),
-        }
-
     with _download_lock:
+        if all(path.is_file() and path.stat().st_size > 0 for _, path in checkpoints):
+            return {
+                "id": None,
+                "modelId": model_id,
+                "status": "complete",
+                "progress": 100,
+                "completedFiles": len(checkpoints),
+                "totalFiles": len(checkpoints),
+            }
         active_id = _active_downloads.get(model_id)
         if active_id:
             active_record = _download_records[active_id]
@@ -230,3 +235,32 @@ def start_model_download(model_id: str) -> dict[str, object]:
 
 def get_model_download(download_id: str) -> dict[str, object] | None:
     return _download_snapshot(download_id)
+
+
+def remove_model_checkpoints(model_id: str) -> dict[str, object]:
+    checkpoints = _checkpoint_paths(model_id)
+    target_paths = {path for _, path in checkpoints}
+
+    with _download_lock:
+        if model_id in _active_downloads:
+            raise ModelDeletionConflict("download")
+
+        shared_paths = set()
+        for other_model_id in MODEL_ESTIMATED_BYTES:
+            if other_model_id == model_id:
+                continue
+            shared_paths.update(
+                target_paths.intersection(path for _, path in _checkpoint_paths(other_model_id))
+            )
+
+        removable_paths = target_paths - shared_paths
+        if target_paths and not removable_paths:
+            raise ModelDeletionConflict("shared")
+
+        removed_files = 0
+        for path in removable_paths:
+            if path.is_file() or path.is_symlink():
+                path.unlink()
+                removed_files += 1
+
+    return {"deleted": True, "modelId": model_id, "removedFiles": removed_files}

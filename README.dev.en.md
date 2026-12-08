@@ -76,10 +76,13 @@ GitHub Actions runs Ruff, Pytest with `-m "not slow"`, and `node --check` on Jav
 ## Contributing
 
 1. Open an issue to describe a problem or discuss a larger change.
-2. Create a dedicated branch and keep changes focused.
-3. Add targeted tests for changed behavior. For user-facing text, update both French and English translations.
-4. Run the checks above and report their results in your pull request.
-5. For user-visible changes, also update the [user guide](README.en.md).
+2. Create a dedicated branch and open a pull request; do not push directly to `main`.
+3. Wait for the repository owner’s approval before merging. [CODEOWNERS](.github/CODEOWNERS) identifies the repository owner.
+4. Add targeted tests for changed behavior. For user-facing text, update both French and English translations.
+5. Run the checks above and report their results in your pull request.
+6. For user-visible changes, also update the [user guide](README.en.md).
+
+**GitHub configuration required:** CODEOWNERS alone does not enforce approval. To make this mandatory, the owner must enable a branch rule for `main` under **Settings → Rules → Rulesets** (or **Branches**), require pull requests, at least one approval and code-owner approval, and restrict direct pushes. This requires an account with repository administrator permissions.
 
 ## License
 

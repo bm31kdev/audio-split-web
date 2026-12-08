@@ -76,10 +76,13 @@ GitHub Actions exécute Ruff, Pytest avec `-m "not slow"` et `node --check` sur 
 ## Contribuer
 
 1. Ouvrez une issue pour décrire un problème ou discuter d’un changement important.
-2. Créez une branche dédiée et gardez les modifications ciblées.
-3. Ajoutez des tests ciblés pour les comportements modifiés. Pour tout texte d’interface, mettez à jour les traductions française et anglaise.
-4. Lancez les vérifications ci-dessus et indiquez leurs résultats dans votre pull request.
-5. Pour une modification visible par les utilisateurs, actualisez également le [guide utilisateur](README.md).
+2. Créez une branche dédiée et ouvrez une pull request ; ne poussez pas directement sur `main`.
+3. Attendez l’approbation du propriétaire avant toute fusion. [CODEOWNERS](.github/CODEOWNERS) désigne le propriétaire du dépôt.
+4. Ajoutez des tests ciblés pour les comportements modifiés. Pour tout texte d’interface, mettez à jour les traductions française et anglaise.
+5. Lancez les vérifications ci-dessus et indiquez leurs résultats dans votre pull request.
+6. Pour une modification visible par les utilisateurs, actualisez également le [guide utilisateur](README.md).
+
+**À configurer dans GitHub :** le fichier CODEOWNERS seul n’impose pas une approbation. Pour rendre cette règle obligatoire, le propriétaire doit activer une règle de branche pour `main` dans **Settings → Rules → Rulesets** (ou **Branches**), exiger une pull request, au moins une approbation et l’approbation des propriétaires de code, puis interdire les poussées directes. Cette configuration requiert un compte avec les droits d’administration du dépôt.
 
 ## Licence
 

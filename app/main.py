@@ -18,6 +18,7 @@ from .api.routes.project_archives import router as project_archive_router
 from .services.project_files import recover_interrupted_project_writes
 from .config import ROOT
 from .api.routes.diagnostics import router as diagnostic_router
+from .api.routes.models import router as model_router
 from .errors import (
     handle_http_error,
     handle_unexpected_error, handle_validation_error,
@@ -74,6 +75,7 @@ app.include_router(project_archive_router)
 app.include_router(project_router)
 app.include_router(transform_router)
 app.include_router(diagnostic_router)
+app.include_router(model_router)
 
 
 # Keep this outermost so streamed request bodies are limited before FastAPI's

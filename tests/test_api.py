@@ -36,12 +36,23 @@ def test_home_static_assets_and_documented_routes(client):
     assert schema["info"]["version"] == APP_VERSION
     assert f'<meta name="audiosplit-version" content="{APP_VERSION}">' in home.text
     for path, method in [
-        ("/api/separate", "post"), ("/api/separation/engines", "get"), ("/api/separations/refine", "post"),
+        ("/api/separate", "post"), ("/api/separation/engines", "get"), ("/api/separation/models", "get"), ("/api/separations/refine", "post"),
         ("/api/separations/{request_id}/cancel", "post"), ("/api/cache", "delete"),
         ("/api/library/projects/{project_id}", "put"), ("/api/transforms", "post"),
     ]:
         assert method in schema["paths"][path]
     assert client.get("/api/library").json()["folders"] == []
+
+
+def test_model_inventory_exposes_engine_and_download_catalogs(client):
+    inventory = client.get("/api/separation/models")
+    assert inventory.status_code == 200
+    payload = inventory.json()
+    assert {model["id"] for model in payload["models"]} == {
+        "mdx", "mdx_extra", "htdemucs", "htdemucs_ft", "hdemucs_mmi", "htdemucs_6s",
+    }
+    assert {engine["id"] for engine in payload["engines"]} >= {"mdx", "mdx_fast", "htdemucs_ft"}
+    assert all(model["estimatedBytes"] > 0 for model in payload["models"])
 
 
 @pytest.mark.parametrize("origin", ["", "http://localhost:8000", "http://127.0.0.1:8001"])

@@ -1,5 +1,6 @@
 import { createAnimatedModal } from '../modal-manager.js';
 import { createSmoothingControls } from './smoothing-controls.js';
+import { createModelLibrary } from './model-library.js';
 
 export function createModalSetup({ appState, deps }) {
   const {
@@ -25,34 +26,21 @@ async function initializeModalComponents() {
   try {
     await mountModalComponents($('#modalRoot'));
     const separationEngineSelect = $('#separationEngineSelect');
-    try {
-      const catalog = await apiJson('/api/separation/engines');
-      const engines = Array.isArray(catalog.engines) ? catalog.engines : [];
-      separationEngineSelect.replaceChildren(...engines.map(engine => {
-        const option = document.createElement('option');
-        option.value = engine.id;
-        option.dataset.labelFr = engine.label?.fr || engine.id;
-        option.dataset.labelEn = engine.label?.en || engine.id;
-        option.textContent = option.dataset[getLanguage() === 'en' ? 'labelEn' : 'labelFr'];
-        return option;
-      }));
-      const preferred = getSavedSeparationEngine();
-      separationEngineSelect.value = engines.some(engine => engine.id === preferred) ? preferred : (engines[0]?.id || '');
-      separationEngineSelect.disabled = engines.length === 0;
-      if (!engines.length) throw new Error('The local separation engine catalog is empty.');
-    } catch (error) {
-      console.warn('Separation engine catalog could not be loaded.', error);
-      separationEngineSelect.replaceChildren(new Option(t('engine.catalogUnavailable'), ''));
-      separationEngineSelect.disabled = true;
-    }
-    onLanguageChange(language => {
-      Array.from(separationEngineSelect.options).forEach(option => {
-        option.textContent = option.dataset[language === 'en' ? 'labelEn' : 'labelFr'] || option.textContent;
-      });
+    appState.modelLibrary = createModelLibrary({
+      $,
+      apiJson,
+      enhanceStyledDropdowns,
+      getLanguage,
+      getSavedSeparationEngine,
+      onLanguageChange,
+      t,
+    });
+    onLanguageChange(() => {
       enhanceStyledDropdowns($('#modalRoot'));
     });
     enhanceStyledDropdowns($('#modalRoot'));
     applyTranslations();
+    await appState.modelLibrary.initialize();
     $('#analysisBpm').oninput = updateAnalysisOrigins;
     $('#analysisKey').onchange = updateAnalysisOrigins;
     appState.musicAnalysisModal = createMusicAnalysisModal({

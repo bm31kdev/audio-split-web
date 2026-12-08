@@ -569,16 +569,32 @@ def test_gpu_preference_is_persisted_in_settings(checked_page, studio_url):
 
 def test_settings_models_come_from_backend_engine_catalog(checked_page, studio_url):
     page = checked_page
+    page.route("**/api/separation/models", lambda route: route.fulfill(json={
+        "models": [
+            {"id": "mdx", "label": {"fr": "MDX · rapide sur CPU", "en": "MDX · fast on CPU"}, "estimatedBytes": 700_000_000, "downloaded": True},
+            {"id": "htdemucs", "label": {"fr": "HTDemucs · polyvalent", "en": "HTDemucs · versatile"}, "estimatedBytes": 90_000_000, "downloaded": False},
+        ],
+        "engines": [
+            {"id": "mdx", "label": {"fr": "MDX · rapide sur CPU", "en": "MDX · fast on CPU"}, "downloaded": True},
+            {"id": "mdx_fast", "label": {"fr": "MDX rapide · fenêtres courtes", "en": "MDX Fast · short segments"}, "downloaded": True},
+            {"id": "htdemucs", "label": {"fr": "HTDemucs · polyvalent", "en": "HTDemucs · versatile"}, "downloaded": False},
+            {"id": "htdemucs_fast", "label": {"fr": "HTDemucs rapide · fenêtres courtes", "en": "HTDemucs Fast · short segments"}, "downloaded": False},
+        ],
+    }))
     page.goto(f"{studio_url}/#home")
     expect(page.locator("#settingsPage")).to_be_attached()
     page.locator("#settingsButton").click()
     select = page.locator("#separationEngineSelect")
     expect(select).to_be_enabled()
-    expect(select.locator("option")).to_have_count(9)
+    expect(select.locator("option")).to_have_count(2)
     values = select.locator("option").evaluate_all("options => options.map(option => option.value)")
     assert values[0] == "mdx"
-    assert "htdemucs_ft" in values
+    assert values == ["mdx", "mdx_fast"]
+    expect(page.locator("#installedModels .settings-model-card")).to_have_count(1)
+    expect(page.locator("#installedModels .settings-model-badge")).to_have_text("Téléchargé")
+    expect(page.locator('#availableModels [data-download-model="htdemucs"]')).to_have_text("Télécharger")
+    expect(page.locator("#availableModels .settings-model-size")).to_have_text("Environ 0.1 Go")
     page.locator('label[for="separationEngineSelect"] .styled-dropdown-trigger').click()
-    page.locator('.styled-dropdown-option[data-value="htdemucs_ft"]').click()
-    assert page.evaluate("localStorage.getItem('audiosplit.separationEngine')") == "htdemucs_ft"
+    page.locator('.styled-dropdown-option[data-value="mdx_fast"]').click()
+    assert page.evaluate("localStorage.getItem('audiosplit.separationEngine')") == "mdx_fast"
 

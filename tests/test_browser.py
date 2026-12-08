@@ -105,8 +105,16 @@ def test_telegram_footer_link_is_available_in_both_languages(checked_page, studi
 
 
 @pytest.mark.parametrize(("language", "title", "detail"), [
-    ("fr", "Version finalisée 1.9", "Toutes les nouveautés, améliorations et corrections"),
-    ("en", "Finalized version 1.9", "All version 1.9 features, improvements, and fixes"),
+    (
+        "fr",
+        f"Version finalisée {main.APP_VERSION}",
+        f"Toutes les nouveautés, améliorations et corrections de la version {main.APP_VERSION}",
+    ),
+    (
+        "en",
+        f"Finalized version {main.APP_VERSION}",
+        f"All version {main.APP_VERSION} features, improvements, and fixes",
+    ),
 ])
 def test_release_details_modal_describes_the_final_release(language, title, detail, checked_page, studio_url):
     page = checked_page

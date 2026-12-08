@@ -101,8 +101,8 @@ def test_telegram_footer_link_is_available_in_both_languages(checked_page, studi
 
 
 @pytest.mark.parametrize(("language", "title", "detail"), [
-    ("fr", "Version finalisée 1.9", "Le détail des nouveautés sera ajouté ici."),
-    ("en", "Finalized version 1.9", "Detailed release notes will be added here."),
+    ("fr", "Version finalisée 1.9", "Toutes les nouveautés, améliorations et corrections"),
+    ("en", "Finalized version 1.9", "All version 1.9 features, improvements, and fixes"),
 ])
 def test_release_details_modal_describes_the_final_release(language, title, detail, checked_page, studio_url):
     page = checked_page
@@ -114,6 +114,11 @@ def test_release_details_modal_describes_the_final_release(language, title, deta
     expect(modal).to_be_visible()
     expect(modal).to_contain_text(title)
     expect(modal).to_contain_text(detail)
+    expect(modal.locator(".release-feature-card")).to_have_count(8)
+    expect(modal.locator(".release-patch-grid:not(.release-fix-grid) .release-details-patch")).to_have_count(17)
+    expect(modal.locator(".release-fix-grid .release-details-patch")).to_have_count(7)
+    expect(modal).to_contain_text("Raccourcis clavier" if language == "fr" else "Keyboard shortcuts")
+    expect(modal).to_contain_text("Lissage audio réversible" if language == "fr" else "Reversible audio smoothing")
 
 
 def test_network_save_errors_skip_the_secondary_openapi_probe(checked_page, studio_url):

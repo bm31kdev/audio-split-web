@@ -69,6 +69,10 @@ Browser tests use Chromium and are included in the suite not marked `slow`. Test
 
 GitHub Actions runs Ruff, Pytest with `-m "not slow"`, and `node --check` on JavaScript modules for pushes and pull requests.
 
+## Version and installer
+
+`app/VERSION` is the source of truth for the local app version; the API and interface read it directly. The Inno Setup source for the installer is locally excluded from Git and still has its own version value, which must be updated manually before building a new installer. The local version is not a publication; users receive a version only when you create and publish a GitHub release with the matching tag (`vMAJOR.MINOR.PATCH`).
+
 ## Contributing
 
 1. Open an issue to describe a problem or discuss a larger change.

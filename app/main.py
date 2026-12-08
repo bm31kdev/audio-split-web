@@ -5,13 +5,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from .api.middleware.request_body import RequestBodyLimitMiddleware
 from .api.middleware.security import register_security_middleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .services import diagnostics
+from .version import APP_VERSION
 from .api.routes import projects as project_routes
 from .api.routes.project_archives import router as project_archive_router
 from .services.project_files import recover_interrupted_project_writes
@@ -45,7 +46,7 @@ async def application_lifespan(_app: FastAPI):
         diagnostics.journal.close()
 
 
-app = FastAPI(title="AudioSplit Studio", version="1.8.0", lifespan=application_lifespan)
+app = FastAPI(title="AudioSplit Studio", version=APP_VERSION, lifespan=application_lifespan)
 app.add_exception_handler(StarletteHTTPException, handle_http_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.add_exception_handler(OSError, handle_unexpected_error)
@@ -64,7 +65,8 @@ app.mount("/logo", StaticFiles(directory=ROOT / "logo"), name="logo")
 @app.get("/studio")
 def app_shell():
     """Serve the local app shell for every first-class client page."""
-    return FileResponse(ROOT / "app" / "static" / "index.html")
+    shell = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(shell.replace("__AUDIOSPLIT_VERSION__", APP_VERSION))
 
 
 app.include_router(separation_router)

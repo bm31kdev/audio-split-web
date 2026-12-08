@@ -81,6 +81,10 @@ def test_navigation_language_and_cache_confirmation(checked_page, studio_url, st
 
     page.locator("#settingsButton").click()
     expect(page.locator("#settingsModal").get_by_role("dialog")).to_be_visible()
+    expect(page.locator("#releaseDetailsButton")).to_contain_text(f"v{main.APP_VERSION}")
+    page.locator("#releaseDetailsButton").click()
+    expect(page.locator("#releaseDetailsModal").get_by_text(f"V{main.APP_VERSION}")).to_be_visible()
+    page.locator("#releaseDetailsModal [data-modal-close]").last.click()
     page.locator("#clearCacheButton").click()
     expect(page.locator("#interactionModal").get_by_role("dialog")).to_be_visible()
     page.locator("#interactionCancel").click()

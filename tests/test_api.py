@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.api.middleware import request_body
+from app.version import APP_VERSION
 
 
 def test_frontend_assets_do_not_use_independent_versioned_urls():
@@ -32,6 +33,8 @@ def test_home_static_assets_and_documented_routes(client):
 
     schema = client.get("/openapi.json").json()
     assert schema["info"]["title"] == "AudioSplit Studio"
+    assert schema["info"]["version"] == APP_VERSION
+    assert f'<meta name="audiosplit-version" content="{APP_VERSION}">' in home.text
     for path, method in [
         ("/api/separate", "post"), ("/api/separation/engines", "get"), ("/api/separations/refine", "post"),
         ("/api/separations/{request_id}/cancel", "post"), ("/api/cache", "delete"),

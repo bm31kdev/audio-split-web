@@ -69,6 +69,10 @@ Les tests navigateur utilisent Chromium et font partie de la suite qui n’est p
 
 GitHub Actions exécute Ruff, Pytest avec `-m "not slow"` et `node --check` sur les modules JavaScript lors des push et des pull requests.
 
+## Version et installateur
+
+`app/VERSION` est la source de vérité de la version locale ; l’API et l’interface la lisent directement. La source Inno Setup de l’installateur est exclue localement de Git et porte encore sa propre valeur : elle doit être synchronisée manuellement avant de compiler un nouvel installateur. La version locale n’est pas une publication ; une version devient disponible aux utilisateurs lorsque tu crées et publies une release GitHub portant le tag correspondant (`vMAJOR.MINOR.PATCH`).
+
 ## Contribuer
 
 1. Ouvrez une issue pour décrire un problème ou discuter d’un changement important.

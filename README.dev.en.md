@@ -1,0 +1,82 @@
+# Contributing to AudioSplit Studio
+
+This guide is for people who want to set up the development environment, change the code, or contribute improvements. To install and use the app, see the [user guide](README.en.md).
+
+[Guide en français](README.dev.md) · [GitHub repository](https://github.com/bm31kdev/audio-split) · [Issues](https://github.com/bm31kdev/audio-split/issues)
+
+## Prerequisites
+
+- 64-bit Windows, PowerShell, and Git.
+- Python **3.11** and FFmpeg. The launch script can install them with `winget` if they are missing.
+- Node.js **24** for JavaScript syntax checks.
+- An Internet connection for dependencies and audio models on first use.
+
+## Set up the environment
+
+Clone the repository and open PowerShell in its directory:
+
+```powershell
+git clone https://github.com/bm31kdev/audio-split.git
+Set-Location .\audio-split
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-and-run.ps1
+```
+
+The script configures the `.venv` virtual environment, installs the pinned dependencies, and starts the local app. It reuses the environment on later runs. Keep the PowerShell window open while developing; press **Ctrl+C** to stop the server.
+
+Then install the test and quality tools:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+```
+
+## Architecture
+
+- `app/main.py` configures the FastAPI application and web shell.
+- `app/api/routes/` contains HTTP routes; `app/api/middleware/` contains request protections.
+- `app/services/` holds local storage, projects, the engine registry, and audio operations.
+- `app/static/` contains the HTML/CSS interface and native JavaScript modules.
+- `tests/` contains API, unit, audio, and browser tests. Audio tools are mocked in tests that do not need real models.
+- `.github/workflows/ci.yml` defines the Windows CI checks.
+
+Development data is written to `data/`. Do not submit user projects, audio files, downloaded models, logs, or compiled installers.
+
+## Checks
+
+Run Ruff and the standard Pytest suite:
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check app tests
+.\.venv\Scripts\python.exe -m pytest -m "not slow"
+```
+
+Also check the syntax of every JavaScript module tracked by Git:
+
+```powershell
+$files = @(git ls-files -- 'app/static/*.js' 'app/static/**/*.js')
+if ($LASTEXITCODE -ne 0 -or !$files.Count) { throw 'No JavaScript files found' }
+foreach ($file in $files) {
+    node --check $file
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+```
+
+Browser tests use Chromium and are included in the suite not marked `slow`. Tests marked `slow` may need models or long-running processing; run them separately when your change affects them:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -m slow
+```
+
+GitHub Actions runs Ruff, Pytest with `-m "not slow"`, and `node --check` on JavaScript modules for pushes and pull requests.
+
+## Contributing
+
+1. Open an issue to describe a problem or discuss a larger change.
+2. Create a dedicated branch and keep changes focused.
+3. Add targeted tests for changed behavior. For user-facing text, update both French and English translations.
+4. Run the checks above and report their results in your pull request.
+5. For user-visible changes, also update the [user guide](README.en.md).
+
+## License
+
+The code is released under the [MIT License](LICENSE). Dependencies, models, and other third-party components remain subject to their own licenses.

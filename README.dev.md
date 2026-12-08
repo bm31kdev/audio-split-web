@@ -1,0 +1,82 @@
+# Contribuer à AudioSplit Studio
+
+Ce guide s’adresse aux personnes qui souhaitent installer l’environnement de développement, modifier le code ou proposer une contribution. Pour installer et utiliser l’application, consultez le [guide utilisateur](README.md).
+
+[English developer guide](README.dev.en.md) · [Dépôt GitHub](https://github.com/bm31kdev/audio-split) · [Issues](https://github.com/bm31kdev/audio-split/issues)
+
+## Prérequis
+
+- Windows 64 bits, PowerShell et Git.
+- Python **3.11** et FFmpeg. Le script de lancement peut les installer avec `winget` s’ils sont absents.
+- Node.js **24** pour vérifier la syntaxe JavaScript.
+- Une connexion Internet pour les dépendances et, lors de leur première utilisation, les modèles audio.
+
+## Préparer l’environnement
+
+Clonez le dépôt et ouvrez PowerShell dans son dossier :
+
+```powershell
+git clone https://github.com/bm31kdev/audio-split.git
+Set-Location .\audio-split
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-and-run.ps1
+```
+
+Le script configure l’environnement virtuel `.venv`, installe les dépendances verrouillées et démarre l’application locale. Il réutilise l’environnement lors des lancements suivants. Gardez la fenêtre PowerShell ouverte pendant le développement ; **Ctrl+C** arrête le serveur.
+
+Installez ensuite les dépendances de test et de qualité :
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+```
+
+## Architecture
+
+- `app/main.py` configure l’application FastAPI et son shell web.
+- `app/api/routes/` contient les routes HTTP ; `app/api/middleware/` contient les protections des requêtes.
+- `app/services/` regroupe le stockage local, les projets, le registre des moteurs et les opérations audio.
+- `app/static/` contient l’interface HTML/CSS et les modules JavaScript natifs.
+- `tests/` contient les tests API, unitaires, audio et navigateur. Les outils audio sont simulés dans les tests qui n’ont pas besoin de vrais modèles.
+- `.github/workflows/ci.yml` définit les vérifications CI sur Windows.
+
+Les données de développement sont écrites dans `data/`. Ne soumettez pas de projets utilisateur, de fichiers audio, de modèles téléchargés, de journaux ou d’installateurs compilés.
+
+## Vérifications
+
+Lancez Ruff et la suite Pytest habituelle :
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check app tests
+.\.venv\Scripts\python.exe -m pytest -m "not slow"
+```
+
+Vérifiez aussi la syntaxe de tous les modules JavaScript suivis par Git :
+
+```powershell
+$files = @(git ls-files -- 'app/static/*.js' 'app/static/**/*.js')
+if ($LASTEXITCODE -ne 0 -or !$files.Count) { throw 'No JavaScript files found' }
+foreach ($file in $files) {
+    node --check $file
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+```
+
+Les tests navigateur utilisent Chromium et font partie de la suite qui n’est pas marquée `slow`. Les tests marqués `slow` peuvent nécessiter des modèles ou des traitements longs ; lancez-les séparément lorsque votre changement les concerne :
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -m slow
+```
+
+GitHub Actions exécute Ruff, Pytest avec `-m "not slow"` et `node --check` sur les modules JavaScript lors des push et des pull requests.
+
+## Contribuer
+
+1. Ouvrez une issue pour décrire un problème ou discuter d’un changement important.
+2. Créez une branche dédiée et gardez les modifications ciblées.
+3. Ajoutez des tests ciblés pour les comportements modifiés. Pour tout texte d’interface, mettez à jour les traductions française et anglaise.
+4. Lancez les vérifications ci-dessus et indiquez leurs résultats dans votre pull request.
+5. Pour une modification visible par les utilisateurs, actualisez également le [guide utilisateur](README.md).
+
+## Licence
+
+Le code est publié sous licence [MIT](LICENSE). Les dépendances, modèles et autres composants tiers conservent leurs licences respectives.

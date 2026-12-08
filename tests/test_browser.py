@@ -599,6 +599,19 @@ def test_settings_models_come_from_backend_engine_catalog(checked_page, studio_u
     assert page.evaluate("localStorage.getItem('audiosplit.separationEngine')") == "mdx_fast"
 
 
+def test_settings_page_survives_direct_reload(checked_page, studio_url):
+    page = checked_page
+    page.goto(f"{studio_url}/settings")
+    expect(page.locator("#settingsPage")).to_be_visible()
+    expect(page.get_by_role("heading", name="Modèles")).to_be_visible()
+
+    page.reload()
+
+    expect(page).to_have_url(re.compile(r"/settings$"))
+    expect(page.locator("#settingsPage")).to_be_visible()
+    expect(page.get_by_role("heading", name="Modèles")).to_be_visible()
+
+
 def test_model_download_progress_appears_in_dynamic_island(checked_page, studio_url):
     page = checked_page
     state = {"complete": False, "status_calls": 0}

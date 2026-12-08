@@ -17,7 +17,7 @@ The version shown on the releases page matches its installer; features may diffe
 ## Features
 
 - **Audio separation:** import MP3, WAV, FLAC, M4A, or OGG files. Choose two stems (vocals and accompaniment), detailed separation (vocals, drums, bass, and other instruments), or the experimental six-stem mode (vocals, drums, bass, guitar, piano, and other instruments).
-- **Compute options:** select a Demucs model and use automatic mode, a compatible NVIDIA GPU, or the CPU. Six-stem separation is experimental; guitar and piano may contain bleed from other instruments.
+- **Compute options:** in **Settings**, review downloaded Demucs models, download more with approximate size information, and follow progress in the Dynamic Island. Only installed models are offered for upcoming separations. You can also choose automatic mode, a compatible NVIDIA GPU, or the CPU. Six-stem separation is experimental; guitar and piano may contain bleed from other instruments.
 - **Multitrack mixing:** adjust volume, pan, mute, and Solo; add effects and automate settings over time.
 - **Music tools:** analyze BPM and key, adjust tempo, transpose an individual track, and shape an 8D spatial path—best heard with headphones.
 - **Refinement and smoothing:** run AI stem refinement or apply reversible track smoothing with intensity, clarity, and transient controls.

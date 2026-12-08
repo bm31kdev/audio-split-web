@@ -17,7 +17,7 @@ Le numéro affiché sur la page des versions est celui de l’installateur ; les
 ## Fonctionnalités
 
 - **Séparation audio :** importez des fichiers MP3, WAV, FLAC, M4A ou OGG. Choisissez deux pistes (voix et accompagnement), une séparation détaillée (voix, batterie, basse et autres instruments) ou le mode expérimental à six pistes (voix, batterie, basse, guitare, piano et autres instruments).
-- **Choix du calcul :** sélectionnez un modèle Demucs et utilisez le mode automatique, un GPU NVIDIA compatible ou le CPU. Le mode six pistes est expérimental ; la guitare et le piano peuvent contenir des fuites d’autres instruments.
+- **Choix du calcul :** dans **Paramètres**, consultez les modèles Demucs déjà téléchargés, téléchargez-en d’autres avec leur taille indicative et suivez leur progression dans l’îlot dynamique. Seuls les modèles installés sont proposés pour les prochaines séparations. Choisissez aussi le mode automatique, un GPU NVIDIA compatible ou le CPU. Le mode six pistes est expérimental ; la guitare et le piano peuvent contenir des fuites d’autres instruments.
 - **Mixage multipiste :** réglez volume, panoramique, sourdine et Solo ; ajoutez des effets et automatisez les réglages au fil du morceau.
 - **Outils musicaux :** analyse du BPM et de la tonalité, réglage du tempo, transposition d’une piste et spatialisation 8D réglable, à écouter de préférence au casque.
 - **Retouche et lissage :** lancez une retouche IA des pistes ou appliquez un lissage réversible avec réglages d’intensité, de clarté et de transitoires.

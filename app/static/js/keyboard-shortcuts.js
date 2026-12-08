@@ -10,6 +10,7 @@ export const SHORTCUT_DEFAULTS = Object.freeze({
   goToStart: 'Home',
   goToEnd: 'End',
   vocalCut: 'KeyR',
+  vocalRestore: 'KeyV',
 });
 
 const isValidBinding = value => typeof value === 'string' && /^(Shift\+)?[A-Za-z][A-Za-z0-9]*$/.test(value);
@@ -20,6 +21,13 @@ function readBindings() {
     action,
     isValidBinding(stored?.[action]) ? stored[action] : fallback,
   ]));
+  const usedBindings = Object.entries(bindings)
+    .filter(([action]) => action !== 'vocalRestore')
+    .map(([, binding]) => binding);
+  if (!isValidBinding(stored?.vocalRestore) && usedBindings.includes('KeyV')) {
+    bindings.vocalRestore = ['Shift+KeyV', 'Shift+KeyB', 'Shift+KeyN', 'Shift+KeyM']
+      .find(binding => !usedBindings.includes(binding)) || SHORTCUT_DEFAULTS.vocalRestore;
+  }
   return new Set(Object.values(bindings)).size === Object.keys(SHORTCUT_DEFAULTS).length
     ? bindings
     : { ...SHORTCUT_DEFAULTS };

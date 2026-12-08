@@ -410,6 +410,72 @@ def test_studio_keyboard_shortcuts_seek_the_playhead(checked_page, studio_url, w
     expect(playhead).to_have_attribute("aria-valuenow", "0")
 
 
+def test_v_shortcut_restores_track_volume_to_100_percent(checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Volume restore.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+
+    page.locator("#shortcutsButton").click()
+    shortcuts = page.locator("#shortcutsModal")
+    restore_binding = shortcuts.locator('[data-shortcut-bind="vocalRestore"]')
+    expect(restore_binding.locator("[data-shortcut-value]")).to_have_text("V")
+    expect(shortcuts).to_contain_text("Régler le volume à 100 %")
+    shortcuts.locator(".shortcuts-close").click()
+
+    volume = page.locator('[data-control="vocals"][data-param="volume"]')
+    volume.evaluate("""input => {
+      input.value = '40';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    page.locator('[data-track="vocals"]').hover()
+    page.locator("#playButton").click()
+    expect(page.locator("#stopButton")).to_be_visible()
+    page.keyboard.press("r")
+    page.wait_for_timeout(200)
+    page.keyboard.press("r")
+    cut_points = page.evaluate("""async () => {
+      const { automationByTrack } = await import('/static/js/audio-engine.js');
+      return automationByTrack.vocals.lanes.volume.map(point => point.value);
+    }""")
+    assert cut_points == [40, 0, 0, 40]
+
+    page.keyboard.press("v")
+    page.wait_for_timeout(200)
+    page.keyboard.press("v")
+
+    points = page.evaluate("""async () => {
+      const { automationByTrack } = await import('/static/js/audio-engine.js');
+      return automationByTrack.vocals.lanes.volume.map(point => point.value);
+    }""")
+    assert points[-4:] == [40, 100, 100, 40]
+
+
+def test_v_shortcut_does_not_reset_existing_custom_bindings(checked_page, studio_url):
+    page = checked_page
+    page.add_init_script("""localStorage.setItem('audiosplit-keyboard-shortcuts', JSON.stringify({
+      vocalCut: 'KeyV',
+      seekBack10: 'KeyA'
+    }));
+    localStorage.setItem('audiosplit-language', 'en')""")
+    page.goto(f"{studio_url}/#home")
+
+    bindings = page.evaluate("""async () => {
+      const { getShortcutBindings } = await import('/static/js/keyboard-shortcuts.js');
+      return getShortcutBindings();
+    }""")
+
+    assert bindings["vocalCut"] == "KeyV"
+    assert bindings["seekBack10"] == "KeyA"
+    assert bindings["vocalRestore"] == "Shift+KeyV"
+    page.locator("#shortcutsButton").click()
+    expect(page.locator("#shortcutsModal")).to_contain_text("Set volume to 100%")
+
+
 def test_spatial_route_stays_visible_when_bending_a_segment(checked_page, studio_url, wav_bytes):
     page = checked_page
     page.goto(f"{studio_url}/#home")

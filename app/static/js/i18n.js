@@ -326,6 +326,25 @@ const messages = {
 
 
 
+const shortcutActionMessages = {
+  fr: {
+    'shortcuts.restoreTrack': 'Régler le volume à 100 % entre deux positions',
+    'shortcuts.restoreNote': 'Pendant la lecture, survolez la piste voulue et utilisez le raccourci de rétablissement au début puis à la fin. Le volume passe à 100 % entre les deux positions, puis revient à son niveau précédent.',
+    'shortcuts.restoreHoverRequired': 'Survolez une piste avant de marquer le début du rétablissement.',
+    'shortcuts.restoreFirstPress': 'Début du rétablissement marqué sur {track}. Gardez le pointeur sur cette piste et appuyez de nouveau sur {shortcut} à la fin.',
+    'shortcuts.restoreTooShort': 'Attendez au moins 0,06 s entre les deux pressions sur {shortcut}.',
+    'shortcuts.restoreAppliedTrack': 'Volume rétabli à 100 % sur {track}.',
+  },
+  en: {
+    'shortcuts.restoreTrack': 'Set volume to 100% between two positions',
+    'shortcuts.restoreNote': 'During playback, hover the target track and use the volume restore shortcut at the start and end. Volume rises to 100% between those positions, then returns to its previous level.',
+    'shortcuts.restoreHoverRequired': 'Hover a track before marking the volume restore start.',
+    'shortcuts.restoreFirstPress': 'Volume restore start marked on {track}. Keep the pointer on this track and press {shortcut} again at the end.',
+    'shortcuts.restoreTooShort': 'Wait at least 0.06 seconds between the two {shortcut} presses.',
+    'shortcuts.restoreAppliedTrack': 'Volume restored to 100% on {track}.',
+  },
+};
+
 const listeners = new Set();
 
 let language = 'fr';
@@ -341,7 +360,7 @@ export function getLanguage() { return language; }
 
 export function t(key, values = {}) {
 
-  const template = messages[language][key] ?? messages.fr[key] ?? key;
+  const template = shortcutActionMessages[language][key] ?? messages[language][key] ?? messages.fr[key] ?? key;
 
   return template.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? (name === 'version' ? appVersion : `{${name}}`)));
 

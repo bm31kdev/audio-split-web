@@ -3,8 +3,8 @@ import {
   playing, paused, status, stemInfo, automationValue, refreshAutomation,
   playMix, seekMix, timelineDuration,
 } from '../audio-engine.js';
-import { getShortcutAction } from '../keyboard-shortcuts.js';
-import { t } from '../i18n.js';
+import { formatShortcut, getShortcutAction, getShortcutBindings } from '../keyboard-shortcuts.js';
+import { getLanguage, t } from '../i18n.js';
 
 export function createShortcutController({ state, deps }) {
   const { markProjectDirty } = deps;
@@ -34,14 +34,17 @@ export function createShortcutController({ state, deps }) {
     if (document.querySelector('.fx-modal[aria-hidden="false"], .language-modal[aria-hidden="false"], .changelog-modal[aria-hidden="false"], .interaction-modal[aria-hidden="false"], .key-modal[aria-hidden="false"]')) return;
     if ($('#studioPage')?.classList.contains('hidden') || $('#mixer')?.classList.contains('hidden') || !Object.keys(tracks).length) return;
 
-    if (action === 'vocalCut') {
+    if (action === 'vocalCut' || action === 'vocalRestore') {
       event.preventDefault();
       if (!playing || paused || !audioCtx) { state.trackCutStart = null; return; }
+      const isRestore = action === 'vocalRestore';
+      const actionKey = isRestore ? 'shortcuts.restore' : 'shortcuts.cut';
+      const shortcut = formatShortcut(getShortcutBindings()[action], getLanguage());
       if (state.lastPointerPosition) rememberActiveTrack({ target: document.elementFromPoint(state.lastPointerPosition.x, state.lastPointerPosition.y) });
       const trackName = state.activeTrackName || (Object.keys(tracks).length === 1 ? Object.keys(tracks)[0] : null);
       if (!trackName) {
         state.trackCutStart = null;
-        status(t('shortcuts.cutHoverRequired'));
+        status(t(`${actionKey}HoverRequired`, { shortcut }));
         return;
       }
       const targetTrack = tracks[trackName];
@@ -52,18 +55,22 @@ export function createShortcutController({ state, deps }) {
       }
       const duration = targetTrack.duration;
       const now = Math.max(0, Math.min(duration, audioCtx.currentTime - playStartedAt));
-      if (state.trackCutStart === null || state.trackCutStart.track !== trackName) {
-        state.trackCutStart = { time: now, track: trackName };
+      if (state.trackCutStart === null || state.trackCutStart.track !== trackName || state.trackCutStart.action !== action) {
+        state.trackCutStart = { time: now, track: trackName, action };
         document.querySelector(`[data-track="${trackName}"]`)?.classList.add('is-shortcut-cut-target');
         window.setTimeout(() => document.querySelector(`[data-track="${trackName}"]`)?.classList.remove('is-shortcut-cut-target'), 900);
-        status(t('shortcuts.cutFirstPress', { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals') }));
+        const promptKey = isRestore ? 'shortcuts.restoreFirstPress' : 'shortcuts.cutFirstPress';
+        status(t(promptKey, { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals'), shortcut }));
         return;
       }
 
       const start = state.trackCutStart.time;
       state.trackCutStart = null;
       const end = now;
-      if (end - start < 0.06) { status(t('shortcuts.cutTooShort')); return; }
+      if (end - start < 0.06) {
+        status(t(isRestore ? 'shortcuts.restoreTooShort' : 'shortcuts.cutTooShort', { shortcut }));
+        return;
+      }
 
       const volumeInput = document.querySelector(`[data-control="${trackName}"][data-param="volume"]`);
       const automation = automationByTrack[trackName];
@@ -73,20 +80,22 @@ export function createShortcutController({ state, deps }) {
       const baseAtStart = automationValue(trackName, 'volume', start, Number(volumeInput.value));
       const baseAtEnd = automationValue(trackName, 'volume', end, Number(volumeInput.value));
       const fade = Math.min(0.045, (end - start) / 3);
-      const cutPoints = [
+      const targetVolume = isRestore ? 100 : 0;
+      const volumePoints = [
         { time: start, value: baseAtStart },
-        { time: start + fade, value: 0 },
-        { time: end - fade, value: 0 },
+        { time: start + fade, value: targetVolume },
+        { time: end - fade, value: targetVolume },
         { time: end, value: baseAtEnd },
       ];
-      automation.lanes.volume = lane.filter(point => point.time < start || point.time > end).concat(cutPoints).sort((a, b) => a.time - b.time);
+      automation.lanes.volume = lane.filter(point => point.time < start || point.time > end).concat(volumePoints).sort((a, b) => a.time - b.time);
       automation.activeLane = 'volume';
-      automation.selected = automation.lanes.volume.indexOf(cutPoints[0]);
+      automation.selected = automation.lanes.volume.indexOf(volumePoints[0]);
       refreshAutomation(trackName);
       markProjectDirty();
       document.querySelector(`[data-track="${trackName}"]`)?.classList.add('is-shortcut-cut-target');
       window.setTimeout(() => document.querySelector(`[data-track="${trackName}"]`)?.classList.remove('is-shortcut-cut-target'), 900);
-      status(t('shortcuts.cutAppliedTrack', { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals') }));
+      const appliedKey = isRestore ? 'shortcuts.restoreAppliedTrack' : 'shortcuts.cutAppliedTrack';
+      status(t(appliedKey, { track: t(stemInfo[trackName]?.titleKey || 'stem.vocals') }));
     } else if (action === 'playPause') {
       event.preventDefault();
       state.trackCutStart = null;

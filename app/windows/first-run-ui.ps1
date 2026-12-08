@@ -32,7 +32,7 @@ $text = if ($isEnglish) {
         SpeedNotNeeded = 'not measured (already installed)';
         Ready = 'AudioSplit Studio is ready'; ReadyDetail = 'Opening the studio in your browser.';
         Cancelled = 'Setup cancelled'; CancelledDetail = 'Run the shortcut again to continue setup.';
-        Failed = 'AudioSplit Studio could not start'; FailedDetail = 'Open the local setup log for details.';
+        Failed = 'AudioSplit Studio could not start'; FailedDetail = 'Check your connection and free disk space, then reopen the shortcut. If it fails again, open the setup logs for details.';
         OpenLog = 'Open setup logs'
     }
 } else {
@@ -58,7 +58,7 @@ $text = if ($isEnglish) {
         SpeedNotNeeded = 'non mesuré (déjà installé)';
         Ready = 'AudioSplit Studio est prêt'; ReadyDetail = 'Ouverture du studio dans le navigateur.';
         Cancelled = 'Installation annulée'; CancelledDetail = 'Relance le raccourci pour reprendre l''installation.';
-        Failed = 'AudioSplit Studio n''a pas pu démarrer'; FailedDetail = 'Ouvre le journal local pour voir les détails.';
+        Failed = 'AudioSplit Studio n''a pas pu démarrer'; FailedDetail = 'Vérifie la connexion et la place disponible sur le disque, puis relance le raccourci. Si le problème persiste, ouvre les journaux de préparation.';
         OpenLog = 'Ouvrir les journaux'
     }
 }

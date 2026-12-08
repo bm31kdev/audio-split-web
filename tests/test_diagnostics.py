@@ -50,6 +50,26 @@ def test_demucs_failure_classification_reaches_the_client_and_journal(
     assert failure in masked_log and PERSONAL_PATH in raw_log
 
 
+@pytest.mark.parametrize(("failure", "language", "code", "status", "action"), [
+    ("RuntimeError: CUDA error: driver failure", "fr", "gpu", 500, "choisissez le CPU"),
+    ("RuntimeError: CUDA error: driver failure", "en", "gpu", 500, "Choose CPU"),
+    ("urllib.error.URLError: Failed to download model", "fr", "download", 502, "pare-feu ou du proxy"),
+    ("urllib.error.URLError: Failed to download model", "en", "download", 502, "firewall or proxy"),
+])
+def test_gpu_and_model_download_errors_suggest_next_steps(
+    client, upload_audio, monkeypatch, failure, language, code, status, action,
+):
+    async def fail(*args, generation=None):
+        return 1, failure, False, False
+
+    monkeypatch.setattr(separation_routes, "run_demucs_with_progress", fail)
+    response = upload_audio(language=language)
+
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
+    assert action in response.json()["detail"]
+
+
 def test_log_access_requires_local_same_origin_request(client):
     for headers in (
         {},

@@ -598,3 +598,68 @@ def test_settings_models_come_from_backend_engine_catalog(checked_page, studio_u
     page.locator('.styled-dropdown-option[data-value="mdx_fast"]').click()
     assert page.evaluate("localStorage.getItem('audiosplit.separationEngine')") == "mdx_fast"
 
+
+def test_model_download_progress_appears_in_dynamic_island(checked_page, studio_url):
+    page = checked_page
+    state = {"complete": False, "status_calls": 0}
+    model = {
+        "id": "htdemucs",
+        "label": {"fr": "HTDemucs · polyvalent", "en": "HTDemucs · versatile"},
+        "estimatedBytes": 90_000_000,
+        "downloaded": state["complete"],
+    }
+
+    def inventory(route):
+        current_model = {**model, "downloaded": state["complete"]}
+        route.fulfill(json={
+            "models": [current_model],
+            "engines": [{
+                "id": "htdemucs",
+                "label": model["label"],
+                "downloaded": state["complete"],
+            }],
+        })
+
+    def start_download(route):
+        route.fulfill(status=202, json={
+            "id": "download-test",
+            "modelId": "htdemucs",
+            "status": "downloading",
+            "progress": 0,
+            "completedFiles": 0,
+            "totalFiles": 1,
+        })
+
+    def download_status(route):
+        state["status_calls"] += 1
+        if state["status_calls"] == 1:
+            route.fulfill(json={
+                "id": "download-test",
+                "modelId": "htdemucs",
+                "status": "downloading",
+                "progress": 37,
+                "completedFiles": 0,
+                "totalFiles": 1,
+            })
+        else:
+            state["complete"] = True
+            route.fulfill(json={
+                "id": "download-test",
+                "modelId": "htdemucs",
+                "status": "complete",
+                "progress": 100,
+                "completedFiles": 1,
+                "totalFiles": 1,
+            })
+
+    page.route("**/api/separation/models", inventory)
+    page.route("**/api/separation/models/htdemucs/download", start_download)
+    page.route("**/api/separation/model-downloads/download-test", download_status)
+    page.goto(f"{studio_url}/#home")
+    page.locator("#settingsButton").click()
+    page.locator('#availableModels [data-download-model="htdemucs"]').click()
+    expect(page.locator("#statusText")).to_contain_text("Téléchargement de HTDemucs · polyvalent · 37 %")
+    expect(page.locator("#status")).to_have_class(re.compile("is-progress"))
+    expect(page.locator("#installedModels .settings-model-badge")).to_have_text("Téléchargé")
+    expect(page.locator("#statusText")).to_contain_text("Téléchargement terminé : HTDemucs · polyvalent.")
+

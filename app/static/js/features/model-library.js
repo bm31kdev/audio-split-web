@@ -17,6 +17,7 @@ export function createModelLibrary({
   getSavedSeparationEngine,
   onLanguageChange,
   t,
+  updateTaskNotice,
 }) {
   const engineSelect = $('#separationEngineSelect');
   const installedList = $('#installedModels');
@@ -27,6 +28,28 @@ export function createModelLibrary({
 
   function setStatus(message) {
     status.textContent = message;
+  }
+
+  function updateDownloadNotice(model, download) {
+    const taskId = `model-download-${model.id}`;
+    if (download.status === 'complete') {
+      updateTaskNotice(taskId, t('engine.islandDownloadComplete', { model: modelLabel(model, getLanguage()) }), {
+        state: 'complete',
+        duration: 5000,
+        progress: 100,
+      });
+    } else if (download.status === 'failed') {
+      updateTaskNotice(taskId, t('engine.islandDownloadError', { model: modelLabel(model, getLanguage()) }), {
+        state: 'error',
+        duration: 7000,
+      });
+    } else {
+      const progress = Math.max(0, Math.min(100, Number(download.progress) || 0));
+      updateTaskNotice(taskId, t('engine.islandDownload', {
+        model: modelLabel(model, getLanguage()),
+        progress,
+      }), { state: 'progress', progress });
+    }
   }
 
   function renderEngineOptions() {
@@ -102,19 +125,27 @@ export function createModelLibrary({
         await new Promise(resolve => setTimeout(resolve, 750));
         download = await apiJson(`/api/separation/model-downloads/${encodeURIComponent(download.id)}`);
         downloads.set(model.id, download);
+        updateDownloadNotice(model, download);
         renderModels();
       }
       downloads.delete(model.id);
       if (download.status === 'complete') {
         setStatus('');
-        await refresh();
+        try {
+          await refresh();
+        } catch (error) {
+          console.error('Model inventory could not be refreshed after a completed download.', error);
+          setStatus(t('engine.catalogUnavailable'));
+        }
       } else {
         renderModels();
+        updateDownloadNotice(model, download);
         setStatus(t('engine.downloadError'));
       }
     } catch (error) {
       console.error(`Model download status could not be retrieved for ${model.id}.`, error);
       downloads.delete(model.id);
+      updateDownloadNotice(model, { status: 'failed' });
       renderModels();
       setStatus(t('engine.downloadError'));
     }
@@ -130,15 +161,18 @@ export function createModelLibrary({
       });
       if (download.status === 'complete') {
         downloads.delete(model.id);
+        updateDownloadNotice(model, download);
         await refresh();
         return;
       }
       downloads.set(model.id, download);
+      updateDownloadNotice(model, download);
       renderModels();
       void monitorDownload(model, download);
     } catch (error) {
       console.error(`Model download could not be started for ${model.id}.`, error);
       downloads.delete(model.id);
+      updateDownloadNotice(model, { status: 'failed' });
       renderModels();
       setStatus(t('engine.downloadError'));
     }
@@ -146,6 +180,10 @@ export function createModelLibrary({
 
   onLanguageChange(() => {
     renderModels();
+    downloads.forEach((download, modelId) => {
+      const model = inventory?.models?.find(item => item.id === modelId);
+      if (model) updateDownloadNotice(model, download);
+    });
     if (!inventory) {
       engineSelect.replaceChildren(new Option(t('engine.catalogUnavailable'), ''));
       engineSelect.disabled = true;

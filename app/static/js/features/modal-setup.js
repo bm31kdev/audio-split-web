@@ -19,7 +19,7 @@ export function createModalSetup({ appState, deps }) {
     createInteractionModal, getLanguage, showAppPage, apiJson, libraryLabels,
     renderLibrary, refreshLibrary, saveCurrentProject, openProjectSavePanel,
     bindFxButtons, userFacingError, StudioUiError, reportBrowserError,
-    setPlaybackLabel, rebuildPlaybackGraph, updateSmoothingGraph,
+    setPlaybackLabel, rebuildPlaybackGraph, updateSmoothingGraph, updateTaskNotice,
   } = deps;
 // Modal HTML is loaded separately so individual dialogs can evolve independently.
 async function initializeModalComponents() {
@@ -34,6 +34,7 @@ async function initializeModalComponents() {
       getSavedSeparationEngine,
       onLanguageChange,
       t,
+      updateTaskNotice,
     });
     onLanguageChange(() => {
       enhanceStyledDropdowns($('#modalRoot'));

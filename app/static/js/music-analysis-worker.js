@@ -4,35 +4,68 @@ const MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.6
 const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 
 function findTempo(samples, sampleRate) {
-  const frameSize = Math.max(128, Math.round(sampleRate * 0.02));
-  const envelope = [];
-  for (let start = 0; start + frameSize <= samples.length; start += frameSize) {
+  const frameSize = 1024, hopSize = 256;
+  const frameRate = sampleRate / hopSize;
+  const real = new Float64Array(frameSize), imag = new Float64Array(frameSize);
+  const previous = new Float64Array(frameSize / 2);
+  const onset = [];
+  let peakRms = 0;
+  for (let start = 0; start + frameSize <= samples.length; start += hopSize) {
     let energy = 0;
-    for (let i = start; i < start + frameSize; i += 1) energy += samples[i] * samples[i];
-    envelope.push(Math.sqrt(energy / frameSize));
+    for (let i = 0; i < frameSize; i += 1) {
+      const sample = samples[start + i];
+      energy += sample * sample;
+      real[i] = sample * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (frameSize - 1)));
+    }
+    peakRms = Math.max(peakRms, Math.sqrt(energy / frameSize));
+    imag.fill(0);
+    fft(real, imag);
+    let flux = 0;
+    for (let bin = 2; bin < frameSize / 2; bin += 1) {
+      const magnitude = Math.log1p(Math.hypot(real[bin], imag[bin]));
+      if (bin * sampleRate / frameSize < 5000) flux += Math.max(0, magnitude - previous[bin]);
+      previous[bin] = magnitude;
+    }
+    onset.push(flux);
+    real.fill(0);
   }
-  const onset = envelope.map((value, index) => Math.max(0, value - (envelope[index - 1] || 0)));
+  if (peakRms < 1e-5 || onset.length < 8) return { bpm: null, confidence: 0 };
   const mean = onset.reduce((sum, value) => sum + value, 0) / Math.max(1, onset.length);
   for (let i = 0; i < onset.length; i += 1) onset[i] -= mean;
-  const frameRate = sampleRate / frameSize;
-  const minLag = Math.max(1, Math.floor(frameRate * 60 / 180));
-  const maxLag = Math.ceil(frameRate * 60 / 60);
-  const scores = [];
-  for (let lag = minLag; lag <= maxLag; lag += 1) {
+  const minLag = Math.max(2, Math.ceil(frameRate * 60 / 240));
+  const maxLag = Math.min(onset.length - 2, Math.floor(frameRate * 60 / 40));
+  const correlation = [];
+  for (let lag = 0; lag <= maxLag * 2; lag += 1) {
     let score = 0, leftEnergy = 0, rightEnergy = 0;
     for (let i = lag; i < onset.length; i += 1) {
       const a = onset[i], b = onset[i - lag];
       score += a * b; leftEnergy += a * a; rightEnergy += b * b;
     }
-    score /= Math.sqrt(leftEnergy * rightEnergy) || 1;
-    scores.push({ lag, score });
+    correlation.push(score / (Math.sqrt(leftEnergy * rightEnergy) || 1));
   }
-  scores.sort((a, b) => b.score - a.score);
-  if (!scores.length || scores[0].score <= 0) return { bpm: null, confidence: 0 };
-  const best = scores[0];
-  const competing = scores.find(item => Math.abs(item.lag - best.lag) > 2) || scores[1] || best;
-  const confidence = Math.max(0, Math.min(1, (best.score - competing.score * 0.65) / Math.max(0.08, best.score)));
-  return { bpm: Math.round((frameRate * 60 / best.lag) * 10) / 10, confidence };
+  const at = position => {
+    const lower = Math.floor(position), fraction = position - lower;
+    return (correlation[lower] || 0) * (1 - fraction) + (correlation[lower + 1] || 0) * fraction;
+  };
+  const candidates = [];
+  for (let lag = minLag; lag <= maxLag; lag += 1) {
+    const bpm = frameRate * 60 / lag;
+    const subdivisions = [2, 3, 4].reduce((sum, divisor) => sum + Math.max(0, at(lag / divisor)) / divisor, 0);
+    const score = at(lag) - 0.5 * subdivisions;
+    if (score > at(lag - 1) && score >= at(lag + 1)) candidates.push({ lag, bpm, score });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  if (!candidates.length || candidates[0].score < 0.08) return { bpm: null, confidence: 0 };
+  const best = candidates[0];
+  const competing = candidates.find(item => Math.abs(item.bpm - best.bpm) / best.bpm > 0.08);
+  const confidence = competing
+    ? Math.max(0, Math.min(1, (best.score - competing.score) / Math.max(0.12, best.score)))
+    : Math.max(0, Math.min(1, best.score));
+  const left = at(best.lag - 1), center = at(best.lag), right = at(best.lag + 1);
+  const curvature = left - 2 * center + right;
+  const correction = curvature < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (left - right) / curvature)) : 0;
+  const bpm = Math.max(40, Math.min(240, frameRate * 60 / (best.lag + correction)));
+  return { bpm: Math.round(bpm * 10) / 10, confidence };
 }
 
 function fft(real, imag) {
@@ -71,21 +104,46 @@ function correlate(a, b) {
 
 function findKey(samples, sampleRate) {
   const size = 8192, hop = 4096, chroma = new Float64Array(12);
-  let frames = 0;
   const real = new Float64Array(size), imag = new Float64Array(size);
+  let peakRms = 0;
+  for (let start = 0; start + size <= samples.length; start += hop) {
+    let energy = 0;
+    for (let i = start; i < start + size; i += 1) energy += samples[i] * samples[i];
+    peakRms = Math.max(peakRms, Math.sqrt(energy / size));
+  }
+  if (peakRms < 1e-5) return { key: null, confidence: 0 };
+  let frames = 0;
   for (let start = 0; start + size <= samples.length; start += hop) {
     real.fill(0); imag.fill(0);
+    let energy = 0;
     for (let i = 0; i < size; i += 1) {
-      real[i] = samples[start + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (size - 1)));
+      const sample = samples[start + i];
+      energy += sample * sample;
+      real[i] = sample * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (size - 1)));
     }
+    if (Math.sqrt(energy / size) < peakRms * 0.08) continue;
     fft(real, imag);
+    const frameChroma = new Float64Array(12);
+    let frameTotal = 0;
     for (let bin = 1; bin < size / 2; bin += 1) {
       const frequency = bin * sampleRate / size;
-      if (frequency < 65 || frequency > 4000) continue;
-      const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
+      if (frequency < 55 || frequency > 3500) continue;
       const magnitude = Math.hypot(real[bin], imag[bin]);
-      chroma[(midi % 12 + 12) % 12] += magnitude;
+      const left = Math.hypot(real[bin - 1], imag[bin - 1]), right = Math.hypot(real[bin + 1], imag[bin + 1]);
+      if (magnitude < left || magnitude < right) continue;
+      const logLeft = Math.log(left + 1e-12), logCenter = Math.log(magnitude + 1e-12), logRight = Math.log(right + 1e-12);
+      const denominator = logLeft - 2 * logCenter + logRight;
+      const peakOffset = denominator ? 0.5 * (logLeft - logRight) / denominator : 0;
+      const midi = 69 + 12 * Math.log2(frequency * (1 + Math.max(-0.5, Math.min(0.5, peakOffset)) / bin) / 440);
+      const nearest = Math.round(midi), distance = midi - nearest;
+      const tuningWeight = Math.cos(Math.PI * distance / 2) ** 2;
+      const note = (nearest % 12 + 12) % 12;
+      const weight = magnitude * tuningWeight / Math.sqrt(frequency / 110);
+      frameChroma[note] += weight;
+      frameTotal += weight;
     }
+    if (frameTotal <= 0) continue;
+    for (let note = 0; note < 12; note += 1) chroma[note] += frameChroma[note] / frameTotal;
     frames += 1;
   }
   if (!frames) return { key: null, confidence: 0 };
@@ -98,7 +156,8 @@ function findKey(samples, sampleRate) {
   }
   candidates.sort((a, b) => b.score - a.score);
   const best = candidates[0], next = candidates[1];
-  return { key: best.key, confidence: Math.max(0, Math.min(1, (best.score - next.score) / Math.max(0.12, Math.abs(best.score)))) };
+  const confidence = Math.max(0, Math.min(1, (best.score - next.score) / Math.max(0.12, Math.abs(best.score))));
+  return { key: best.score > 0.05 && confidence > 0.02 ? best.key : null, confidence };
 }
 
 function estimateMeter(samples, sampleRate, bpm) {

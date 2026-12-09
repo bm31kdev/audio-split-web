@@ -45,3 +45,6 @@ jobs:
             node --check $file
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+      - name: Test music analysis worker
+        run: node --test tests/music-analysis-worker.test.js

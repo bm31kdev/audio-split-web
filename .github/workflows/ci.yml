@@ -47,4 +47,4 @@ jobs:
           }
 
       - name: Test music analysis worker
-        run: node --test tests/music-analysis-worker.test.js
+        run: node --test tests/music-analysis-worker.test.js tests/audio-timeline-units.test.js

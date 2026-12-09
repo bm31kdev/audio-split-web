@@ -50,6 +50,8 @@ Pour toute future édition de waveform, distinguez les unités suivantes :
 
 Les index de frame sont locaux à un `AudioBuffer` et commencent à zéro. Pour convertir une position de timeline en frame source, calculer `round((timelineSeconds - trackOffsetSeconds) * sampleRate)`, puis borner le résultat à `[0, buffer.length]`. Les régions utilisent des bornes **début inclus, fin exclue** `[startFrame, endFrame)` ; leur longueur est donc `endFrame - startFrame`. Ne confondez pas nombre de frames et nombre d’échantillons intercalés (`frames * numberOfChannels`). Les durées et positions communes restent exprimées en secondes afin que des pistes de fréquences d’échantillonnage différentes restent alignées ; quantifiez seulement à la frontière du buffer concerné.
 
+Une sélection temporelle non destructive est un objet immuable `{ startSeconds, endSeconds }` en secondes de timeline, avec une borne de fin exclue ; `null` signifie qu’aucune sélection n’est active. Elle ne contient ni buffer, ni index d’échantillon. Les bornes doivent être finies, non négatives et strictement croissantes. Convertissez-les en frames uniquement au moment d’une opération sur un buffer, sans modifier la source audio.
+
 Les données de développement sont écrites dans `data/`. Ne soumettez pas de projets utilisateur, de fichiers audio, de modèles téléchargés, de journaux ou d’installateurs compilés.
 
 ## Vérifications

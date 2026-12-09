@@ -7,6 +7,24 @@ const unitsUrl = pathToFileURL(path.join(
   __dirname, '..', 'app', 'static', 'js', 'timeline-units.mjs',
 ));
 
+test('creates an immutable half-open selection using timeline seconds only', async () => {
+  const { createTimelineSelection } = await import(unitsUrl.href);
+  const selection = createTimelineSelection(0.125, 123.75);
+
+  assert.deepEqual(selection, { startSeconds: 0.125, endSeconds: 123.75 });
+  assert.equal(Object.isFrozen(selection), true);
+  assert.deepEqual(Object.keys(selection), ['startSeconds', 'endSeconds']);
+  assert.deepEqual(JSON.parse(JSON.stringify(selection)), selection);
+});
+
+test('rejects empty, reversed, negative, or non-finite selections', async () => {
+  const { createTimelineSelection } = await import(unitsUrl.href);
+
+  for (const [start, end] of [[0, 0], [2, 1], [-1, 1], [0, Number.POSITIVE_INFINITY], [Number.NaN, 1]]) {
+    assert.throws(() => createTimelineSelection(start, end), { name: /TypeError|RangeError/ });
+  }
+});
+
 test('converts frame boundaries to timeline seconds and back at common sample rates', async () => {
   const {
     frameBoundaryToTimelineSeconds,

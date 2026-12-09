@@ -50,6 +50,8 @@ For future waveform editing, keep these units distinct:
 
 Frame indices are local to an `AudioBuffer` and start at zero. Convert a timeline position to a source frame with `round((timelineSeconds - trackOffsetSeconds) * sampleRate)`, then clamp it to `[0, buffer.length]`. Regions use **inclusive start, exclusive end** boundaries `[startFrame, endFrame)`, so their length is `endFrame - startFrame`. Do not confuse frame count with interleaved sample count (`frames * numberOfChannels`). Keep shared durations and positions in seconds so tracks with different sample rates stay aligned; quantize only at the boundary of the relevant buffer.
 
+A non-destructive timeline selection is an immutable `{ startSeconds, endSeconds }` object in timeline seconds, with an exclusive end; `null` means no active selection. It contains neither an audio buffer nor sample indices. Both bounds must be finite and non-negative, and the end must be greater than the start. Convert its bounds to frames only when operating on a buffer, without modifying source audio.
+
 Development data is written to `data/`. Do not submit user projects, audio files, downloaded models, logs, or compiled installers.
 
 ## Checks

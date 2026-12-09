@@ -7,6 +7,15 @@ function assertSampleRate(sampleRate) {
   if (sampleRate <= 0) throw new RangeError('sampleRate must be greater than zero.');
 }
 
+export function createTimelineSelection(startSeconds, endSeconds) {
+  assertFinite(startSeconds, 'startSeconds');
+  assertFinite(endSeconds, 'endSeconds');
+  if (startSeconds < 0 || endSeconds <= startSeconds) {
+    throw new RangeError('A timeline selection must have a non-negative start and a later end.');
+  }
+  return Object.freeze({ startSeconds, endSeconds });
+}
+
 export function frameBoundaryToTimelineSeconds(frameBoundary, sampleRate, trackOffsetSeconds = 0) {
   if (!Number.isSafeInteger(frameBoundary) || frameBoundary < 0) {
     throw new RangeError('frameBoundary must be a non-negative safe integer.');

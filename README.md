@@ -20,7 +20,7 @@ Le numéro affiché sur la page des versions est celui de l’installateur ; les
 - **Choix du calcul :** dans **Paramètres**, consultez les modèles Demucs déjà téléchargés, téléchargez-en d’autres avec leur taille indicative et suivez leur progression dans l’îlot dynamique. Seuls les modèles installés sont proposés pour les prochaines séparations. Choisissez aussi le mode automatique, un GPU NVIDIA compatible ou le CPU. Le mode six pistes est expérimental ; la guitare et le piano peuvent contenir des fuites d’autres instruments.
 - **Mixage multipiste :** réglez volume, panoramique, sourdine et Solo ; ajoutez des effets et automatisez les réglages au fil du morceau.
 - **Outils musicaux :** analyse du BPM et de la tonalité, réglage du tempo, transposition d’une piste et spatialisation 8D réglable, à écouter de préférence au casque.
-- **Retouche et lissage :** lancez une retouche IA des pistes ou appliquez un lissage réversible avec réglages d’intensité, de clarté et de transitoires.
+- **Retouche et lissage :** relancez HTDemucs FT sur la source originale, comparez les versions avant/après par piste et choisissez une qualité recommandée (adaptée au CPU/GPU) ou maximale (plus lente). Le gain dépend du morceau. Le lissage reste réversible et réglable.
 - **Projets locaux :** organisez les projets dans des dossiers, retrouvez-les par recherche, sauvegardez automatiquement le mix et importez ou exportez une archive complète.
 - **Édition et export :** annulez ou rétablissez vos changements, utilisez les raccourcis clavier personnalisables (niveaux réglables : R entre 0 et 100 %, V entre 100 et 200 %, entre deux positions) et exportez un WAV stéréo PCM 16 bits.
 

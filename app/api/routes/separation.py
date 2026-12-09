@@ -37,6 +37,10 @@ from ...services.separation_engines import DEMUCS_ENGINE, ENGINE_CONFIGS, ENGINE
 
 router = APIRouter()
 JOB_CACHE_DIRECTORIES = {config["model"] for config in ENGINE_CONFIGS.values()} | {"transforms"}
+REFINEMENT_SHIFTS = {
+    "recommended": {"cpu": "1", "cuda": "2"},
+    "maximum": {"cpu": "2", "cuda": "4"},
+}
 
 
 def discard_generated_directory(parent: Path, child: Path) -> None:
@@ -202,6 +206,14 @@ async def separate(file: UploadFile = File(...), mode: str = Form("simple"), eng
 async def refine_separation(payload: dict):
     language = "en" if payload.get("language") == "en" else "fr"
     project_id, job_id = payload.get("projectId"), payload.get("jobId")
+    quality = payload.get("quality", "recommended")
+    if not isinstance(quality, str) or quality not in REFINEMENT_SHIFTS:
+        raise with_message(
+            ErrorCode.INVALID_REQUEST, language,
+            "Choisissez un niveau de qualité de retouche valide.",
+            "Choose a valid refinement quality level.",
+            status=400,
+        )
     source = None
     mode = None
     engine = "htdemucs_ft"
@@ -238,10 +250,16 @@ async def refine_separation(payload: dict):
         raise StudioError(classify_exception(exc), language=language) from exc
     with original:
         file = UploadFile(original, filename=source.name, size=source.stat().st_size)
-        return await separate_source(file, mode, engine, language, payload.get("requestId"), device=payload.get("device", "auto"), refinement=True)
+        return await separate_source(
+            file, mode, engine, language, payload.get("requestId"),
+            device=payload.get("device", "auto"), refinement=True, refinement_quality=quality,
+        )
 
 
-async def separate_source(file: UploadFile, mode: str, engine: str, language: str, request_id: str | None, *, device: str = "auto", refinement: bool = False):
+async def separate_source(
+    file: UploadFile, mode: str, engine: str, language: str, request_id: str | None,
+    *, device: str = "auto", refinement: bool = False, refinement_quality: str = "recommended",
+):
     request_id = request_id or uuid.uuid4().hex
     if not isinstance(request_id, str) or not safe_id(request_id):
         raise StudioError(ErrorCode.INVALID_REQUEST, language=language, technical="Invalid separation identifier.")
@@ -286,10 +304,9 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
     require_direct_storage_path(JOBS / model_name)
     require_direct_storage_path(UPLOADS)
     segment = engine_config["segment"]
-    # Refinement favors separation quality over speed: more overlap and one
-    # deterministic shift reduce bleed and boundary artifacts between stems.
+    # Refinement uses higher overlap; its profile controls test-time shifts.
     overlap = "0.5" if refinement else engine_config["overlap"]
-    shifts = "1" if refinement else "0"
+    shifts = REFINEMENT_SHIFTS[refinement_quality][device] if refinement else "0"
     filenames = {
         "simple": {"vocals": "vocals.wav", "accompaniment": "no_vocals.wav"},
         "detailed": {"vocals": "vocals.wav", "drums": "drums.wav", "bass": "bass.wav", "other": "other.wav"},
@@ -369,8 +386,8 @@ async def separate_source(file: UploadFile, mode: str, engine: str, language: st
 
     # Use the current virtual-environment Python to avoid calling a global Demucs.
     cpu_count = max(1, os.cpu_count() or 1)
-    # Keep refinement deterministic and memory-friendly. More overlap and one
-    # shift already increase compute; parallel workers would add contention.
+    # Keep inference sequential: extra test-time shifts trade runtime for quality
+    # without multiplying worker memory usage.
     cpu_workers = 1
     command = DEMUCS_ENGINE.build_command(
         python=sys.executable, model=model_name, segment=segment, overlap=overlap,

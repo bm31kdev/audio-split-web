@@ -20,7 +20,7 @@ The version shown on the releases page matches its installer; features may diffe
 - **Compute options:** in **Settings**, review downloaded Demucs models, download more with approximate size information, and follow progress in the Dynamic Island. Only installed models are offered for upcoming separations. You can also choose automatic mode, a compatible NVIDIA GPU, or the CPU. Six-stem separation is experimental; guitar and piano may contain bleed from other instruments.
 - **Multitrack mixing:** adjust volume, pan, mute, and Solo; add effects and automate settings over time.
 - **Music tools:** analyze BPM and key, adjust tempo, transpose an individual track, and shape an 8D spatial path—best heard with headphones.
-- **Refinement and smoothing:** run AI stem refinement or apply reversible track smoothing with intensity, clarity, and transient controls.
+- **Refinement and smoothing:** rerun HTDemucs FT on the original source, compare before/after versions per stem, and choose recommended quality (adapted to CPU/GPU) or maximum quality (slower). Results vary by track. Smoothing remains reversible with intensity, clarity, and transient controls.
 - **Local projects:** organize projects in folders, find them with search, automatically save your mix, and import or export a complete project archive.
 - **Editing and export:** undo or redo changes, use customizable keyboard shortcuts (adjustable levels: R from 0 to 100%, V from 100 to 200%, between two positions), and export a 16-bit PCM stereo WAV.
 

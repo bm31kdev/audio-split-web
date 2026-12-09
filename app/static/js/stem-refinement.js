@@ -8,7 +8,8 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
   const find = selector => modal.querySelector(selector);
   const run = find('#refineRun'), cancel = find('#refineCancel'), apply = find('#refineApply');
   const status = find('#refineStatus'), progress = find('#refineProgress'), comparison = find('#refineComparison');
-  const trackSelect = find('#refineTrack'), audio = find('#refineAudio'), copyHint = find('#refineCopyHint');
+  const trackSelect = find('#refineTrack'), qualitySelect = find('#refineQuality');
+  const audio = find('#refineAudio'), copyHint = find('#refineCopyHint');
   const playButton = find('#refinePlay'), seek = find('#refineSeek');
   const currentTimeOutput = find('#refineCurrentTime'), durationOutput = find('#refineDuration');
   const discard = find('#refineDiscard'), originalMixHint = find('#refineOriginalMixHint');
@@ -95,6 +96,7 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
     run.hidden = busy || Boolean(candidate);
     cancel.hidden = !busy;
     cancel.disabled = cancelling;
+    qualitySelect.disabled = busy || Boolean(candidate);
     apply.hidden = !candidate;
     apply.disabled = applying || !sourceAvailable;
     discard.hidden = !candidate;
@@ -227,7 +229,11 @@ export function createRefineModal(trigger, { getSource, onApply, onAudition }) {
       submitted = true;
       pollTimer = setInterval(() => void pollProgress(id), 750);
       const result = await apiJson('/api/separations/refine', {
-        method: 'POST', body: JSON.stringify({ projectId, jobId, requestId: id, language: getLanguage(), device: localStorage.getItem('audiosplit.computeDevice') || 'auto' }),
+        method: 'POST', body: JSON.stringify({
+          projectId, jobId, requestId: id, language: getLanguage(),
+          device: localStorage.getItem('audiosplit.computeDevice') || 'auto',
+          quality: qualitySelect.value,
+        }),
       });
       if (cancelling) return;
       if (!result.jobId || !Object.keys(source.audio).every(name => result.stems?.[name])) {

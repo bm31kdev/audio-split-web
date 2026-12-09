@@ -16,6 +16,14 @@
         <p id="refineStatus" role="status" data-i18n="refine.idle">Le calcul se fait sur cet ordinateur et peut prendre plusieurs minutes.</p>
         <progress id="refineProgress" aria-labelledby="refineStatus" max="100" hidden></progress>
       </div>
+      <div class="refine-quality">
+        <label for="refineQuality" data-i18n="refine.quality">Qualité de la retouche</label>
+        <select id="refineQuality" aria-label="Qualité de la retouche" data-i18n-aria-label="refine.quality" aria-describedby="refineQualityHint">
+          <option value="recommended" data-i18n="refine.qualityRecommended">Recommandée · optimisée selon le périphérique</option>
+          <option value="maximum" data-i18n="refine.qualityMaximum">Maximum · plus lent, surtout sur CPU</option>
+        </select>
+        <p id="refineQualityHint" data-i18n="refine.qualityHint">Plus de décalages d’inférence peuvent améliorer la séparation, au prix d’un calcul plus long. Comparez le résultat avant de l’appliquer.</p>
+      </div>
       <div id="refineComparison" class="refine-comparison" hidden>
         <label for="refineTrack" data-i18n="refine.track">Piste à comparer</label>
         <select id="refineTrack"></select>

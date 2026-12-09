@@ -435,6 +435,39 @@ def test_separate_play_export_and_reopen_project(checked_page, studio_url, wav_b
     expect(page.locator('[data-mute="vocals"]')).to_have_attribute("aria-pressed", "true")
 
 
+def test_refinement_quality_choice_is_sent_to_the_local_engine(
+    checked_page, studio_url, wav_bytes, fake_audio_tools, monkeypatch,
+):
+    monkeypatch.setattr(separation_routes, "resolve_compute_device", lambda preference, language: ("cpu", "CPU"))
+    page = checked_page
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Refinement.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+
+    page.locator("#refineOpenButton").click()
+    modal = page.locator("#refineModal")
+    expect(modal).to_be_visible()
+    quality = page.locator("#refineQuality")
+    expect(quality).to_have_value("recommended")
+    quality_trigger = modal.locator(".refine-quality .styled-dropdown-trigger")
+    expect(quality_trigger).to_be_visible()
+    expect(quality_trigger).to_have_attribute("aria-label", "Qualité de la retouche")
+    quality_trigger.click()
+    page.locator('.styled-dropdown-menu [data-value="maximum"]').click()
+    with page.expect_response(re.compile(r"/api/separations/refine$")) as refinement_response:
+        page.locator("#refineRun").click()
+
+    assert refinement_response.value.ok
+    assert refinement_response.value.request.post_data_json["quality"] == "maximum"
+    assert fake_audio_tools[-1][fake_audio_tools[-1].index("--shifts") + 1] == "2"
+    page.locator("#refineOpenButton").click()
+    expect(modal).to_be_visible()
+    expect(modal.locator("#refineStatus")).to_contain_text("prête")
+
+
 def test_studio_keyboard_shortcuts_seek_the_playhead(checked_page, studio_url, wav_bytes):
     page = checked_page
     page.goto(f"{studio_url}/#home")

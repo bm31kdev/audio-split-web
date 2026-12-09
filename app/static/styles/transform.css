@@ -93,6 +93,11 @@
 .refine-progress p, .refine-comparison p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .refine-progress p[data-error="true"] { color: var(--orange); }
 .refine-progress progress { width: 100%; height: 6px; accent-color: var(--lime); }
+.refine-quality { display: grid; gap: 7px; min-width: 0; }
+.refine-quality label { color: var(--text); font-size: 12px; font-weight: 650; }
+.refine-quality select { width: 100%; min-height: 38px; padding: 7px 10px; color: var(--text); background: #171a20; border: 1px solid #39404b; border-radius: 8px; }
+.refine-quality p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.refine-quality select:disabled { opacity: .6; }
 .refine-comparison[hidden] { display: none; }
 .refine-comparison label { color: var(--text); font-size: 12px; font-weight: 650; }
 .refine-comparison .styled-select, .refine-comparison audio { width: 100%; min-width: 0; }

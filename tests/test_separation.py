@@ -274,7 +274,8 @@ def test_empty_cached_stem_is_regenerated(client, upload_audio, fake_audio_tools
     assert len(fake_audio_tools) == 2
 
 
-def test_refinement_runs_again_from_the_saved_original(client, saved_project, fake_audio_tools, wav_bytes):
+def test_refinement_runs_again_from_the_saved_original(client, saved_project, fake_audio_tools, wav_bytes, monkeypatch):
+    monkeypatch.setattr(separation_routes, "resolve_compute_device", lambda preference, language: ("cpu", "CPU"))
     request_id = uuid4().hex
     response = client.post("/api/separations/refine", json={"projectId": saved_project["id"], "requestId": request_id})
     assert response.status_code == 200, response.text
@@ -284,9 +285,43 @@ def test_refinement_runs_again_from_the_saved_original(client, saved_project, fa
     command = fake_audio_tools[-1]
     assert command[command.index("--name") + 1] == "htdemucs_ft"
     assert command[command.index("--overlap") + 1] == "0.5"
+    assert command[command.index("--shifts") + 1] == "1"
     assert client.get(result["stems"]["vocals"]).content == wav_bytes
     assert client.get(f"/api/library/projects/{saved_project['id']}").json()["engine"] == "mdx"
     assert client.post("/api/separations/refine", json={"jobId": uuid4().hex}).status_code == 404
+
+
+@pytest.mark.parametrize(("quality", "device", "expected_shifts"), [
+    ("recommended", "cpu", "1"),
+    ("recommended", "cuda", "2"),
+    ("maximum", "cpu", "2"),
+    ("maximum", "cuda", "4"),
+])
+def test_refinement_quality_scales_inference_shifts_by_device(
+    client, saved_project, fake_audio_tools, monkeypatch, quality, device, expected_shifts,
+):
+    monkeypatch.setattr(
+        separation_routes, "resolve_compute_device",
+        lambda preference, language: (device, "Test GPU" if device == "cuda" else "CPU"),
+    )
+    response = client.post("/api/separations/refine", json={
+        "projectId": saved_project["id"], "quality": quality, "device": device,
+    })
+
+    assert response.status_code == 200, response.text
+    command = fake_audio_tools[-1]
+    assert command[command.index("--shifts") + 1] == expected_shifts
+    assert command[command.index("--overlap") + 1] == "0.5"
+
+
+def test_refinement_rejects_unknown_quality_profile(client, saved_project, fake_audio_tools):
+    existing_calls = len(fake_audio_tools)
+    response = client.post("/api/separations/refine", json={
+        "projectId": saved_project["id"], "quality": "unlimited",
+    })
+
+    assert response.status_code == 400
+    assert len(fake_audio_tools) == existing_calls
 
 
 @pytest.mark.parametrize("output", [

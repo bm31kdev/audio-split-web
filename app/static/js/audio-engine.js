@@ -25,6 +25,7 @@ import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js'
 import { createTaskIsland } from './ui/task-island.js';
 import { createSmoothing, updateSmoothing } from './effects/smoothing.js';
 import { getSmoothingOptions } from './features/smoothing-state.js';
+import { formatTimelineTick, timelineTickStep } from './timeline-units.mjs';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -184,7 +185,7 @@ export function clearTrackMeters() {
   document.querySelectorAll('[data-track-meter]').forEach(meter => { meter.setAttribute('aria-valuenow', '-60'); meter.setAttribute('aria-valuetext', '−∞'); });
 }
 export function formatTime(seconds) { const m = Math.floor(seconds / 60), s = Math.floor(seconds % 60); return `${m}:${String(s).padStart(2, '0')}`; }
-export function tickStep(duration) { return duration <= 30 ? 5 : duration <= 90 ? 10 : duration <= 240 ? 30 : 60; }
+export const tickStep = timelineTickStep;
 export function getAutomationPan(name, time) {
   const points = automationByTrack[name]?.points || [];
   if (!points.length || time <= points[0].time) return points[0]?.pan || 0;
@@ -371,7 +372,6 @@ export function schedulePan(panner, name, cfg, startAt, offset = 0, remainingDur
 export function drawWaveform(name, buffer) {
   // The waveform is drawn only on load/resize; the playhead is a lightweight CSS overlay.
   const canvas = document.querySelector(`[data-waveform="${name}"]`), ratio = devicePixelRatio || 1;
-  const zoom = Number(canvas.closest('[data-track]')?.dataset.timelineZoom || 1);
   const width = Math.max(120, canvas.clientWidth), height = Math.max(40, canvas.clientHeight);
   canvas.width = width * ratio; canvas.height = height * ratio;
   const ctx = canvas.getContext('2d'), graphHeight = height - 20; ctx.scale(ratio, ratio); ctx.clearRect(0, 0, width, height);
@@ -379,7 +379,14 @@ export function drawWaveform(name, buffer) {
   ctx.strokeStyle = name === 'vocals' ? '#f2a9e1' : '#8cdbff'; ctx.globalAlpha = .9; ctx.lineWidth = 1;
   ctx.beginPath(); for (let x = 0; x < width; x++) { let min = 1, max = -1; const start = x * step; for (let i = 0; i < step && start + i < data.length; i++) { const value = data[start + i]; if (value < min) min = value; if (value > max) max = value; } const y1 = (1 + min) * graphHeight / 2, y2 = (1 + max) * graphHeight / 2; ctx.moveTo(x, y1); ctx.lineTo(x, y2); } ctx.stroke();
   ctx.globalAlpha = .42; ctx.strokeStyle = '#69717e'; ctx.fillStyle = '#aeb5c0'; ctx.font = '9px DM Mono, monospace'; ctx.lineWidth = 1;
-  const stepSeconds = tickStep(buffer.duration / zoom); for (let t = 0; t <= buffer.duration; t += stepSeconds) { const x = (t / buffer.duration) * width; ctx.beginPath(); ctx.moveTo(x + .5, graphHeight + 1); ctx.lineTo(x + .5, graphHeight + 5); ctx.stroke(); if (x < width - 22) ctx.fillText(formatTime(t), x + 3, height - 5); }
+  const stepSeconds = tickStep(buffer.duration, width);
+  const tickRatio = buffer.duration / stepSeconds;
+  const tickCount = Math.floor(tickRatio + Number.EPSILON * Math.max(1, tickRatio) * 4);
+  for (let index = 0; index <= tickCount; index += 1) {
+    const time = index * stepSeconds, x = (time / buffer.duration) * width;
+    ctx.beginPath(); ctx.moveTo(x + .5, graphHeight + 1); ctx.lineTo(x + .5, graphHeight + 5); ctx.stroke();
+    if (x < width - 56) ctx.fillText(formatTimelineTick(time, stepSeconds), x + 3, height - 5);
+  }
   const automation = automationByTrack[name]; if (automation) {
     const lane = automation.activeLane || 'pan';
     const points = lane === 'pan' ? automation.points : (automation.lanes?.[lane] || []);

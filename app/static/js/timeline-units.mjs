@@ -16,6 +16,39 @@ export function createTimelineSelection(startSeconds, endSeconds) {
   return Object.freeze({ startSeconds, endSeconds });
 }
 
+export function timelineTickStep(durationSeconds, pixelWidth, minimumSpacing = 64) {
+  assertFinite(durationSeconds, 'durationSeconds');
+  assertFinite(pixelWidth, 'pixelWidth');
+  assertFinite(minimumSpacing, 'minimumSpacing');
+  if (durationSeconds <= 0 || pixelWidth <= 0 || minimumSpacing <= 0) {
+    throw new RangeError('Duration, pixel width, and minimum tick spacing must be greater than zero.');
+  }
+  const targetStep = durationSeconds * minimumSpacing / pixelWidth;
+  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+  for (const multiplier of [1, 2, 5, 10]) {
+    const step = multiplier * magnitude;
+    if (step >= targetStep) return step;
+  }
+  return 10 * magnitude;
+}
+
+export function formatTimelineTick(seconds, stepSeconds) {
+  assertFinite(seconds, 'seconds');
+  assertFinite(stepSeconds, 'stepSeconds');
+  if (seconds < 0 || stepSeconds <= 0) {
+    throw new RangeError('Tick time must be non-negative and step size must be greater than zero.');
+  }
+  const decimalPlaces = stepSeconds >= 1 ? 0 : Math.max(1, -Math.floor(Math.log10(stepSeconds)));
+  const scale = 10 ** decimalPlaces;
+  const roundedSeconds = Math.round(seconds * scale) / scale;
+  const minutes = Math.floor(roundedSeconds / 60);
+  const secondsWithinMinute = roundedSeconds - minutes * 60;
+  const labelSeconds = decimalPlaces
+    ? secondsWithinMinute.toFixed(decimalPlaces).padStart(decimalPlaces + 3, '0')
+    : String(Math.floor(secondsWithinMinute)).padStart(2, '0');
+  return `${minutes}:${labelSeconds}`;
+}
+
 export function frameBoundaryToTimelineSeconds(frameBoundary, sampleRate, trackOffsetSeconds = 0) {
   if (!Number.isSafeInteger(frameBoundary) || frameBoundary < 0) {
     throw new RangeError('frameBoundary must be a non-negative safe integer.');

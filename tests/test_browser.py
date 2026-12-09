@@ -468,6 +468,48 @@ def test_refinement_quality_choice_is_sent_to_the_local_engine(
     expect(modal.locator("#refineStatus")).to_contain_text("prête")
 
 
+def test_waveform_tick_labels_get_more_precise_when_zoomed(checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.add_init_script("""window.__waveformTickLabels = {};
+      const clearRect = CanvasRenderingContext2D.prototype.clearRect;
+      const fillText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.clearRect = function(...args) {
+        if (this.canvas.matches('[data-waveform="vocals"]')) window.__waveformTickLabels[this.canvas.width] = [];
+        return clearRect.apply(this, args);
+      };
+      CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+        if (this.canvas.matches('[data-waveform="vocals"]')) {
+          (window.__waveformTickLabels[this.canvas.width] ||= []).push(String(text));
+        }
+        return fillText.call(this, text, ...args);
+      };""")
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Timeline zoom.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+
+    canvas = page.locator('[data-waveform="vocals"]')
+    initial_width = canvas.evaluate("(element) => element.width")
+    page.wait_for_function("(width) => (window.__waveformTickLabels[width] || []).length > 0", arg=initial_width)
+    initial_count = page.evaluate("(width) => window.__waveformTickLabels[width].length", initial_width)
+
+    page.evaluate("""() => {
+      const canvas = document.querySelector('[data-waveform="vocals"]');
+      for (let index = 0; index < 8; index += 1) {
+        canvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, ctrlKey: true, deltaY: -1 }));
+      }
+    }""")
+    page.wait_for_function("(width) => document.querySelector('[data-waveform=\"vocals\"]').width >= width * 3.9", arg=initial_width)
+    zoomed_width = canvas.evaluate("(element) => element.width")
+    page.wait_for_function("(width) => (window.__waveformTickLabels[width] || []).length > 0", arg=zoomed_width)
+    zoomed_count = page.evaluate("(width) => window.__waveformTickLabels[width].length", zoomed_width)
+
+    assert zoomed_count > initial_count
+    assert any("." in label for label in page.evaluate("(width) => window.__waveformTickLabels[width]", zoomed_width))
+
+
 def test_studio_keyboard_shortcuts_seek_the_playhead(checked_page, studio_url, wav_bytes):
     page = checked_page
     page.goto(f"{studio_url}/#home")

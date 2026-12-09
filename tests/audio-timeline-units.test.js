@@ -25,6 +25,28 @@ test('rejects empty, reversed, negative, or non-finite selections', async () => 
   }
 });
 
+test('chooses finer timeline tick intervals as the waveform gains pixel width', async () => {
+  const { timelineTickStep } = await import(unitsUrl.href);
+  const duration = 180, minimumSpacing = 64;
+
+  for (const pixelWidth of [240, 480, 960, 1920, 3840]) {
+    const step = timelineTickStep(duration, pixelWidth, minimumSpacing);
+    assert.ok(step * pixelWidth / duration >= minimumSpacing);
+    assert.ok(step * pixelWidth / duration < minimumSpacing * 2.5);
+  }
+  assert.ok(timelineTickStep(duration, 3840) < timelineTickStep(duration, 480));
+  assert.throws(() => timelineTickStep(10, 0), RangeError);
+});
+
+test('formats sub-second ticks with enough precision and carries rounded minute boundaries', async () => {
+  const { formatTimelineTick } = await import(unitsUrl.href);
+
+  assert.equal(formatTimelineTick(0.5, 0.5), '0:00.5');
+  assert.equal(formatTimelineTick(1.25, 0.05), '0:01.25');
+  assert.equal(formatTimelineTick(59.9999, 0.001), '1:00.000');
+  assert.equal(formatTimelineTick(61, 1), '1:01');
+});
+
 test('converts frame boundaries to timeline seconds and back at common sample rates', async () => {
   const {
     frameBoundaryToTimelineSeconds,

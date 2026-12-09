@@ -89,7 +89,12 @@ def test_delete_model_api_removes_installed_model_files(client, monkeypatch, tmp
 
 
 def test_model_download_api_reports_progress_and_completion(monkeypatch, tmp_path, storage):
-    monkeypatch.setattr(model_library, "_checkpoint_cache_dir", lambda: tmp_path / "checkpoints")
+    checkpoint = tmp_path / "checkpoints" / "mdx.th"
+    monkeypatch.setattr(
+        model_library,
+        "_checkpoint_paths",
+        lambda model_id: [("https://example.test/mdx.th", checkpoint)] if model_id == "mdx" else [],
+    )
 
     def fake_download(_model_id, on_progress):
         on_progress(50, 1, 2)

@@ -32,8 +32,9 @@
 .transform-comparison-arrow { width: 18px; height: 18px; fill: none; stroke: var(--lime); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .transform-warning { margin: 0; padding: 9px 11px; color: #ffcf85; background: #332718; border: 1px solid #75512b; border-radius: 8px; font-size: 11px; line-height: 1.5; }
 .transform-hint { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
-.transform-actions { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; padding-top: 2px; }
+.transform-actions { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr auto; gap: 8px; padding-top: 2px; }
 .transform-actions button { min-height: 40px; padding: 0 14px; font-size: 11px; }
+.transform-actions button:disabled { opacity: .48; cursor: not-allowed; }
 .refine-modal { z-index: 70; }
 .refine-player { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, #1d2418, #15181e); border: 1px solid #3c4930; border-radius: 12px; }
 .refine-player-play { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; padding: 0; border-radius: 50%; }
@@ -111,6 +112,10 @@
   .transform-card { gap: 12px; padding: 13px; }
   .transform-actions { grid-template-columns: 1fr 1fr; }
   .transform-actions #applyTransformButton { grid-column: 1 / -1; grid-row: 1; }
+  .transform-actions #previewTransformButton { grid-column: 1; grid-row: 2; }
+  .transform-actions #reanalyzeMusicButton { grid-column: 2; grid-row: 2; }
+  .transform-actions #resetTransformButton { grid-column: 1 / -1; grid-row: 3; }
+  .transform-actions button { padding-inline: 8px; font-size: 10px; }
   .transform-comparison { gap: 7px; padding: 10px; }
   .transform-comparison strong { font-size: 10px; }
 }

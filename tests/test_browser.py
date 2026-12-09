@@ -344,6 +344,40 @@ def test_curve_endpoints_can_be_dragged_and_deleted_without_moving_playhead(chec
     assert saved_curve["points"] == [] and saved_curve["lanes"]["volume"] == []
 
 
+def test_transform_modal_can_rerun_music_analysis(checked_page, studio_url, wav_bytes):
+    page = checked_page
+    page.add_init_script("""
+        window.__musicAnalysisRuns = 0;
+        window.Worker = class {
+            constructor() { this.onmessage = null; }
+            postMessage() {
+                window.__musicAnalysisRuns += 1;
+                const result = window.__musicAnalysisRuns === 1
+                    ? { bpm: 120, confidence: 0.9, key: 'C major', keyConfidence: 0.9, meter: '4/4', meterConfidence: 0.8 }
+                    : { bpm: 126, confidence: 0.9, key: 'G major', keyConfidence: 0.9, meter: '4/4', meterConfidence: 0.8 };
+                queueMicrotask(() => this.onmessage?.({ data: result }));
+            }
+            terminate() {}
+        };
+    """)
+    page.goto(f"{studio_url}/#home")
+    expect(page.locator("#musicAnalysisModal")).to_be_attached()
+    page.locator("#fileInput").set_input_files({"name": "Reanalysis.wav", "mimeType": "audio/wav", "buffer": wav_bytes})
+    page.locator("#separateButton").click()
+    page.locator("#acceptAnalysisButton").click(timeout=15_000)
+    expect(page.locator("#mixer")).to_be_visible()
+    page.locator("#transformOpenButton").click()
+    expect(page.locator("#transformModal")).to_be_visible()
+    reanalyze = page.locator("#reanalyzeMusicButton")
+    expect(reanalyze).to_be_enabled()
+    reanalyze.click()
+    expect(page.locator("#transformStatus")).to_have_text("Analyse actualisée")
+    expect(page.locator("#transformSourceBpm")).to_have_value("126")
+    expect(page.locator("#transformTargetBpm")).to_have_value("126")
+    expect(page.locator("#chooseKeyButton")).to_contain_text("G major")
+    assert page.evaluate("window.__musicAnalysisRuns") == 2
+
+
 @pytest.mark.parametrize("mode, track_names", [
     ("simple", ("vocals", "accompaniment")),
     ("detailed", ("vocals", "drums", "bass", "other")),

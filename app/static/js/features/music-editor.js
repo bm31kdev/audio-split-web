@@ -9,6 +9,7 @@ export function createMusicEditor({ state: appState, analysisModalReady, deps })
     formatTime, audioCtx, playing, paused, playStartedAt, playheadOffset,
     markProjectDirty,
   } = deps;
+let reanalysisBusy = false;
 function bufferDuration(buffer) { return Number(buffer?.duration) || 0; }
 $('#chooseButton').onclick = () => $('#fileInput').click();
 const musicalKeys = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
@@ -128,6 +129,10 @@ function syncTransformUi() {
   const available = Object.keys(tracks).length > 0 && Boolean(appState.currentJobId || appState.activeProjectId);
   $('#transformOpenButton').disabled = !available;
   if (!available) appState.transformModal?.close();
+  const reanalyzeButton = $('#reanalyzeMusicButton');
+  const canReanalyze = Boolean(appState.currentJobId && appState.currentAnalysisFile && !appState.activeProjectId);
+  reanalyzeButton.disabled = !canReanalyze || appState.transformBusy || reanalysisBusy || Boolean(appState.activeSeparationRequestId);
+  reanalyzeButton.title = canReanalyze ? '' : t('transform.reanalyzeUnavailable');
   syncPitchTrackOptions($('#transformPitchTrack')?.value || appState.currentMixTransform.pitchTrack);
   panel.classList.toggle('hidden', !available);
   const mismatch = !sameRenderParameters(appState.renderedTransform, appState.currentMixTransform);
@@ -267,6 +272,13 @@ function keySemitone(value) {
   const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   return notes.indexOf(note);
 }
+function transposeKey(key, semitones) {
+  const source = keySemitone(key);
+  if (source < 0) return null;
+  const mode = String(key).split(/\s+/).slice(1).join(' ');
+  if (mode !== 'major' && mode !== 'minor') return null;
+  return `${musicalKeys[(source + semitones + 120) % 12]} ${mode}`;
+}
 function chooseTargetKey(value) {
   if (!Object.keys(tracks).some(name => !['vocals', 'drums'].includes(name))) { status(t('key.noInstrumentTracks'), true); return false; }
   const sourceKey = appState.currentMixTransform.sourceKey || (appState.currentJobId ? $('#analysisKey').value || appState.currentMusicAnalysis?.key : null);
@@ -309,6 +321,62 @@ function displayMusicAnalysis(result) {
   updateAnalysisOrigins();
   setAnalysisStatus(result.confidence >= 0.2 && result.keyConfidence >= 0.05 ? 'analysis.complete' : 'analysis.lowConfidence', result.confidence >= 0.2 && result.keyConfidence >= 0.05 ? '' : 'uncertain');
 }
+async function reanalyzeCurrentAudio() {
+  const file = appState.currentAnalysisFile;
+  if (!file || !appState.currentJobId || appState.activeProjectId || reanalysisBusy || appState.transformBusy) return;
+  const requestId = ++appState.analysisRequestId;
+  const previousSourceText = $('#transformSourceBpm').value.trim();
+  const previousTargetText = $('#transformTargetBpm').value.trim();
+  const parsedSourceBpm = previousSourceText ? Number(previousSourceText) : null;
+  const previousSourceBpm = Number.isFinite(parsedSourceBpm) ? parsedSourceBpm : null;
+  const parsedTargetBpm = previousTargetText ? Number(previousTargetText) : previousSourceBpm;
+  const previousTargetBpm = Number.isFinite(parsedTargetBpm) ? parsedTargetBpm : null;
+  const targetWasUnchanged = previousTargetBpm === previousSourceBpm;
+  const previousSourceKey = appState.currentMixTransform.sourceKey || $('#analysisKey').value || appState.currentMusicAnalysis?.key || null;
+  const pitchSemitones = Number($('#transformSemitones').value) || 0;
+  let finalStatus = null;
+  reanalysisBusy = true;
+  syncTransformUi();
+  try {
+    const result = await analyzeAudioFile(file, ensureAudioContext(), stage => {
+      if (requestId === appState.analysisRequestId) {
+        setTransformStatus(stage === 'decoding' ? 'analysis.decoding' : 'analysis.calculating');
+      }
+    });
+    if (requestId !== appState.analysisRequestId || appState.currentAnalysisFile !== file) return;
+    displayMusicAnalysis(result);
+    const detectedBpm = Number.isFinite(result.bpm) ? result.bpm : null;
+    const sourceBpm = detectedBpm ?? previousSourceBpm;
+    const targetBpm = detectedBpm !== null && targetWasUnchanged ? detectedBpm : previousTargetBpm;
+    const sourceKey = result.key || previousSourceKey;
+    const targetKey = result.key ? transposeKey(result.key, pitchSemitones) : appState.currentMixTransform.targetKey || previousSourceKey;
+    const tempoRatio = sourceBpm && targetBpm ? targetBpm / sourceBpm : appState.currentMixTransform.tempoRatio || 1;
+    appState.currentMixTransform = {
+      ...appState.currentMixTransform,
+      tempoRatio,
+      sourceBpm,
+      targetBpm,
+      pitchSemitones,
+      sourceKey,
+      targetKey,
+    };
+    setTransformInputs(appState.currentMixTransform);
+    finalStatus = 'transform.reanalyzed';
+  } catch (error) {
+    console.warn('Local music analysis could not be recalculated.', error);
+    reportBrowserError(error, 'analysis');
+    status(userFacingError(error, 'analysis.error'), true);
+    setAnalysisStatus('analysis.error', 'error');
+    finalStatus = 'analysis.error';
+  } finally {
+    reanalysisBusy = false;
+    syncTransformUi();
+    if (requestId === appState.analysisRequestId && finalStatus) {
+      setTransformStatus(finalStatus, finalStatus === 'analysis.error' ? 'error' : '');
+    }
+  }
+}
+$('#reanalyzeMusicButton').onclick = () => void reanalyzeCurrentAudio();
 $('#fileInput').onchange = async (event) => {
   const file = event.target.files[0];
   await analysisModalReady;

@@ -39,6 +39,17 @@ Then install the test and quality tools:
 - `tests/` contains API, unit, audio, and browser tests. Audio tools are mocked in tests that do not need real models.
 - `.github/workflows/ci.yml` defines the Windows CI checks.
 
+### Audio and timeline units
+
+For future waveform editing, keep these units distinct:
+
+- **Sample**: one numeric value for one audio channel at a given instant.
+- **Audio frame**: the set of all channel samples at the same index. One frame lasts `1 / sampleRate`.
+- **Timeline second**: a shared position across tracks, measured from the song origin. Use it for cross-track positions and user interactions.
+- **Track position**: a track's offset from the timeline origin, expressed in seconds.
+
+Frame indices are local to an `AudioBuffer` and start at zero. Convert a timeline position to a source frame with `round((timelineSeconds - trackOffsetSeconds) * sampleRate)`, then clamp it to `[0, buffer.length]`. Regions use **inclusive start, exclusive end** boundaries `[startFrame, endFrame)`, so their length is `endFrame - startFrame`. Do not confuse frame count with interleaved sample count (`frames * numberOfChannels`). Keep shared durations and positions in seconds so tracks with different sample rates stay aligned; quantize only at the boundary of the relevant buffer.
+
 Development data is written to `data/`. Do not submit user projects, audio files, downloaded models, logs, or compiled installers.
 
 ## Checks

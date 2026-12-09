@@ -39,6 +39,17 @@ Installez ensuite les dépendances de test et de qualité :
 - `tests/` contient les tests API, unitaires, audio et navigateur. Les outils audio sont simulés dans les tests qui n’ont pas besoin de vrais modèles.
 - `.github/workflows/ci.yml` définit les vérifications CI sur Windows.
 
+### Unités audio et timeline
+
+Pour toute future édition de waveform, distinguez les unités suivantes :
+
+- **Échantillon** : une valeur numérique pour un canal audio à un instant donné.
+- **Frame audio** : l’ensemble des échantillons de tous les canaux au même index. La durée d’une frame est `1 / sampleRate`.
+- **Seconde de timeline** : position commune aux pistes, mesurée depuis l’origine du morceau. C’est l’unité des positions partagées entre pistes et des interactions utilisateur.
+- **Position de piste** : décalage d’une piste depuis l’origine de la timeline, exprimé en secondes.
+
+Les index de frame sont locaux à un `AudioBuffer` et commencent à zéro. Pour convertir une position de timeline en frame source, calculer `round((timelineSeconds - trackOffsetSeconds) * sampleRate)`, puis borner le résultat à `[0, buffer.length]`. Les régions utilisent des bornes **début inclus, fin exclue** `[startFrame, endFrame)` ; leur longueur est donc `endFrame - startFrame`. Ne confondez pas nombre de frames et nombre d’échantillons intercalés (`frames * numberOfChannels`). Les durées et positions communes restent exprimées en secondes afin que des pistes de fréquences d’échantillonnage différentes restent alignées ; quantifiez seulement à la frontière du buffer concerné.
+
 Les données de développement sont écrites dans `data/`. Ne soumettez pas de projets utilisateur, de fichiers audio, de modèles téléchargés, de journaux ou d’installateurs compilés.
 
 ## Vérifications

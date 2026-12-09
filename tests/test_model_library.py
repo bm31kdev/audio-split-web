@@ -8,9 +8,13 @@ from app.services import model_library
 
 def test_model_catalog_reports_shared_downloaded_weights(monkeypatch, tmp_path):
     cache = tmp_path / "checkpoints"
-    monkeypatch.setattr(model_library, "_checkpoint_cache_dir", lambda: cache)
+    checkpoints = {
+        model_id: [(f"https://example.test/{model_id}.th", cache / f"{model_id}.th")]
+        for model_id in model_library.MODEL_ESTIMATED_BYTES
+    }
+    monkeypatch.setattr(model_library, "_checkpoint_paths", lambda model_id: checkpoints[model_id])
 
-    for _, checkpoint in model_library._checkpoint_paths("mdx"):
+    for _, checkpoint in checkpoints["mdx"]:
         checkpoint.parent.mkdir(parents=True, exist_ok=True)
         checkpoint.write_bytes(b"checkpoint")
 

@@ -25,7 +25,7 @@ import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js'
 import { createTaskIsland } from './ui/task-island.js';
 import { createSmoothing, updateSmoothing } from './effects/smoothing.js';
 import { getSmoothingOptions } from './features/smoothing-state.js';
-import { formatTimelineTick, timelineTickStep } from './timeline-units.mjs';
+import { calculateZoomScrollLeft, formatTimelineTick, timelineTickStep } from './timeline-units.mjs';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -457,7 +457,10 @@ export function bindTrackTimelineZoom() {
     const bounds = waveArea.getBoundingClientRect();
     const pointerX = Math.max(0, Math.min(waveArea.clientWidth, event.clientX - bounds.left));
     const previousWidth = Math.max(waveArea.scrollWidth, 1);
-    const anchorRatio = Math.max(0, Math.min(1, (waveArea.scrollLeft + pointerX) / previousWidth));
+    const selectionAnchor = Number(track.dataset.timelineSelectionAnchor);
+    const anchorRatio = Number.isFinite(selectionAnchor)
+      ? Math.max(0, Math.min(1, selectionAnchor))
+      : (waveArea.scrollLeft + pointerX) / previousWidth;
     track.dataset.timelineZoom = String(next);
     track.classList.toggle('is-timeline-zoomed', next > 1);
     const content = track.querySelector('[data-wave-content]');
@@ -467,7 +470,14 @@ export function bindTrackTimelineZoom() {
       const name = track.dataset.track, buffer = tracks[name];
       if (!track.isConnected) return;
       if (buffer) drawWaveform(name, buffer);
-      waveArea.scrollLeft = anchorRatio * waveArea.scrollWidth - pointerX;
+      waveArea.scrollLeft = calculateZoomScrollLeft({
+        scrollLeft: waveArea.scrollLeft,
+        viewportWidth: waveArea.clientWidth,
+        pointerOffset: pointerX,
+        previousContentWidth: previousWidth,
+        nextContentWidth: waveArea.scrollWidth,
+        anchorRatio,
+      });
       updatePlayheads();
     });
   };

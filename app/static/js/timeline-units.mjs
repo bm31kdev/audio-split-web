@@ -70,3 +70,33 @@ export function timelineSecondsToFrameBoundary(
   const sourceFrame = Math.round((timelineSeconds - trackOffsetSeconds) * sampleRate);
   return Math.min(frameCount, Math.max(0, sourceFrame));
 }
+
+export function calculateZoomScrollLeft({
+  scrollLeft,
+  viewportWidth,
+  pointerOffset,
+  previousContentWidth,
+  nextContentWidth,
+  anchorRatio,
+}) {
+  for (const [value, name] of [
+    [scrollLeft, 'scrollLeft'],
+    [viewportWidth, 'viewportWidth'],
+    [pointerOffset, 'pointerOffset'],
+    [previousContentWidth, 'previousContentWidth'],
+    [nextContentWidth, 'nextContentWidth'],
+  ]) {
+    assertFinite(value, name);
+  }
+  if (viewportWidth < 0 || pointerOffset < 0 || previousContentWidth <= 0 || nextContentWidth <= 0) {
+    throw new RangeError('Zoom dimensions must be non-negative with positive content widths.');
+  }
+  const previous = Math.max(previousContentWidth, 1);
+  const fallbackRatio = (Math.max(0, scrollLeft) + Math.min(viewportWidth, Math.max(0, pointerOffset))) / previous;
+  const ratio = anchorRatio === undefined
+    ? fallbackRatio
+    : Math.max(0, Math.min(1, anchorRatio));
+  if (!Number.isFinite(ratio)) throw new TypeError('anchorRatio must be finite.');
+  const maxScrollLeft = Math.max(0, nextContentWidth - viewportWidth);
+  return Math.max(0, Math.min(maxScrollLeft, ratio * nextContentWidth - pointerOffset));
+}

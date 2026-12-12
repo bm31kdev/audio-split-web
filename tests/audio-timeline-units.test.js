@@ -101,3 +101,40 @@ test('rejects invalid sample rates and frame boundaries', async () => {
   assert.throws(() => timelineSecondsToFrameBoundary(Number.NaN, 44100, 10), TypeError);
   assert.throws(() => timelineSecondsToFrameBoundary(0, 44100, -1), RangeError);
 });
+
+test('keeps the cursor or selection anchored while changing timeline zoom', async () => {
+  const { calculateZoomScrollLeft } = await import(unitsUrl.href);
+
+  const cursorScroll = calculateZoomScrollLeft({
+    scrollLeft: 200,
+    viewportWidth: 500,
+    pointerOffset: 125,
+    previousContentWidth: 1000,
+    nextContentWidth: 1250,
+  });
+  assert.equal(cursorScroll, 281.25);
+  assert.equal(calculateZoomScrollLeft({
+    scrollLeft: 200,
+    viewportWidth: 500,
+    pointerOffset: 125,
+    previousContentWidth: 1000,
+    nextContentWidth: 1250,
+  }), cursorScroll);
+
+  const selectionScroll = calculateZoomScrollLeft({
+    scrollLeft: 20,
+    viewportWidth: 500,
+    pointerOffset: 250,
+    previousContentWidth: 1000,
+    nextContentWidth: 2000,
+    anchorRatio: 0.75,
+  });
+  assert.equal(selectionScroll, 1250);
+  assert.throws(() => calculateZoomScrollLeft({
+    scrollLeft: 0,
+    viewportWidth: 500,
+    pointerOffset: 0,
+    previousContentWidth: 0,
+    nextContentWidth: 1000,
+  }), RangeError);
+});

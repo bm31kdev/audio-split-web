@@ -495,6 +495,29 @@ def test_waveform_tick_labels_get_more_precise_when_zoomed(checked_page, studio_
     page.wait_for_function("(width) => (window.__waveformTickLabels[width] || []).length > 0", arg=initial_width)
     initial_count = page.evaluate("(width) => window.__waveformTickLabels[width].length", initial_width)
 
+    pointer_anchor = page.evaluate("""() => {
+      const track = document.querySelector('[data-track="vocals"]');
+      const area = track.querySelector('.wave-area');
+      area.scrollLeft = 0;
+      const pointerX = area.clientWidth * 0.25;
+      const bounds = area.getBoundingClientRect();
+      area.dispatchEvent(new WheelEvent('wheel', {
+        bubbles: true,
+        ctrlKey: true,
+        deltaY: -1,
+        clientX: bounds.left + pointerX,
+      }));
+      return pointerX / area.scrollWidth;
+    }""")
+    page.wait_for_function("""() => document.querySelector('[data-track="vocals"]').dataset.timelineZoom === '1.25'""")
+    anchored_ratio = page.evaluate("""() => {
+      const track = document.querySelector('[data-track="vocals"]');
+      const area = track.querySelector('.wave-area');
+      const pointerX = area.clientWidth * 0.25;
+      return (area.scrollLeft + pointerX) / area.scrollWidth;
+    }""")
+    assert abs(anchored_ratio - pointer_anchor) < 0.02
+
     page.evaluate("""() => {
       const canvas = document.querySelector('[data-waveform="vocals"]');
       for (let index = 0; index < 8; index += 1) {

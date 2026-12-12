@@ -25,7 +25,7 @@ import { createBinauralPanner, scheduleBinauralOrbit } from './spatial-audio.js'
 import { createTaskIsland } from './ui/task-island.js';
 import { createSmoothing, updateSmoothing } from './effects/smoothing.js';
 import { getSmoothingOptions } from './features/smoothing-state.js';
-import { calculateZoomScrollLeft, formatTimelineTick, timelineTickStep } from './timeline-units.mjs';
+import { calculateZoomScrollLeft, formatTimelineTick, getNextTimelineZoom, timelineTickStep } from './timeline-units.mjs';
 export { scheduleBinauralOrbit };
 
 // Small DOM helper kept in the entry module so the UI code stays readable.
@@ -424,6 +424,44 @@ export function bindTrackTimelineZoom() {
     const controls = track.querySelector('.automation-tools');
     if (!waveArea || !controls) return;
     controls.style.width = track.classList.contains('is-timeline-zoomed') ? `${waveArea.clientWidth}px` : '';
+    const current = Number(track.dataset.timelineZoom || 1);
+    const zoomOut = track.querySelector('[data-timeline-zoom-out]');
+    const zoomIn = track.querySelector('[data-timeline-zoom-in]');
+    if (zoomOut) zoomOut.disabled = current <= 1;
+    if (zoomIn) zoomIn.disabled = current >= 4;
+  };
+  const applyTimelineZoom = (track, direction, anchorRatio, pointerOffset) => {
+    const waveArea = track.querySelector('.wave-area');
+    if (!waveArea) return;
+    const current = Number(track.dataset.timelineZoom || 1);
+    const next = getNextTimelineZoom(current, direction);
+    if (next === current) return;
+    const previousWidth = Math.max(waveArea.scrollWidth, 1);
+    const viewportPointerOffset = pointerOffset ?? (anchorRatio === undefined
+      ? waveArea.clientWidth / 2
+      : Math.max(0, Math.min(waveArea.clientWidth, anchorRatio * previousWidth - waveArea.scrollLeft)));
+    const ratio = anchorRatio === undefined
+      ? (waveArea.scrollLeft + waveArea.clientWidth / 2) / previousWidth
+      : anchorRatio;
+    track.dataset.timelineZoom = String(next);
+    track.classList.toggle('is-timeline-zoomed', next > 1);
+    const content = track.querySelector('[data-wave-content]');
+    if (content) content.style.width = next > 1 ? `${next * 100}%` : '';
+    updatePinnedControls(track);
+    requestAnimationFrame(() => {
+      const name = track.dataset.track, buffer = tracks[name];
+      if (!track.isConnected) return;
+      if (buffer) drawWaveform(name, buffer);
+      waveArea.scrollLeft = calculateZoomScrollLeft({
+        scrollLeft: waveArea.scrollLeft,
+        viewportWidth: waveArea.clientWidth,
+        pointerOffset: viewportPointerOffset,
+        previousContentWidth: previousWidth,
+        nextContentWidth: waveArea.scrollWidth,
+        anchorRatio: ratio,
+      });
+      updatePlayheads();
+    });
   };
   let observer = tracksRoot._timelineZoomObserver;
   if (!observer) {
@@ -441,6 +479,10 @@ export function bindTrackTimelineZoom() {
       event.preventDefault();
     }, { passive: false });
   });
+  tracksRoot.querySelectorAll('[data-track]').forEach(track => {
+    track.querySelector('[data-timeline-zoom-out]')?.addEventListener('click', () => applyTimelineZoom(track, -1));
+    track.querySelector('[data-timeline-zoom-in]')?.addEventListener('click', () => applyTimelineZoom(track, 1));
+  });
   tracksRoot.querySelectorAll('[data-track]').forEach(updatePinnedControls);
   tracksRoot.onwheel = event => {
     if (!event.ctrlKey) return;
@@ -449,11 +491,6 @@ export function bindTrackTimelineZoom() {
     const waveArea = track.querySelector('.wave-area');
     if (!waveArea) return;
     event.preventDefault();
-    const zoomSteps = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4];
-    const current = Number(track.dataset.timelineZoom || 1);
-    const currentIndex = zoomSteps.reduce((best, value, index) => Math.abs(value - current) < Math.abs(zoomSteps[best] - current) ? index : best, 0);
-    const next = zoomSteps[Math.max(0, Math.min(zoomSteps.length - 1, currentIndex + (event.deltaY < 0 ? 1 : -1)))];
-    if (next === current) return;
     const bounds = waveArea.getBoundingClientRect();
     const pointerX = Math.max(0, Math.min(waveArea.clientWidth, event.clientX - bounds.left));
     const previousWidth = Math.max(waveArea.scrollWidth, 1);
@@ -461,25 +498,7 @@ export function bindTrackTimelineZoom() {
     const anchorRatio = Number.isFinite(selectionAnchor)
       ? Math.max(0, Math.min(1, selectionAnchor))
       : (waveArea.scrollLeft + pointerX) / previousWidth;
-    track.dataset.timelineZoom = String(next);
-    track.classList.toggle('is-timeline-zoomed', next > 1);
-    const content = track.querySelector('[data-wave-content]');
-    if (content) content.style.width = next > 1 ? `${next * 100}%` : '';
-    updatePinnedControls(track);
-    requestAnimationFrame(() => {
-      const name = track.dataset.track, buffer = tracks[name];
-      if (!track.isConnected) return;
-      if (buffer) drawWaveform(name, buffer);
-      waveArea.scrollLeft = calculateZoomScrollLeft({
-        scrollLeft: waveArea.scrollLeft,
-        viewportWidth: waveArea.clientWidth,
-        pointerOffset: pointerX,
-        previousContentWidth: previousWidth,
-        nextContentWidth: waveArea.scrollWidth,
-        anchorRatio,
-      });
-      updatePlayheads();
-    });
+    applyTimelineZoom(track, event.deltaY < 0 ? 1 : -1, anchorRatio, pointerX);
   };
 }
 export const stemInfo = {

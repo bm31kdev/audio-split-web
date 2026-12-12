@@ -138,3 +138,15 @@ test('keeps the cursor or selection anchored while changing timeline zoom', asyn
     nextContentWidth: 1000,
   }), RangeError);
 });
+
+test('moves through visible timeline zoom steps in either direction', async () => {
+  const { getNextTimelineZoom, TIMELINE_ZOOM_STEPS } = await import(unitsUrl.href);
+
+  assert.equal(TIMELINE_ZOOM_STEPS[0], 1);
+  assert.equal(TIMELINE_ZOOM_STEPS.at(-1), 4);
+  assert.equal(getNextTimelineZoom(1, 1), 1.25);
+  assert.equal(getNextTimelineZoom(1.25, -1), 1);
+  assert.equal(getNextTimelineZoom(4, 1), 4);
+  assert.equal(getNextTimelineZoom(1, -1), 1);
+  assert.throws(() => getNextTimelineZoom(1, 0), RangeError);
+});

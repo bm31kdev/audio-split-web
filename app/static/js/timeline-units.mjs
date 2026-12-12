@@ -100,3 +100,19 @@ export function calculateZoomScrollLeft({
   const maxScrollLeft = Math.max(0, nextContentWidth - viewportWidth);
   return Math.max(0, Math.min(maxScrollLeft, ratio * nextContentWidth - pointerOffset));
 }
+
+export const TIMELINE_ZOOM_STEPS = Object.freeze([1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4]);
+
+export function getNextTimelineZoom(currentZoom, direction) {
+  assertFinite(currentZoom, 'currentZoom');
+  if (currentZoom <= 0) throw new RangeError('currentZoom must be greater than zero.');
+  if (![-1, 1].includes(direction)) throw new RangeError('direction must be -1 or 1.');
+  const currentIndex = TIMELINE_ZOOM_STEPS.reduce(
+    (best, value, index) => Math.abs(value - currentZoom) < Math.abs(TIMELINE_ZOOM_STEPS[best] - currentZoom)
+      ? index
+      : best,
+    0,
+  );
+  const nextIndex = Math.max(0, Math.min(TIMELINE_ZOOM_STEPS.length - 1, currentIndex + direction));
+  return TIMELINE_ZOOM_STEPS[nextIndex];
+}

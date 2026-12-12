@@ -518,6 +518,16 @@ def test_waveform_tick_labels_get_more_precise_when_zoomed(checked_page, studio_
     }""")
     assert abs(anchored_ratio - pointer_anchor) < 0.02
 
+    zoom_out = page.locator('[data-timeline-zoom-out="vocals"]')
+    zoom_in = page.locator('[data-timeline-zoom-in="vocals"]')
+    expect(zoom_out).to_be_visible()
+    expect(zoom_in).to_be_visible()
+    zoom_out.click()
+    page.wait_for_function("""() => document.querySelector('[data-track="vocals"]').dataset.timelineZoom === '1'""")
+    expect(zoom_out).to_be_disabled()
+    zoom_in.click()
+    page.wait_for_function("""() => document.querySelector('[data-track="vocals"]').dataset.timelineZoom === '1.25'""")
+
     page.evaluate("""() => {
       const canvas = document.querySelector('[data-waveform="vocals"]');
       for (let index = 0; index < 8; index += 1) {

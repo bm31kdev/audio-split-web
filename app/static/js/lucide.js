@@ -6,6 +6,8 @@ const icons = {
   pencil: '<path d="M21.2 7.4 16.6 2.8a2 2 0 0 0-2.8 0L3 13.6V21h7.4L21.2 10.2a2 2 0 0 0 0-2.8Z"/><path d="m5 19 4-1 10-10-3-3L6 15l-1 4Z"/>',
   'trash-2': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5m4-5v5"/>',
   x: '<path d="m18 6-12 12M6 6l12 12"/>',
+  minus: '<path d="M5 12h14"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
   play: '<path d="m7 4 13 8-13 8V4Z"/>',
